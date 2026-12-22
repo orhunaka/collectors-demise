@@ -81,7 +81,7 @@ async function signedIn(user) {
     view = fresh ? 'packs' : 'col';
     // an invite link (?friend=CODE) opens Friends with the code filled in, once
     const link = FRIEND_LINK && !signedIn.linkUsed ? FRIEND_LINK : '';
-    FR = { data: null, loading: false, err: null, code: link, rm: null };
+    FR = { data: null, loading: false, err: null, code: link, rm: null, tr: null };
     if (link) {
       signedIn.linkUsed = true;
       view = 'friends';

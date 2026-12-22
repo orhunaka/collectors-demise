@@ -356,10 +356,11 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
-    v: '1.10',
+    v: '2.0',
     date: '2026-12-22',
-    title: 'Friends',
-    intro: 'Add other collectors as friends, see their collections, and earn more coins together.',
+    title: 'Friends & Trading',
+    intro:
+      "Collector's Demise goes social. Add friends, trade cards with them, and earn far more coins together.",
     groups: [
       [
         'Friends',
@@ -367,13 +368,22 @@ const UPDATES = [
           'A new Friends page in the menu. Every collector has a 6-letter friend code to share.',
           'Add a friend by their code, or send them your invite link. They get a request to accept.',
           "See each friend's rank, collection score, most valuable pull, progress in every set and duel record.",
-          'The menu shows a red badge when someone sends you a request.',
+          'The menu shows a red badge when someone sends you a friend request or a trade offer.',
+        ],
+      ],
+      [
+        'Trading',
+        [
+          'Tap Trade on a friend to build an offer: up to 5 of your cards and some coins, for up to 5 of theirs and some coins.',
+          "Browse your friend's cards by set, with the ones you're still missing marked New.",
+          'Your friend can accept or decline. Nothing moves until they accept, and you can cancel any time.',
+          'When a trade is accepted, the cards and coins swap at once. If a card in the offer is gone, the offer closes by itself.',
         ],
       ],
       [
         'Coin income',
         [
-          'Every friend adds +5% to your coins an hour, for up to 10 friends (+50%).',
+          'Every friend adds +10% to your coins an hour, for up to 10 friends: up to double your income.',
           'The bonus works both ways: you and your friend both earn more.',
         ],
       ],

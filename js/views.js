@@ -115,7 +115,7 @@ function header() {
       0,
     ),
     packs: Object.values(S.packs).reduce((a, b) => a + b, 0) + (Date.now() >= S.freeAt ? 1 : 0),
-    friends: ONLINE() ? S.friendReqs || 0 : 0,
+    friends: ONLINE() ? (S.friendReqs || 0) + (S.tradeReqs || 0) : 0,
   };
   // only redraw the menu when it changed, so its slide-in animation doesn't replay every minute
   const menu = menuHTML(bd);
@@ -385,7 +385,11 @@ function vUpdates() {
   return (
     `<div class="vh"><h2>Updates</h2><span class="mute">What's new in Collector's Demise</span></div>` +
     UPDATES.map(
-      (u, i) => `<article class="panel upd" style="--i:${i}">
+      (u, i, all) =>
+        (u.v.split('.')[0] !== (all[i - 1] || { v: '' }).v.split('.')[0]
+          ? `<div class="uera v${u.v.split('.')[0]}"><span>Version ${u.v.split('.')[0]}</span></div>`
+          : '') +
+        `<article class="panel upd v${u.v.split('.')[0]}" style="--i:${i}">
         <div class="uhead"><span class="uver">v${u.v}</span><h3>${u.title}</h3><time datetime="${u.date}">${new Date(u.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</time></div>
         <p class="mute">${u.intro}</p>
         ${u.groups.map(([h, items]) => `<h4>${h}</h4><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}

@@ -9,6 +9,7 @@ const A = {
     closeMenu();
     view = v;
     armReset = false;
+    if (v === 'friends') FR.tr = null;
     if (v !== 'duel' && D && D.done) D = null;
     render(true);
     scrollTo(0, 0);
@@ -185,6 +186,19 @@ const A = {
   frcancel: v => removeFriend(v, 'cancel'),
   frrm: v => removeFriend(v, 'friend'),
   frcopy: v => copyFriend(v),
+  trade: v => startTrade(v),
+  trback: () => {
+    FR.tr = null;
+    render(true);
+  },
+  trside: v => tradeSide(v),
+  trset: v => tradeSet(v),
+  trfilter: () => tradeFilter(),
+  trpick: v => tradePick(v),
+  trun: v => tradeUnpick(v),
+  trsend: () => sendTrade(),
+  trok: v => acceptTrade(v),
+  trno: v => friendAct('cd_trade_remove', { p_id: +v }, () => 'Trade offer closed'),
   testsnd: () => {
     sfx.swipe();
     setTimeout(() => sfx.chime(4), 250);
@@ -311,6 +325,7 @@ document.addEventListener('input', e => {
   if (e.target.dataset?.sw === 'coins') return swSlide(e.target.value);
   if (e.target.dataset?.cf === 'bet') return cfBet(e.target.value);
   if (e.target.dataset?.fr === 'code') return void (FR.code = e.target.value);
+  if (e.target.dataset?.tr) return tradeCoins(e.target.dataset.tr, e.target.value);
   const k = e.target.dataset?.vol;
   if (!k) return;
   const v = +e.target.value;

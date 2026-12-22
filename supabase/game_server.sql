@@ -295,7 +295,8 @@ end $$;
 
 -- ---------- Friends ----------
 -- Every player has a short friend code (collector names are not unique). A request becomes a friendship
--- once the other player accepts, and each friend adds +5% coin income, for up to 10 friends.
+-- once the other player accepts, and each friend adds +10% coin income, for up to 10 friends.
+-- Friends can also trade cards and coins.
 
 -- 6 characters, no look-alike letters or digits (no 0/O, 1/I/L)
 create or replace function game.new_friend_code() returns text language plpgsql volatile set search_path = '' as $$
@@ -331,6 +332,30 @@ do $$ begin
   if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on game.friends from authenticated; end if;
 end $$;
 
+-- A trade offer from "a" to their friend "b": a gives these copies and coins, and asks for those.
+-- The cards are saved as they were when offered, so both players see the same offer;
+-- everything is checked again when b accepts.
+create table if not exists game.trades (
+  id         bigint generated always as identity primary key,
+  a          uuid not null references game.players (user_id) on delete cascade,
+  b          uuid not null references game.players (user_id) on delete cascade,
+  give       bigint[] not null default '{}',
+  want       bigint[] not null default '{}',
+  give_cards jsonb not null default '[]',
+  want_cards jsonb not null default '[]',
+  coins_give int not null default 0 check (coins_give >= 0),
+  coins_want int not null default 0 check (coins_want >= 0),
+  created_at timestamptz not null default now(),
+  check (a <> b));
+create index if not exists trades_a on game.trades (a);
+create index if not exists trades_b on game.trades (b);
+alter table game.trades enable row level security;
+revoke all on game.trades from public;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on game.trades from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on game.trades from authenticated; end if;
+end $$;
+
 create or replace function game.friend_count(u uuid) returns int language sql stable set search_path = '' as $$
   select count(*)::int from game.friends where (a = u or b = u) and accepted_at is not null $$;
 
@@ -362,14 +387,14 @@ create or replace function game.bm_reward(p_level int) returns int language sql 
   select 2 * game.bm_size(p_level) + 5 * p_level $$;
 
 -- Coins per hour: 100, plus 5 per different card found, plus 1 per 10 collection score,
--- then +5% for each Bindermaker level above 1 and +5% per friend (up to 10 friends).
+-- then +5% for each Bindermaker level above 1 and +10% per friend (up to 10 friends).
 -- Income builds up while the player is away for 8 hours, plus 15 minutes per Bindermaker level above 1.
 create or replace function game.income(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('base', 100, 'cards', x.cards, 'fromCards', 5 * x.cards, 'score', x.score,
                             'fromScore', x.score / 10, 'bmLevel', x.l, 'bmPct', 5 * (x.l - 1),
-                            'friends', x.f, 'friendPct', 5 * least(x.f, 10),
+                            'friends', x.f, 'friendPct', 10 * least(x.f, 10),
                             'rate', floor((100 + 5 * x.cards + x.score / 10)
-                                          * (1 + 0.05 * (x.l - 1) + 0.05 * least(x.f, 10)))::int,
+                                          * (1 + 0.05 * (x.l - 1) + 0.10 * least(x.f, 10)))::int,
                             'capH', 8 + 0.25 * (x.l - 1))
     from (select (select count(distinct card_id) from game.copies where user_id = u)::int cards,
                  game.player_score(u) score, game.bm_level(u) l, game.friend_count(u) f) x $$;
@@ -407,6 +432,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'incomeAt', (extract(epoch from p.income_at) * 1000)::bigint,
     'friendCode', p.friend_code,
     'friendReqs', (select count(*) from game.friends f where f.b = u and f.accepted_at is null),
+    'tradeReqs', (select count(*) from game.trades t where t.b = u),
     'binder', (select jsonb_build_object('cards', to_jsonb(b.cards),
         'startedAt', (extract(epoch from b.started_at) * 1000)::bigint,
         'readyAt', (extract(epoch from b.ready_at) * 1000)::bigint)
@@ -734,6 +760,7 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players;
 begin
   pl := game.lock_player(u);
+  delete from game.trades where a = u or b = u;
   delete from game.copies where user_id = u;
   delete from game.quests where user_id = u;
   delete from game.duels  where user_id = u;
@@ -867,6 +894,22 @@ begin
   return jsonb_build_object('state', game.state(u), 'reward', v_reward, 'level', game.bm_level(u), 'prevLevel', v_lvl);
 end $$;
 
+create or replace function game.are_friends(x uuid, y uuid) returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from game.friends where least(a, b) = least(x, y) and greatest(a, b) = greatest(x, y)
+                 and accepted_at is not null) $$;
+
+-- The copies as {u: copy id, id: card id, g: grade}, in the order given
+create or replace function game.copy_list(u uuid, p_ids bigint[]) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('u', c.id, 'id', c.card_id, 'g', c.grade) order by x.n), '[]'::jsonb)
+    from unnest(p_ids) with ordinality x(cid, n) join game.copies c on c.id = x.cid and c.user_id = u $$;
+
+create or replace function game.trade_json(t game.trades, u uuid) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', t.id, 'mine', t.a = u,
+    'name', (select name from game.players where user_id = case when t.a = u then t.b else t.a end),
+    'code', (select friend_code from game.players where user_id = case when t.a = u then t.b else t.a end),
+    'give', t.give_cards, 'want', t.want_cards, 'coinsGive', t.coins_give, 'coinsWant', t.coins_want,
+    'at', (extract(epoch from t.created_at) * 1000)::bigint) $$;
+
 -- What a friend can see about a player: name, code, score, cards found per set, duel record,
 -- Bindermaker level, best pull and coins an hour. Never the email.
 create or replace function game.friend_card(u uuid) returns jsonb language sql stable set search_path = '' as $$
@@ -895,7 +938,9 @@ create or replace function game.friends_list(u uuid) returns jsonb language sql 
     'outgoing', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'name', p.name, 'code', p.friend_code)
                   order by f.created_at)
                 from game.friends f join game.players p on p.user_id = f.b
-               where f.a = u and f.accepted_at is null), '[]'::jsonb)) $$;
+               where f.a = u and f.accepted_at is null), '[]'::jsonb),
+    'trades', coalesce((select jsonb_agg(game.trade_json(t, u) order by t.created_at desc)
+                from game.trades t where t.a = u or t.b = u), '[]'::jsonb)) $$;
 
 create or replace function public.cd_friends() returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -963,7 +1008,102 @@ begin
       perform game.collect_income(f.a); perform game.collect_income(f.b);
     end if;
     delete from game.friends where id = p_id;
+    delete from game.trades where (a = f.a and b = f.b) or (a = f.b and b = f.a);
   end if;
+  return jsonb_build_object('friends', game.friends_list(u), 'state', game.state(u));
+end $$;
+
+-- A friend's cards, to pick what to ask for in a trade
+create or replace function public.cd_trade_cards(p_code text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_other uuid;
+begin
+  select user_id into v_other from game.players where friend_code = upper(coalesce(p_code, ''));
+  if v_other is null or not game.are_friends(u, v_other) then raise exception 'You can only trade with friends.'; end if;
+  return jsonb_build_object('name', (select name from game.players where user_id = v_other), 'code', upper(p_code),
+    'cards', coalesce((select jsonb_agg(jsonb_build_object('u', id, 'id', card_id, 'g', grade) order by card_id, grade desc, id)
+                         from game.copies where user_id = v_other), '[]'::jsonb));
+end $$;
+
+-- Offer a trade: up to 5 of your cards and some coins, for up to 5 of theirs and some coins.
+create or replace function public.cd_trade_offer(p_code text, p_give bigint[], p_want bigint[],
+                                                 p_coins_give int default 0, p_coins_want int default 0) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_other uuid;
+        v_give bigint[] := coalesce(p_give, '{}'); v_want bigint[] := coalesce(p_want, '{}');
+        v_cg int := coalesce(p_coins_give, 0); v_cw int := coalesce(p_coins_want, 0);
+begin
+  pl := game.lock_player(u);
+  select user_id into v_other from game.players where friend_code = upper(coalesce(p_code, ''));
+  if v_other is null or not game.are_friends(u, v_other) then raise exception 'You can only trade with friends.'; end if;
+  if cardinality(v_give) + cardinality(v_want) = 0 then raise exception 'Add at least one card to the trade.'; end if;
+  if cardinality(v_give) > 5 or cardinality(v_want) > 5 then raise exception 'Up to 5 cards on each side.'; end if;
+  if (select count(distinct x) from unnest(v_give) x) <> cardinality(v_give)
+     or (select count(distinct x) from unnest(v_want) x) <> cardinality(v_want) then
+    raise exception 'Each card can only be added once.'; end if;
+  if v_cg < 0 or v_cw < 0 or v_cg > 1000000 or v_cw > 1000000 then raise exception 'Coins must be between 0 and 1,000,000.'; end if;
+  if v_cg > pl.coins then raise exception 'You don''t have % coins.', v_cg; end if;
+  if (select count(*) from game.copies where id = any(v_give) and user_id = u) <> cardinality(v_give) then
+    raise exception 'You no longer have one of those cards.'; end if;
+  if (select count(*) from game.copies where id = any(v_want) and user_id = v_other) <> cardinality(v_want) then
+    raise exception 'Your friend no longer has one of those cards. Refresh and try again.'; end if;
+  if (select count(*) from game.trades where a = u) >= 10 then
+    raise exception 'You have 10 trade offers waiting. Cancel some before sending more.'; end if;
+  insert into game.trades (a, b, give, want, give_cards, want_cards, coins_give, coins_want)
+  values (u, v_other, v_give, v_want, game.copy_list(u, v_give), game.copy_list(v_other, v_want), v_cg, v_cw);
+  return jsonb_build_object('name', (select name from game.players where user_id = v_other),
+                            'friends', game.friends_list(u), 'state', game.state(u));
+end $$;
+
+-- Accept a trade offered to you. Cards and coins swap hands at once, or nothing happens.
+create or replace function public.cd_trade_accept(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); t game.trades; v_bad text;
+begin
+  select * into t from game.trades where id = p_id and b = u;
+  if not found then raise exception 'That trade offer is no longer open.'; end if;
+  -- lock both players in a fixed order so two trades can't block each other
+  perform game.lock_player(least(t.a, t.b)); perform game.lock_player(greatest(t.a, t.b));
+  select * into t from game.trades where id = p_id and b = u;
+  if not found then raise exception 'That trade offer is no longer open.'; end if;
+  if not game.are_friends(t.a, t.b) then v_bad := 'You are no longer friends.';
+  elsif (select count(*) from game.copies where id = any(t.give) and user_id = t.a) <> cardinality(t.give) then
+    v_bad := 'Your friend no longer has every card in this offer.';
+  elsif (select count(*) from game.copies where id = any(t.want) and user_id = t.b) <> cardinality(t.want) then
+    v_bad := 'You no longer have every card they asked for.';
+  elsif (select coins from game.players where user_id = t.a) < t.coins_give then
+    v_bad := 'Your friend no longer has enough coins for this offer.';
+  elsif (select coins from game.players where user_id = t.b) < t.coins_want then
+    v_bad := format('You need %s coins to accept this trade.', t.coins_want);
+  end if;
+  if v_bad like 'You need%' then raise exception '%', v_bad; end if;
+  if v_bad is not null then
+    -- the offer can never go through now, so close it (an error would undo this)
+    delete from game.trades where id = p_id;
+    return jsonb_build_object('closed', v_bad || ' The offer was closed.',
+                              'friends', game.friends_list(u), 'state', game.state(u));
+  end if;
+  -- pay out income at the old rates: the cards change both collections
+  perform game.collect_income(t.a); perform game.collect_income(t.b);
+  update game.copies set user_id = t.b where id = any(t.give);
+  update game.copies set user_id = t.a where id = any(t.want);
+  update game.players set coins = coins - t.coins_give + t.coins_want where user_id = t.a;
+  update game.players set coins = coins + t.coins_give - t.coins_want where user_id = t.b;
+  perform game.stat_add(t.a, 'tr', 1); perform game.stat_add(t.b, 'tr', 1);
+  delete from game.trades where id = p_id;
+  -- other open offers that used these cards can't happen any more
+  delete from game.trades where give && (t.give || t.want) or want && (t.give || t.want);
+  perform game.check_unlocks(t.a); perform game.check_unlocks(t.b);
+  return jsonb_build_object('name', (select name from game.players where user_id = t.a),
+                            'friends', game.friends_list(u), 'state', game.state(u));
+end $$;
+
+-- Decline an offer made to you, or cancel one you made.
+create or replace function public.cd_trade_remove(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me();
+begin
+  delete from game.trades where id = p_id and (a = u or b = u);
   return jsonb_build_object('friends', game.friends_list(u), 'state', game.state(u));
 end $$;
 

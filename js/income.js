@@ -1,5 +1,5 @@
 // Coin income: the binder earns coins every hour: 100, plus 5 per card found, plus 1 per 10 collection score,
-// then +5% per Bindermaker level above 1 and +5% per friend (up to 10, online only). While away it builds for 8 hours plus 15 minutes per level above 1.
+// then +5% per Bindermaker level above 1 and +10% per friend (up to 10, online only). While away it builds for 8 hours plus 15 minutes per level above 1.
 // When signed in, the server keeps the clock and pays out; offline play uses the same rules locally.
 'use strict';
 

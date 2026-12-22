@@ -1,9 +1,9 @@
-// Friends: add other collectors by friend code, see their collections, and earn +5% coins an hour
+// Friends: add other collectors by friend code, see their collections, trade (js/trade.js) and earn +10% coins an hour
 // per friend (up to 10). Friends need an account; the server keeps the list.
 'use strict';
 
-const FRIENDS = { pct: 5, max: 10 };
-let FR = { data: null, loading: false, err: null, code: '', rm: null };
+const FRIENDS = { pct: 10, max: 10 };
+let FR = { data: null, loading: false, err: null, code: '', rm: null, tr: null };
 // A shared link like collectorsdemise.com/?friend=ABC234 opens Friends with the code filled in.
 const FRIEND_LINK = (() => {
   try {
@@ -110,7 +110,7 @@ function friendCardHTML(f, i) {
       <div class="kv"><span>Coins an hour</span><span>${fmt(f.rate)}</span><span>Bindermaker level</span><span>${f.bm}</span><span>Packs opened</span><span>${fmt(f.packs)}</span><span>Duels (W–L–D)</span><span>${f.w}–${f.l}–${f.d}</span></div>
     </div></div>
     <div class="frsets">${sets}</div>
-    <div class="frfoot"><span class="mute">Friends since ${new Date(f.at).toLocaleDateString()}</span><button class="frrm ${arm ? 'arm' : ''}" data-a="frrm" data-v="${f.id}">${arm ? 'Tap again to remove' : 'Remove'}</button></div>
+    <div class="frfoot"><span class="mute">Friends since ${new Date(f.at).toLocaleDateString()}</span><span class="prow"><button class="pri frtr" data-a="trade" data-v="${f.code}">Trade</button><button class="frrm ${arm ? 'arm' : ''}" data-a="frrm" data-v="${f.id}">${arm ? 'Tap again to remove' : 'Remove'}</button></span></div>
   </article>`;
 }
 
@@ -122,6 +122,7 @@ function vFriends() {
       `<div class="panel lock">${FRIEND_ICON.replace('stroke="currentColor"', 'stroke="#3fe0c0" stroke-width="1.6"')}<h3>Friends need an account</h3><p class="mute" style="max-width:32em;margin:0 auto">Play at collectorsdemise.com with an account to add friends. Every friend adds +${FRIENDS.pct}% to your coins an hour, for up to ${FRIENDS.max} friends.</p></div>`
     );
   const d = FR.data;
+  if (d && FR.tr) return tradeHTML();
   if (!d) {
     if (!FR.loading && !FR.err) setTimeout(loadFriends, 0);
     return (
@@ -157,6 +158,16 @@ function vFriends() {
     : '';
   const list = n
     ? `<h3 class="frh">Your friends (${n})</h3><div class="frgrid">${d.friends.map(friendCardHTML).join('')}</div>`
-    : `<div class="panel lock" style="padding:28px 18px">${FRIEND_ICON.replace('stroke="currentColor"', 'stroke="#3fe0c0" stroke-width="1.6"')}<h3>No friends yet</h3><p class="mute" style="max-width:30em;margin:0 auto">Share your code or invite link. Once a friend accepts, you both earn +${FRIENDS.pct}% coins an hour.</p></div>`;
-  return head + me + inc + out + list;
+    : `<div class="panel lock" style="padding:28px 18px">${FRIEND_ICON.replace('stroke="currentColor"', 'stroke="#3fe0c0" stroke-width="1.6"')}<h3>No friends yet</h3><p class="mute" style="max-width:30em;margin:0 auto">Share your code or invite link. Once a friend accepts, you both earn +${FRIENDS.pct}% coins an hour, and you can trade cards.</p></div>`;
+  const trades = d.trades || [],
+    tin = trades.filter(o => !o.mine),
+    tout = trades.filter(o => o.mine);
+  const offers =
+    (tin.length
+      ? `<h3 class="frh">Trade offers for you <span class="bd">${tin.length}</span></h3><div class="trlist">${tin.map(offerHTML).join('')}</div>`
+      : '') +
+    (tout.length
+      ? `<h3 class="frh">Your trade offers</h3><div class="trlist">${tout.map(offerHTML).join('')}</div>`
+      : '');
+  return head + me + inc + offers + out + list;
 }
