@@ -611,15 +611,12 @@ async function cloudInit(){aMsg('','Connecting…');try{const lib=await loadSB()
   if(data&&data.session)await signedIn(data.session.user)}
 function lastLocalSave(){try{const n=localStorage.getItem('aeth:last');const t=n&&localStorage.getItem('aeth:'+n.toLowerCase());return t?JSON.parse(t):null}catch(e){return null}}
 async function signedIn(user){CLOUD.user=user;aMsg('','Loading your collection…');
-  const{data,error}=await CLOUD.sb.from('saves').select('data,updated_at').eq('user_id',user.id).maybeSingle();
-  if(error){aMsg('Could not load your save: '+authErrText(error));CLOUD.user=null;return}
-  aMsg('');
-  if(data&&data.data){S=data.data;CLOUD.lastAt=data.updated_at;view='col';enter();setSync('Saved to your account');toast(`Welcome back, ${S.name}`);return}
-  const name=String((user.user_metadata&&user.user_metadata.name)||(user.email||'Collector').split('@')[0]).slice(0,16),loc=lastLocalSave();
-  if(loc&&loc.cards&&Object.keys(loc.cards).length){const n=Object.keys(loc.cards).filter(k=>loc.cards[k].length).length;
-    modal(`<div class="rwc"><span class="mute">New account</span><h2>Bring your progress?</h2><p style="margin:0 0 16px">This device has a saved collection for <b>${esc(loc.name)}</b> with ${n} cards and ${fmt(loc.coins)} coins.</p><div class="ract"><button data-a="impno">Start fresh</button><button class="pri" data-a="impyes">Use this progress</button></div></div>`);
-    PEND_IMPORT={name,loc};return}
-  startFreshCloud(name)}
+  try{let res=await srv('cd_get_state'),fresh=false;
+    if(!res.state){const name=String((user.user_metadata&&user.user_metadata.name)||(user.email||'Collector').split('@')[0]).slice(0,16);res=await srv('cd_init_player',{p_name:name});fresh=true}
+    const sd=res.state.duel;D=sd&&!sd.done?duelFromServer(sd):null;
+    aMsg('');view=fresh?'packs':'col';enter();setSync('Stored safely on the server');
+    toast(fresh?`Welcome, ${S.name}. Your first packs are waiting.`:`Welcome back, ${S.name}`)}
+  catch(e){aMsg('Could not load your collection: '+authErrText(e));CLOUD.user=null}}
 let PEND_IMPORT=null;
 function startFreshCloud(name){fresh(name);view='packs';enter();pushNow();toast(`Welcome, ${name}. Your first packs are waiting.`)}
 function schedulePush(){if(!CLOUD.user)return;clearTimeout(CLOUD.pushT);setSync('Saving…');CLOUD.pushT=setTimeout(pushNow,1500)}
@@ -632,13 +629,21 @@ async function pullIfNewer(){if(!CLOUD.user||CLOUD.busy||!S)return;try{const{dat
   if(data&&data.updated_at&&CLOUD.lastAt&&new Date(data.updated_at)>new Date(CLOUD.lastAt)){S=data.data;CLOUD.lastAt=data.updated_at;D=null;migrate();shownCoins=null;render(true);toast('Synced your progress from another device')}}catch(e){}}
 function showNewPass(){$('#start').classList.remove('hide');$('#game').classList.add('hide');$('#nav').classList.add('hide');$('#auth').classList.add('hide');$('#npf').classList.remove('hide');$('#serr').textContent=''}
 function setAuthMode(m){AUTHMODE=m;$('#tab-login').classList.toggle('on',m==='login');$('#tab-reg').classList.toggle('on',m==='reg');$('#aname').classList.toggle('hide',m!=='reg');$('#asub').textContent=m==='reg'?'Create account':'Log in';$('#apass').setAttribute('autocomplete',m==='reg'?'new-password':'current-password');$('#apass').placeholder=m==='reg'?'Password (8+ characters)':'Password';$('#forgot').classList.toggle('hide',m==='reg');aMsg('')}
+// ---- server actions (online mode): the server decides every change ----
+const ONLINE=()=>!!(CLOUD.user&&CLOUD.sb);
+let BUSY=false;
+function setState(st){if(!st)return;S=st;S.cards=S.cards||{};S.claimed=S.claimed||[];S.quests=S.quests||[];S.stats=Object.assign({packs:0,pulled:0,sold:0,earned:0,best:null,w:0,l:0,d:0},S.stats||{});S.packs=S.packs||{};for(const k in PACKS)S.packs[k]=S.packs[k]||0}
+const duelFromServer=sd=>({b:sd.b,hand:sd.hand.map(x=>({c:CARDS[x.id-1],g:x.g})),bh:Array(sd.bhN).fill(0),me:sd.me,bot:sd.bot,rs:sd.rs||[],cur:null,busy:false,done:sd.done,out:sd.out,adDone:sd.adDone,dealt:false});
+async function srv(fn,args={},defer=false){const{data,error}=await CLOUD.sb.rpc(fn,args);if(error)throw error;if(data&&data.state&&!defer)setState(data.state);return data||{}}
+async function act(fn,args={},defer=false){if(BUSY)return null;BUSY=true;try{return await srv(fn,args,defer)}catch(e){toast(authErrText(e));refresh();return null}finally{BUSY=false}}
+async function refresh(){if(!ONLINE()||BUSY||!S)return;if(!$('#modal').classList.contains('hide')||(D&&D.busy))return;try{const res=await srv('cd_get_state');const sd=res.state&&res.state.duel;if(!(D&&!D.done))D=sd&&!sd.done?duelFromServer(sd):D&&D.done?D:null;render()}catch(e){}}
 const key=n=>'aeth:'+n.toLowerCase();
-function save(){if(CLOUD.user){try{localStorage.setItem('aeth:u:'+CLOUD.user.id,JSON.stringify(S))}catch(e){}schedulePush();return}try{localStorage.setItem(key(S.name),JSON.stringify(S));localStorage.setItem('aeth:last',S.name)}catch(e){}}
+function save(){if(CLOUD.user)return;try{localStorage.setItem(key(S.name),JSON.stringify(S));localStorage.setItem('aeth:last',S.name)}catch(e){}}
 function load(n){try{const t=localStorage.getItem(key(n));return t?JSON.parse(t):null}catch(e){return null}}
 
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
 function modal(h){$('#mbox').innerHTML=`<button class="x" data-a="close" aria-label="Close">✕</button>`+h;$('#modal').classList.remove('hide')}
-function closeModal(){if(PEND_IMPORT){A.impyes();return}RV=null;const ad=AD;AD=null;if(ad){clearInterval(ad.iv);duck(false)}$('#modal').classList.add('hide');checkUnlock();render();if(ad)ad.cb(ad.ok)}
+function closeModal(){RV=null;const ad=AD;AD=null;if(ad){clearInterval(ad.iv);duck(false)}$('#modal').classList.add('hide');if(!ONLINE())checkUnlock();render();if(ad)ad.cb(ad.ok)}
 function checkUnlock(){SETS.forEach((st,si)=>{if(si&&unlocked(si)&&!S.claimed.includes('u'+si)){S.claimed.push('u'+si);S.packs[PK(si,'basic')]++;save();setTimeout(()=>toast(`${st.n} set unlocked! A free ${PACKS[PK(si,'basic')].n} is waiting.`),300)}})}
 function burst(el,col,n=16){const b=document.createElement('div');b.className='burst';b.style.setProperty('--bc',col);for(let i=0;i<n;i++){const a=R()*Math.PI*2,r=60+R()*90,s=document.createElement('i');s.style.setProperty('--dx',Math.cos(a)*r+'px');s.style.setProperty('--dy',Math.sin(a)*r+'px');s.style.animationDelay=R()*.12+'s';b.appendChild(s)}el.appendChild(b);setTimeout(()=>b.remove(),1200)}
 function flash(col){const f=document.createElement('div');f.className='flash';f.style.setProperty('--fc',col);document.body.appendChild(f);setTimeout(()=>f.remove(),1200)}
@@ -693,11 +698,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)music.stop(
 const AD_CAP=10,AD_SECS=15;let AD=null,PEND=null;
 const PLAY='<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style="vertical-align:-2px"><path d="M7 4l13 8-13 8z"/></svg>';
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
-const adsLeft=()=>S.ads&&S.ads.day===today()?Math.max(0,AD_CAP-S.ads.n):AD_CAP;
+const adsLeft=()=>S.adsLeft!=null?S.adsLeft:S.ads&&S.ads.day===today()?Math.max(0,AD_CAP-S.ads.n):AD_CAP;
 const dbl=rw=>Object.fromEntries(Object.entries(rw).map(([k,v])=>[k,v*2]));
 function duck(on){if(!music.on||!SND.ctx)return;music.g.gain.setTargetAtTime(on?.12:.8,SND.ctx.currentTime,.3)}
 function watchAd(){return new Promise(res=>{if(adsLeft()<=0){toast('No more ads today. Come back tomorrow.');return res(false)}
-  const done=ok=>{if(ok){if(!S.ads||S.ads.day!==today())S.ads={day:today(),n:0};S.ads.n++;save()}res(ok)};
+  const done=ok=>{if(ok&&!ONLINE()){if(!S.ads||S.ads.day!==today())S.ads={day:today(),n:0};S.ads.n++;save()}res(ok)};
   const ext=window.aetherAds;if(ext&&typeof ext.showRewarded==='function'){duck(true);Promise.resolve(ext.showRewarded()).then(ok=>{duck(false);done(!!ok)},()=>{duck(false);done(false)});return}
   modal(`<div class="ad"><div class="adtag">Ad · placeholder</div><div class="adstage">${pbox('elite')}</div><h3>Sovereign Packs: every card Rare or better</h3>
   <p class="mute" style="margin:0">This is a stand-in. Once an ad network is connected, a real rewarded video plays here.</p>
@@ -706,7 +711,7 @@ function watchAd(){return new Promise(res=>{if(adsLeft()<=0){toast('No more ads 
   duck(true);AD={cb:done,ok:false,t:AD_SECS};requestAnimationFrame(()=>requestAnimationFrame(()=>{const b=$('#adbar');if(b){b.style.transition=`width ${AD_SECS}s linear`;b.style.width='100%'}}));
   AD.iv=setInterval(()=>{if(!AD)return;AD.t--;const t=$('#adt');if(AD.t>0){if(t)t.textContent=`Reward in ${AD.t}s`}else{clearInterval(AD.iv);AD.ok=true;if(t)t.textContent='Reward unlocked';const b=$('#adok');if(b){b.disabled=false;b.classList.add('ready')}}},1000)})}
 function afterAd(){if(!$('#modal').classList.contains('hide'))closeModal()}
-function rewardChoice(title,rw,commit){PEND={title,rw,commit};const n=adsLeft();
+function rewardChoice(title,rw,commit,server){PEND={title,rw,commit,server};const n=adsLeft();
   modal(`<div class="rwc"><span class="mute">Reward ready</span><h2>${title}</h2><div class="rwbig">${rwTxt(rw)}</div>
   <div class="ract"><button data-a="rwnorm">Claim</button><button class="gold" data-a="rwad" ${n?'':'disabled'}>${PLAY} Watch ad · get ${rwTxt(dbl(rw))}</button></div>
   <small class="mute">${n} of ${AD_CAP} ads left today</small></div>`)}
@@ -715,8 +720,15 @@ function pickR(o){let t=o.reduce((a,b)=>a+b,0),x=R()*t;for(let i=0;i<o.length;i+
 function roll(gem){if(R()<gem)return R()<.12?100:90+Math.floor(R()*10);const a=(R()+R()+R())/3;return Math.round(18+74*a)}
 function packArt(k){const P=PACKS[k],ti=TIERS.indexOf(P.tier);return art({id:900+P.set*10+ti,el:P.el,ri:ti*2+1,set:P.set})}
 const pbox=(k,extra='')=>{const P=PACKS[k];return`<div class="pbox s${P.set}" style="--c1:${EL[P.el].c1};--c2:${EL[P.el].c2}">${packArt(k)}${extra}<h3>${P.n}</h3></div>`};
-function openPack(k){
-  const P=PACKS[k];if(!P||S.packs[k]<1)return;S.packs[k]--;const before=score(),pulls=[];
+async function openPack(k){
+  const P=PACKS[k];if(!P||S.packs[k]<1||(ONLINE()&&BUSY))return;const before=score();let pulls=[];
+  if(ONLINE()){sfx.tear();modal(`<div class="stage">${pbox(k)}<p class="mute">Tearing it open…</p></div>`);const t0=performance.now();
+    const res=await act('cd_open_pack',{p_pack:k});if(!res){$('#modal').classList.add('hide');render();return}
+    pulls=res.pulls.map(p=>({c:CARDS[p.id-1],g:p.g,isNew:p.isNew,up:p.up}));
+    if(res.unlocked&&res.unlocked.length)setTimeout(()=>toast(`${res.unlocked[0]} set unlocked! A free ${PACKS.ecl_basic.n} is waiting.`),1200);
+    const gain=score()-before;pulls.sort((a,b)=>a.c.ri-b.c.ri||a.g-b.g);
+    setTimeout(()=>{if(!$('#modal').classList.contains('hide'))startReveal(k,pulls,gain)},Math.max(0,950-(performance.now()-t0)));return}
+  S.packs[k]--;
   const pool=r=>CARDS.filter(c=>c.set===P.set&&c.ri===r);
   for(let i=0;i<P.k;i++){let r=pickR(P.odds);if(P.guar&&i===P.k-1&&r<P.guar&&!pulls.some(p=>p.c.ri>=P.guar))r=P.guar;
     const c=pick(pool(r)),g=roll(P.gem),pb=best(c.id);
@@ -837,12 +849,22 @@ const youAv=`<svg class="av" viewBox="0 0 80 80" aria-hidden="true"><circle cx="
 const allCopies=()=>CARDS.flatMap(c=>copies(c.id).map(x=>({c,g:x.g})));
 const handBase=x=>RP[x.c.ri]+Math.round(x.g/10);
 function power(a,b){const base=RP[a.c.ri],gr=Math.round(a.g/10),adv=BEATS[a.c.el]===b.c.el?8:0,sg=ri(0,6);return{base,gr,adv,sg,t:base+gr+adv+sg}}
-function startDuel(bi){const b=BOTS[bi],pool=allCopies();if(pool.length<5||S.coins<b.fee)return;S.coins-=b.fee;
+async function startDuel(bi){const b=BOTS[bi],pool=allCopies();if(pool.length<5||S.coins<b.fee)return;
+  if(ONLINE()){const res=await act('cd_duel_start',{p_bot:bi});if(!res)return;D=duelFromServer(S.duel);view='duel';render(true);return}
+  S.coins-=b.fee;
   const bh=[];for(let i=0;i<5;i++){const r=pickR(b.odds),c=pick(CARDS.filter(x=>x.ri===r&&unlocked(x.set))),g=roll(b.gem);bh.push({c,g})}
   D={b:bi,hand:shuffle(pool).slice(0,5),bh,me:0,bot:0,rs:[],cur:null,busy:false,done:false,dealt:false};save();view='duel';render(true)}
 function botPick(){const h=D.bh,ai=BOTS[D.b].ai,pw=h.map(handBase),mx=pw.indexOf(Math.max(...pw)),mn=pw.indexOf(Math.min(...pw));
   if(ai===0)return Math.floor(R()*h.length);if(ai===1)return R()<.6?mx:Math.floor(R()*h.length);return D.bot-D.me>=2?mn:mx}
-function playCard(i){if(!D||D.busy||D.done)return;const pc=D.hand.splice(i,1)[0],bc=D.bh.splice(botPick(),1)[0],pp=power(pc,bc),bp=power(bc,pc);
+async function playCard(i){if(!D||D.busy||D.done)return;
+  if(ONLINE()){D.busy=true;render();const res=await act('cd_duel_play',{p_index:i},true);if(!res){if(D)D.busy=false;render();return}
+    const rd=res.round,sd=res.state.duel;D.hand.splice(i,1);D.bh.pop();
+    D.cur={pc:{c:CARDS[rd.pc.id-1],g:rd.pc.g},bc:{c:CARDS[rd.bc.id-1],g:rd.bc.g},pp:rd.pp,bp:rd.bp,res:rd.res,shown:false};render();
+    $$('.clash .pw').forEach(el=>countUp(el,+el.dataset.to,500,600));
+    setTimeout(()=>{setState(res.state);if(!D)return;D.me=sd.me;D.bot=sd.bot;D.rs=sd.rs;D.cur.shown=true;D.busy=false;
+      if(sd.done){D.done=true;D.out=sd.out;if(sd.out==='win')setTimeout(()=>{const e=$('.endb');e&&burst(e,'#ffcf4a',30)},300)}
+      render();if(rd.res==='w'&&!D.done){const f=$('.fight.pc');f&&burst(f,'#3fe0c0',14)}},1900);return}
+  const pc=D.hand.splice(i,1)[0],bc=D.bh.splice(botPick(),1)[0],pp=power(pc,bc),bp=power(bc,pc);
   D.cur={pc,bc,pp,bp,res:pp.t>bp.t?'w':pp.t<bp.t?'l':'d',shown:false};D.busy=true;render();
   $$('.clash .pw').forEach((el,k)=>countUp(el,+el.dataset.to,500,600));
   setTimeout(()=>{if(!D)return;const r=D.cur.res;if(r==='w')D.me++;if(r==='l')D.bot++;D.rs.push(r);D.cur.shown=true;D.busy=false;
@@ -884,7 +906,8 @@ function detail(id){const c=CARDS[id-1],cs=sorted(id),E=EL[c.el],b=cs[0];
   <div class="cps">${cs.map((x,i)=>`<div class="cp"><span>Grade <b>${x.g}</b> · ${tier(x.g)}</span>${i===0?'<span class="chip" style="min-height:30px">Kept in binder</span>':`<button data-a="sellc" data-v="${id}:${x.u}">Sell · ${fmt(value(c,x.g))}</button>`}</div>`).join('')}</div></div></div>`);
   const t=$('.tilt');t.addEventListener('pointermove',e=>{const r=t.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;t.style.transform=`perspective(700px) rotateY(${x*22}deg) rotateX(${-y*22}deg) scale(1.03)`});t.addEventListener('pointerleave',()=>t.style.transform='')}
 
-function sell(list){let coins=0;for(const{c,x}of list){S.cards[c.id]=copies(c.id).filter(y=>y.u!==x.u);coins+=value(c,x.g)}
+async function sell(list){if(ONLINE()){const res=await act('cd_sell',{p_ids:list.map(o=>o.x.u)});if(res)toast(`Sold ${res.sold} card${res.sold>1?'s':''} for ${fmt(res.coins)} coins`);return!!res}
+  let coins=0;for(const{c,x}of list){S.cards[c.id]=copies(c.id).filter(y=>y.u!==x.u);coins+=value(c,x.g)}
   S.coins+=coins;S.stats.sold+=list.length;S.stats.earned+=coins;qev('sell',{n:list.length,coins});save();toast(`Sold ${list.length} card${list.length>1?'s':''} for ${fmt(coins)} coins`)}
 const outAll=(sel,fn)=>{const r=$$(sel);r.forEach((e,i)=>{e.style.animationDelay=Math.min(i,12)*30+'ms';e.classList.add('out')});setTimeout(fn,r.length?Math.min(r.length,12)*30+300:0)};
 
@@ -893,32 +916,32 @@ nav:v=>{view=v;armReset=false;if(v!=='duel'&&D&&D.done)D=null;render(true);scrol
 cset:v=>{F.set=+v;render(true)},
 pset:v=>{pset=+v;render(true)},
 open:v=>openPack(v),
-buy:(v,b)=>{const P=PACKS[v];if(S.coins<P.price)return;S.coins-=P.price;S.packs[v]++;save();render();toast(`${P.n} added`)},
-free:()=>{if(Date.now()<S.freeAt)return;S.packs.basic++;S.freeAt=Date.now()+FREE_MS;save();render();toast('Free Wanderer Pack claimed')},
+buy:async(v,b)=>{const P=PACKS[v];if(S.coins<P.price)return;if(ONLINE()){if(await act('cd_buy_pack',{p_pack:v})){render();toast(`${P.n} added`)}return}S.coins-=P.price;S.packs[v]++;save();render();toast(`${P.n} added`)},
+free:async()=>{if(Date.now()<S.freeAt)return;if(ONLINE()){if(await act('cd_claim_free_pack')){render();toast('Free Wanderer Pack claimed')}return}S.packs.basic++;S.freeAt=Date.now()+FREE_MS;save();render();toast('Free Wanderer Pack claimed')},
 card:v=>detail(+v),
 miss:v=>{const c=CARDS[v-1];toast(`${cno(c)} undiscovered · ${RAR[c.ri].n} ${EL[c.el].n} card`)},
-sellc:(v,b)=>{const[id,u]=v.split(':').map(Number),c=CARDS[id-1],cs=sorted(id);if(cs.length<2||cs[0].u===u)return;const go=()=>{sell([{c,x:cs.find(y=>y.u===u)}]);if(!$('#modal').classList.contains('hide'))copies(id).length>1?detail(id):closeModal();render()};const row=b.closest('.row');if(row){row.classList.add('out');setTimeout(go,300)}else go()},
-sellall:()=>{const d=dupes();if(d.length)outAll('.row',()=>{sell(d);render()})},
-sellcu:()=>{const d=dupes().filter(x=>x.c.ri<=1);if(d.length){sell(d);render()}},
-claimq:(v,b)=>{const q=S.quests[v];if(!q||q.p<q.n)return;b.closest('.q').classList.add('pop');burst(b,'#ffcf4a',12);setTimeout(()=>{give(q.rw);S.quests.splice(v,1,newQuest());save();render();toast('Reward: '+rwTxt(q.rw))},400)},
-reroll:(v,b)=>{if(S.coins<REROLL)return;S.coins-=REROLL;b.closest('.q').classList.add('pop');setTimeout(()=>{S.quests.splice(v,1,newQuest());save();render()},350)},
-ms:(v,b)=>{const[si,n]=v.split(':').map(Number),m=MS.find(x=>x.n===n),k=pre(si)+'m'+n;if(!m||uniqIn(si)<n||S.claimed.includes(k))return;rewardChoice(`${SETS[si].n}: ${n} cards found`,msRw(m,si),()=>{if(S.claimed.includes(k))return false;S.claimed.push(k);return true})},
-eset:(v,b)=>{const[s,k]=v.split(':'),si=+s,key=pre(si)+'e'+k;if(!setDone(si,k)||S.claimed.includes(key))return;rewardChoice(`${SETS[si].n} ${EL[k].n} set complete`,setRw(si),()=>{if(S.claimed.includes(key))return false;S.claimed.push(key);return true})},
-rwnorm:()=>{const p=PEND;PEND=null;if(!p||!p.commit())return;give(p.rw);save();closeModal();toast(p.title+': '+rwTxt(p.rw))},
-rwad:()=>{const p=PEND;if(!p)return;watchAd().then(ok=>{afterAd();if(!ok){toast('Ad not finished. Your reward is still waiting.');return}if(PEND!==p||!p.commit())return;PEND=null;const rw=dbl(p.rw);give(rw);save();render();toast('2× reward: '+rwTxt(rw))})},
+sellc:(v,b)=>{const[id,u]=v.split(':').map(Number),c=CARDS[id-1],cs=sorted(id);if(cs.length<2||cs[0].u===u)return;const go=async()=>{await sell([{c,x:cs.find(y=>y.u===u)}]);if(!$('#modal').classList.contains('hide'))copies(id).length>1?detail(id):closeModal();render()};const row=b.closest('.row');if(row){row.classList.add('out');setTimeout(go,300)}else go()},
+sellall:()=>{const d=dupes();if(d.length)outAll('.row',async()=>{await sell(d);render()})},
+sellcu:async()=>{const d=dupes().filter(x=>x.c.ri<=1);if(d.length){await sell(d);render()}},
+claimq:async(v,b)=>{const q=S.quests[v];if(!q||q.p<q.n)return;if(ONLINE()){if(BUSY)return;b.closest('.q').classList.add('pop');burst(b,'#ffcf4a',12);const res=await act('cd_claim_quest',{p_slot:q.slot,p_ad:false});render();if(res)toast('Reward: '+rwTxt(res.reward));return}b.closest('.q').classList.add('pop');burst(b,'#ffcf4a',12);setTimeout(()=>{give(q.rw);S.quests.splice(v,1,newQuest());save();render();toast('Reward: '+rwTxt(q.rw))},400)},
+reroll:async(v,b)=>{if(S.coins<REROLL)return;if(ONLINE()){if(BUSY)return;b.closest('.q').classList.add('pop');await act('cd_reroll_quest',{p_slot:S.quests[v].slot});render();return}S.coins-=REROLL;b.closest('.q').classList.add('pop');setTimeout(()=>{S.quests.splice(v,1,newQuest());save();render()},350)},
+ms:(v,b)=>{const[si,n]=v.split(':').map(Number),m=MS.find(x=>x.n===n),k=pre(si)+'m'+n;if(!m||uniqIn(si)<n||S.claimed.includes(k))return;rewardChoice(`${SETS[si].n}: ${n} cards found`,msRw(m,si),()=>{if(S.claimed.includes(k))return false;S.claimed.push(k);return true},{fn:'cd_claim_milestone',args:{p_set:si,p_n:n}})},
+eset:(v,b)=>{const[s,k]=v.split(':'),si=+s,key=pre(si)+'e'+k;if(!setDone(si,k)||S.claimed.includes(key))return;rewardChoice(`${SETS[si].n} ${EL[k].n} set complete`,setRw(si),()=>{if(S.claimed.includes(key))return false;S.claimed.push(key);return true},{fn:'cd_claim_element_set',args:{p_set:si,p_el:k}})},
+rwnorm:async()=>{const p=PEND;if(!p)return;if(ONLINE()&&p.server){if(BUSY)return;const res=await act(p.server.fn,{...p.server.args,p_ad:false});if(!res)return;PEND=null;closeModal();toast(p.title+': '+rwTxt(res.reward));return}PEND=null;if(!p.commit())return;give(p.rw);save();closeModal();toast(p.title+': '+rwTxt(p.rw))},
+rwad:()=>{const p=PEND;if(!p)return;watchAd().then(async ok=>{afterAd();if(!ok){toast('Ad not finished. Your reward is still waiting.');return}if(ONLINE()&&p.server){const res=await act(p.server.fn,{...p.server.args,p_ad:true});if(!res)return;PEND=null;render();toast('2× reward: '+rwTxt(res.reward));return}if(PEND!==p||!p.commit())return;PEND=null;const rw=dbl(p.rw);give(rw);save();render();toast('2× reward: '+rwTxt(rw))})},
 adok:()=>{if(AD&&AD.ok)closeModal()},
-claimqad:v=>{const q=S.quests[v];if(!q||q.p<q.n)return;const id=q.id;watchAd().then(ok=>{afterAd();if(!ok){toast('Ad not finished. Your quest reward is still waiting.');return}const i=S.quests.findIndex(x=>x.id===id);if(i<0)return;const rw=dbl(S.quests[i].rw);give(rw);S.quests.splice(i,1,newQuest());save();render();toast('2× reward: '+rwTxt(rw))})},
-duelad:()=>{if(!D||D.out!=='win'||D.adDone)return;watchAd().then(ok=>{afterAd();if(!ok){toast('Ad not finished. No bonus this time.');return}if(!D||D.adDone)return;D.adDone=true;const rw=BOTS[D.b].rw;give(rw);save();render();toast('Bonus doubled: +'+rwTxt(rw))})},
+claimqad:v=>{const q=S.quests[v];if(!q||q.p<q.n)return;const id=q.id;watchAd().then(async ok=>{afterAd();if(!ok){toast('Ad not finished. Your quest reward is still waiting.');return}if(ONLINE()){const cur=S.quests.find(x=>x.id===id);if(!cur)return;const res=await act('cd_claim_quest',{p_slot:cur.slot,p_ad:true});render();if(res)toast('2× reward: '+rwTxt(res.reward));return}const i=S.quests.findIndex(x=>x.id===id);if(i<0)return;const rw=dbl(S.quests[i].rw);give(rw);S.quests.splice(i,1,newQuest());save();render();toast('2× reward: '+rwTxt(rw))})},
+duelad:()=>{if(!D||D.out!=='win'||D.adDone)return;watchAd().then(async ok=>{afterAd();if(!ok){toast('Ad not finished. No bonus this time.');return}if(ONLINE()){const res=await act('cd_duel_ad_bonus');if(!res)return;if(D)D.adDone=true;render();toast('Bonus doubled: +'+rwTxt(res.reward));return}if(!D||D.adDone)return;D.adDone=true;const rw=BOTS[D.b].rw;give(rw);save();render();toast('Bonus doubled: +'+rwTxt(rw))})},
 close:()=>closeModal(),
 revall:()=>skipReveal(),
 settings:()=>{view='profile';armReset=false;render(true);setTimeout(()=>$('#settings')?.scrollIntoView({behavior:'smooth',block:'center'}),250)},
 testsnd:()=>{sfx.swipe();setTimeout(()=>sfx.chime(4),250)},
 duel:v=>startDuel(+v),
 play:v=>playCard(+v),
-forfeit:()=>{if(D&&!D.done){S.stats.l++;save();toast('You forfeited the duel')}D=null;render(true)},
-reset:()=>{if(!armReset){armReset=true;render();return}armReset=false;fresh(S.name);save();D=null;view='col';shownCoins=null;render(true);toast('Progress reset')},
+forfeit:async()=>{if(ONLINE()){const res=await act('cd_duel_leave');if(!res)return;if(res.forfeit)toast('You forfeited the duel');D=null;render(true);return}if(D&&!D.done){S.stats.l++;save();toast('You forfeited the duel')}D=null;render(true)},
+reset:async()=>{if(!armReset){armReset=true;render();return}armReset=false;if(ONLINE()){if(await act('cd_reset_progress')){D=null;view='col';shownCoins=null;render(true);toast('Progress reset')}return}fresh(S.name);save();D=null;view='col';shownCoins=null;render(true);toast('Progress reset')},
 switch:()=>{save();S=null;D=null;showStart()},
-logout:async()=>{await pushNow();try{await CLOUD.sb.auth.signOut()}catch(e){}try{localStorage.removeItem('aeth:u:'+CLOUD.user.id)}catch(e){}CLOUD.user=null;CLOUD.lastAt=null;S=null;D=null;showStart();setAuthMode('login');aMsg('','You are logged out.')},
+logout:async()=>{try{await CLOUD.sb.auth.signOut()}catch(e){}try{localStorage.removeItem('aeth:u:'+CLOUD.user.id)}catch(e){}CLOUD.user=null;CLOUD.lastAt=null;S=null;D=null;showStart();setAuthMode('login');aMsg('','You are logged out.')},
 atab:v=>setAuthMode(v),
 forgot:async()=>{const em=$('#aemail').value.trim();if(!em){aMsg('Enter your email above, then tap Forgot password.');return}aMsg('','Sending…');const{error}=await CLOUD.sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});error?aMsg(authErrText(error)):aMsg('','If that email has an account, a reset link is on its way.')},
 impyes:()=>{const p=PEND_IMPORT;PEND_IMPORT=null;if(!p)return;$('#modal').classList.add('hide');S=JSON.parse(JSON.stringify(p.loc));view='col';enter();pushNow();toast('Your progress is now saved to your account')},
@@ -940,12 +963,12 @@ $('#af').addEventListener('submit',async e=>{e.preventDefault();if(!CLOUD.sb)ret
   else{b.disabled=true;aMsg('','Logging in…');const{data,error}=await CLOUD.sb.auth.signInWithPassword({email:em,password:pw});b.disabled=false;if(error){aMsg(authErrText(error));return}$('#apass').value='';await signedIn(data.user)}});
 $('#npf').addEventListener('submit',async e=>{e.preventDefault();const pw=$('#npass').value;if(pw.length<8){$('#serr').textContent='Use at least 8 characters.';return}
   const{data,error}=await CLOUD.sb.auth.updateUser({password:pw});if(error){$('#serr').textContent=authErrText(error);return}$('#npass').value='';try{history.replaceState(null,'',location.pathname)}catch(_){}$('#npf').classList.add('hide');toast('Password updated');await signedIn(data.user)});
-document.addEventListener('visibilitychange',()=>{if(!CLOUD.user)return;if(document.hidden)pushNow();else pullIfNewer()});
+document.addEventListener('visibilitychange',()=>{if(!CLOUD.user)return;if(!document.hidden)refresh()});
 function showStart(){$('#game').classList.add('hide');$('#nav').classList.add('hide');$('#start').classList.remove('hide');$('#modal').classList.add('hide');
   $('#fan').innerHTML=cardHTML(CARDS[46],97)+cardHTML(CARDS[99],100)+cardHTML(CARDS[47],95);
   if(CLOUD.on){$('#sf').classList.add('hide');$('#cont').classList.add('hide');$('#auth').classList.remove('hide');$('#npf').classList.add('hide');return}
   let n=null;try{n=localStorage.getItem('aeth:last')}catch(e){}const c=$('#cont');if(n&&load(n)){c.textContent=`Continue as ${n}`;c.classList.remove('hide')}else c.classList.add('hide')}
-function enter(){migrate();shownCoins=null;shownScore=null;$('#start').classList.add('hide');$('#game').classList.remove('hide');$('#nav').classList.remove('hide');checkUnlock();save();render(true)}
+function enter(){if(!ONLINE())migrate();shownCoins=null;shownScore=null;$('#start').classList.add('hide');$('#game').classList.remove('hide');$('#nav').classList.remove('hide');if(!ONLINE()){checkUnlock();save()}render(true)}
 
 let wasReady=null;
 setInterval(()=>{if(!S||view!=='packs'||!$('#modal').classList.contains('hide'))return;const left=S.freeAt-Date.now(),ready=left<=0;if(wasReady!==null&&ready!==wasReady){wasReady=ready;render();return}wasReady=ready;const t=$('#freeT');if(t)t.textContent=tm(left)},1000);
