@@ -8,6 +8,7 @@ const BADGE_ICONS = {
   duel: '<path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 14l3 3-3 3-3-3zM17 14l-3 3 3 3 3-3z"/>',
   switch: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
   flip: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12c1.2-2 5.8-2 7 0-1.2 2-5.8 2-7 0z"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
+  gf: '<rect x="3" y="6" width="10" height="14" rx="2"/><rect x="11" y="3" width="10" height="14" rx="2"/><path d="M14.5 10h3M16 8.5v3"/>',
   bm: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 7h6M9 10h4"/>',
   friend:
     '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/>',
@@ -23,12 +24,13 @@ const BADGES = [
   ['switch', 'Switcher', 'Used the Card Switcher', '#c18bff', 'switch'],
   ['flip', 'Coinflipper', 'Flipped the coin', '#ffd84a', 'flip'],
   ['bm', 'Binder Maker', 'Finished a binder in Binder Maker', '#5fd38e', 'bm'],
+  ['gf', 'Grim Fifty', 'Played a hand of Grim Fifty', '#ff6b7a', 'gf'],
   ['friend', 'Friendly', 'Made a friend', '#4fd6ff', 'friend'],
   ['trade', 'Trader', 'Completed a trade with a friend', '#ff5c93', 'trade'],
 ];
 const BADGE = Object.fromEntries(BADGES.map(b => [b[0], b]));
 // The badges that offline play can earn (friends, trades and Gametester need an account)
-const LOCAL_BADGES = ['set0', 'set1', 'set2', 'duel', 'switch', 'flip', 'bm'];
+const LOCAL_BADGES = ['set0', 'set1', 'set2', 'duel', 'switch', 'flip', 'bm', 'gf'];
 
 function badgeIcon(id, size = 'm') {
   const [, n, , col, ic] = BADGE[id];
@@ -79,6 +81,7 @@ function awardLocal() {
     switch: (st.sw || 0) > 0,
     flip: (st.cf || 0) > 0,
     bm: (st.bm || 0) > 0,
+    gf: (st.gf || 0) > 0,
   };
   SETS.forEach((_, si) => (earned['set' + si] = uniqIn(si) >= setCards(si).length));
   for (const k in earned) if (earned[k] && !got[k]) got[k] = now;

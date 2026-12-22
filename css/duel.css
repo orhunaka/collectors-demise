@@ -745,3 +745,196 @@
     gap: 6px;
   }
 }
+
+/* Grim Fifty */
+.gfrar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.gfrar b {
+  color: var(--rc);
+}
+.gfwrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: center;
+  background: radial-gradient(700px 320px at 35% 50%, rgba(36, 120, 90, 0.22), transparent 70%), var(--pan);
+}
+.gftable {
+  display: grid;
+  gap: 18px;
+  min-height: 330px;
+  align-content: center;
+}
+.gfrow {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.gflab {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--mute);
+}
+.gfsum {
+  font:
+    900 34px/1 Cinzel,
+    Georgia,
+    serif;
+  color: var(--ink);
+}
+.gfsum.bad {
+  color: var(--bad);
+}
+.gfsum.gold {
+  color: var(--gold);
+  text-shadow: 0 0 18px rgba(255, 207, 74, 0.6);
+}
+.gfhand {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gfc {
+  position: relative;
+  width: 92px;
+  flex: none;
+}
+.gfnew {
+  animation: gfdeal 0.45s both;
+  animation-delay: calc(var(--i) * 120ms);
+}
+@keyframes gfdeal {
+  from {
+    opacity: 0;
+    transform: translateY(-30px) rotate(-6deg) scale(0.9);
+  }
+}
+.gfv {
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  transform: translateX(-50%);
+  min-width: 34px;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: var(--gold);
+  color: #2a1d00;
+  font:
+    900 15px/24px 'Nunito Sans',
+    sans-serif;
+  text-align: center;
+  box-shadow: 0 4px 10px #0008;
+}
+.gfback {
+  aspect-ratio: 5/7;
+  border-radius: 8px;
+  border: 3px solid var(--gold);
+  background: radial-gradient(circle at 50% 45%, #3a1f55, #0d0815 75%);
+  box-shadow:
+    inset 0 0 0 4px #0d0815,
+    inset 0 0 0 5px rgba(255, 207, 74, 0.3);
+  display: grid;
+  place-items: center;
+}
+.gfback div {
+  font:
+    900 26px Cinzel,
+    Georgia,
+    serif;
+  color: rgba(255, 207, 74, 0.35);
+}
+.gfempty {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+.gfempty p {
+  width: 100%;
+  text-align: center;
+  margin: 6px 0 0;
+}
+.gfbet {
+  text-align: center;
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+.gfbet b {
+  color: var(--gold);
+}
+.gfplay button {
+  min-height: 54px;
+  font-size: 18px;
+}
+.gftip {
+  font-size: 13px;
+  text-align: center;
+  margin: 10px 0 0;
+}
+.gfres {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  padding: 12px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: var(--pan2);
+  border: 1px solid var(--line);
+}
+.gfres b {
+  font:
+    900 26px Cinzel,
+    Georgia,
+    serif;
+}
+.gfres.win {
+  border-color: rgba(255, 207, 74, 0.6);
+  box-shadow: 0 0 24px rgba(255, 207, 74, 0.15);
+}
+.gfres.win b {
+  color: var(--gold);
+}
+.gfres.loss b {
+  color: var(--bad);
+}
+@media (max-width: 760px) {
+  .gfwrap {
+    grid-template-columns: 1fr;
+  }
+  .gftable {
+    min-height: 0;
+  }
+  .gfrow {
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .gfsum {
+    font-size: 28px;
+  }
+  .gfc {
+    width: 66px;
+  }
+  .gfhand {
+    gap: 8px;
+  }
+  .gfv {
+    font-size: 13px;
+    line-height: 20px;
+    min-width: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gfnew {
+    animation: none;
+  }
+}

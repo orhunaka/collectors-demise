@@ -364,7 +364,7 @@ create or replace function game.friend_count(u uuid) returns int language sql st
 -- Earned once, kept forever (even after a reset or trading cards away). Stored as {badge: when earned (ms)}.
 --   tester  Gametester: everyone who played the early version (given once, below)
 --   set0/1/2  completed Genesis / Eclipse / Requiem (all 50 cards at once)
---   duel  fought a duel · switch  used Card Switcher · flip  flipped a coin · bm  finished a binder
+--   duel  fought a duel · switch  used Card Switcher · flip  flipped a coin · bm  finished a binder · gf  played Grim Fifty
 --   friend  made a friend · trade  completed a trade
 alter table game.players add column if not exists badges jsonb not null default '{}';
 
@@ -382,8 +382,8 @@ begin
   for k in select x.k from (values
       ('duel', coalesce((pl.stats ->> 'w')::int, 0) + coalesce((pl.stats ->> 'l')::int, 0) + coalesce((pl.stats ->> 'd')::int, 0)),
       ('switch', coalesce((pl.stats ->> 'sw')::int, 0)), ('flip', coalesce((pl.stats ->> 'cf')::int, 0)),
-      ('bm', coalesce((pl.stats ->> 'bm')::int, 0)), ('trade', coalesce((pl.stats ->> 'tr')::int, 0)),
-      ('friend', game.friend_count(u))) x(k, n)
+      ('bm', coalesce((pl.stats ->> 'bm')::int, 0)), ('gf', coalesce((pl.stats ->> 'gf')::int, 0)),
+      ('trade', coalesce((pl.stats ->> 'tr')::int, 0)), ('friend', game.friend_count(u))) x(k, n)
     where x.n > 0 and not pl.badges ? x.k loop
     v_new := v_new || jsonb_build_object(k, v_now);
   end loop;
@@ -427,6 +427,81 @@ create trigger badges_friends after insert or update on game.friends
 update game.players set badges = jsonb_build_object('tester', (extract(epoch from now()) * 1000)::bigint) || badges
  where not badges ? 'tester';
 select game.award_badges(user_id) from game.players;
+
+-- ---------- Grim Fifty minigame (v2.0.2) ----------
+-- Like 21, but to 50. A card is worth its grade / 5 (rounded up, 1-20) plus 3 per rarity step
+-- (Common +0 ... Mythic +15), so better cards count for more. The player is dealt from the cards they own
+-- (the best copy of each, never the same card twice in a hand); the dealer deals itself pack-style cards
+-- (Wanderer Pack odds, grade 40-99) and draws until it has 40 or more.
+-- Win pays 2x the bet, exactly 50 pays 2.5x, a tie returns the bet.
+create table if not exists game.fifty (
+  user_id    uuid primary key references game.players (user_id) on delete cascade,
+  bet        int not null,
+  hand       jsonb not null default '[]',
+  dealer     jsonb not null default '[]',
+  done       boolean not null default false,
+  out        text,
+  payout     int not null default 0,
+  created_at timestamptz not null default now());
+alter table game.fifty enable row level security;
+revoke all on game.fifty from public;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on game.fifty from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on game.fifty from authenticated; end if;
+end $$;
+
+create or replace function game.gf_value(p_card int, p_grade int) returns int language sql stable set search_path = '' as $$
+  select ceil(p_grade / 5.0)::int + 3 * (select rarity from game.cards where id = p_card) $$;
+create or replace function game.gf_sum(h jsonb) returns int language sql stable set search_path = '' as $$
+  select coalesce(sum(game.gf_value((x ->> 'id')::int, (x ->> 'g')::int)), 0)::int from jsonb_array_elements(h) x $$;
+
+-- A random card the player owns (best copy) that isn't in the hand yet
+create or replace function game.gf_player_card(u uuid, h jsonb) returns jsonb language sql volatile set search_path = '' as $$
+  select jsonb_build_object('id', c.card_id, 'g', max(c.grade))
+    from game.copies c
+   where c.user_id = u and not exists (select 1 from jsonb_array_elements(h) x where (x ->> 'id')::int = c.card_id)
+   group by c.card_id order by random() limit 1 $$;
+
+-- A pack-style card for the dealer, from the sets the player has unlocked
+create or replace function game.gf_dealer_card(u uuid) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare r int := game.pick_rarity('{62,25,9.5,2.8,0.6,0.1}'); v_id int;
+begin
+  select id into v_id from game.cards
+   where rarity = r and game.unlocked(u, set_idx) order by random() limit 1;
+  if v_id is null then select id into v_id from game.cards where rarity = r and set_idx = 0 order by random() limit 1; end if;
+  return jsonb_build_object('id', v_id, 'g', 40 + floor(random() * 60)::int);
+end $$;
+
+-- What the player may see: the dealer's second card stays face down until the hand is over
+create or replace function game.gf_json(f game.fifty) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('bet', f.bet, 'hand', f.hand, 'sum', game.gf_sum(f.hand),
+    'dealer', case when f.done then f.dealer else jsonb_build_array(f.dealer -> 0) end,
+    'dealerN', jsonb_array_length(f.dealer),
+    'dsum', case when f.done then game.gf_sum(f.dealer) else game.gf_sum(jsonb_build_array(f.dealer -> 0)) end,
+    'done', f.done, 'out', f.out, 'payout', f.payout) $$;
+
+-- Dealer plays out its hand and the bet is settled
+create or replace function game.gf_finish(u uuid) returns void language plpgsql set search_path = '' as $$
+declare f game.fifty; ps int; ds int; v_out text; v_pay int;
+begin
+  select * into f from game.fifty where user_id = u for update;
+  ps := game.gf_sum(f.hand);
+  if ps <= 50 then
+    while game.gf_sum(f.dealer) < 40 loop f.dealer := f.dealer || game.gf_dealer_card(u); end loop;
+  end if;
+  ds := game.gf_sum(f.dealer);
+  v_out := case when ps > 50 then 'bust'
+                when ps = 50 and ds <> 50 then 'fifty'
+                when ds > 50 or ps > ds then 'win'
+                when ps = ds then 'push'
+                else 'loss' end;
+  v_pay := case v_out when 'fifty' then floor(f.bet * 2.5)::int when 'win' then 2 * f.bet when 'push' then f.bet else 0 end;
+  update game.fifty set dealer = f.dealer, done = true, out = v_out, payout = v_pay where user_id = u;
+  update game.players set coins = coins + v_pay where user_id = u;
+  perform game.stat_add(u, 'gf', 1);
+  if v_out in ('win', 'fifty') then perform game.stat_add(u, 'gfWon', 1); end if;
+  perform game.stat_add(u, 'gfNet', v_pay - f.bet);
+end $$;
 
 -- ---------- coin income ----------
 -- Collection score for one player (the same formula as the game and the leaderboards).
@@ -506,6 +581,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
         'startedAt', (extract(epoch from b.started_at) * 1000)::bigint,
         'readyAt', (extract(epoch from b.ready_at) * 1000)::bigint)
         from game.binders b where b.user_id = u),
+    'fifty', (select game.gf_json(f) from game.fifty f where f.user_id = u),
     'income', game.income(u),
     'adsLeft', case when p.ads_day = current_date then greatest(0, 10 - p.ads_n) else 10 end,
     'cards', coalesce((select jsonb_object_agg(z.card_id::text, z.arr) from (
@@ -830,6 +906,7 @@ declare u uuid := game.me(); pl game.players;
 begin
   pl := game.lock_player(u);
   delete from game.trades where a = u or b = u;
+  delete from game.fifty where user_id = u;
   delete from game.copies where user_id = u;
   delete from game.quests where user_id = u;
   delete from game.duels  where user_id = u;
@@ -1175,6 +1252,52 @@ declare u uuid := game.me();
 begin
   delete from game.trades where id = p_id and (a = u or b = u);
   return jsonb_build_object('friends', game.friends_list(u), 'state', game.state(u));
+end $$;
+
+create or replace function public.cd_fifty_start(p_bet int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; f game.fifty; h jsonb := '[]';
+begin
+  pl := game.lock_player(u);
+  select * into f from game.fifty where user_id = u;
+  if found and not f.done then raise exception 'Finish the hand you are playing first.'; end if;
+  if p_bet is null or p_bet < 10 or p_bet > 25000 then raise exception 'Bet between 10 and 25,000 coins.'; end if;
+  if pl.coins < p_bet then raise exception 'Not enough coins.'; end if;
+  if (select count(distinct card_id) from game.copies where user_id = u) < 10 then
+    raise exception 'You need at least 10 different cards to play Grim Fifty.'; end if;
+  update game.players set coins = coins - p_bet where user_id = u;
+  h := h || game.gf_player_card(u, h); h := h || game.gf_player_card(u, h);
+  insert into game.fifty (user_id, bet, hand, dealer) values (u, p_bet, h, jsonb_build_array(game.gf_dealer_card(u), game.gf_dealer_card(u)))
+  on conflict (user_id) do update set bet = excluded.bet, hand = excluded.hand, dealer = excluded.dealer,
+                                      done = false, out = null, payout = 0, created_at = now();
+  if game.gf_sum(h) >= 50 then perform game.gf_finish(u); end if;
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+-- Take another card. Going over 50 loses at once; landing on 50 stands automatically.
+create or replace function public.cd_fifty_hit() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); f game.fifty; c jsonb;
+begin
+  perform game.lock_player(u);
+  select * into f from game.fifty where user_id = u for update;
+  if not found or f.done then raise exception 'Deal a new hand first.'; end if;
+  c := game.gf_player_card(u, f.hand);
+  if c is null then raise exception 'You have no more cards to draw. Stand instead.'; end if;
+  update game.fifty set hand = hand || c where user_id = u;
+  if game.gf_sum(f.hand || c) >= 50 then perform game.gf_finish(u); end if;
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+create or replace function public.cd_fifty_stand() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); f game.fifty;
+begin
+  perform game.lock_player(u);
+  select * into f from game.fifty where user_id = u;
+  if not found or f.done then raise exception 'Deal a new hand first.'; end if;
+  perform game.gf_finish(u);
+  return jsonb_build_object('state', game.state(u));
 end $$;
 
 -- ---------- permissions ----------

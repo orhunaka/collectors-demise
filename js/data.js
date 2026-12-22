@@ -356,6 +356,26 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '2.0.2',
+    date: '2026-12-22',
+    title: 'Grim Fifty',
+    intro:
+      'A new minigame in Duels & Minigames: like 21, but played to 50 with the cards from your own binder.',
+    groups: [
+      [
+        'Grim Fifty',
+        [
+          'Get closer to 50 than the dealer without going over. Hit to draw another card, or stand and let the dealer play.',
+          'Your hand is dealt only from cards you own, using the best copy of each.',
+          'Rarity and grade both count: a card is worth its grade ÷ 5 (rounded up) plus a rarity bonus, from +0 for Common to +15 for Mythic.',
+          'The dealer draws pack-style cards until it has 40 or more.',
+          'A win pays 2× your bet, hitting exactly 50 pays 2.5×, and a tie gives your bet back. Bet from 10 to 25,000 coins.',
+        ],
+      ],
+      ['Badges', ['A new Grim Fifty badge for playing your first hand.']],
+    ],
+  },
+  {
     v: '2.0.1',
     date: '2026-12-22',
     title: 'Smoother pages',

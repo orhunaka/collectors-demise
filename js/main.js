@@ -199,6 +199,10 @@ const A = {
   trsend: () => sendTrade(),
   trok: v => acceptTrade(v),
   trno: v => friendAct('cd_trade_remove', { p_id: +v }, () => 'Trade offer closed'),
+  gfdeal: () => gfDeal(),
+  gfhit: () => gfHit(),
+  gfstand: () => gfStand(),
+  gfquick: v => gfQuick(v),
   testsnd: () => {
     sfx.swipe();
     setTimeout(() => sfx.chime(4), 250);
@@ -324,6 +328,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   if (e.target.dataset?.sw === 'coins') return swSlide(e.target.value);
   if (e.target.dataset?.cf === 'bet') return cfBet(e.target.value);
+  if (e.target.dataset?.gf === 'bet') return gfBetInput(e.target.value);
   if (e.target.dataset?.fr === 'code') return void (FR.code = e.target.value);
   if (e.target.dataset?.tr) return tradeCoins(e.target.dataset.tr, e.target.value);
   const k = e.target.dataset?.vol;
