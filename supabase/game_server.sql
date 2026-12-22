@@ -168,12 +168,8 @@ create or replace function game.dbl(rw jsonb) returns jsonb language sql immutab
   select coalesce(jsonb_object_agg(key, (value::int) * 2), '{}') from jsonb_each_text(rw) $$;
 
 create or replace function game.use_ad(u uuid) returns void language plpgsql set search_path = '' as $$
-declare n int;
 begin
-  update game.players
-     set ads_n = case when ads_day = current_date then ads_n + 1 else 1 end, ads_day = current_date
-   where user_id = u returning ads_n into n;
-  if n > 10 then raise exception 'No more ads today. Come back tomorrow.'; end if;
+  raise exception 'Ads are no longer available.';
 end $$;
 
 create or replace function game.new_quest(u uuid, p_slot int) returns void language plpgsql set search_path = '' as $$
@@ -602,3 +598,51 @@ begin
   end loop;
 end $$;
 create index if not exists copies_card on game.copies (card_id);
+
+-- ---------- leaderboards ----------
+-- Collection score matches the game: rarity points x set weight x best grade, plus pristine,
+-- element-set and full-set bonuses. Only collector names are shown, never emails.
+create or replace function public.cd_leaderboard(p_kind text default 'score') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_kind text := case when p_kind in ('score','cards','wins') then p_kind else 'score' end; v jsonb;
+begin
+  with best as (
+    select c.user_id, c.card_id, max(c.grade) g from game.copies c group by 1, 2),
+  per as (
+    select b.user_id, k.set_idx, k.element, k.rarity, b.g from best b join game.cards k on k.id = b.card_id),
+  set_base as (
+    select user_id, set_idx,
+           round(sum((array[10,20,40,80,160,400])[rarity + 1] * case set_idx when 1 then 1.5 else 1 end * (0.4 + 0.6 * g / 100.0))) b,
+           sum(case when g = 100 then 50 * case set_idx when 1 then 1.5 else 1 end else 0 end) pr,
+           count(*) n
+      from per group by 1, 2),
+  el as (
+    select p.user_id, p.set_idx, count(*) cnt,
+           (select count(*) from game.cards k2 where k2.set_idx = p.set_idx and k2.element = p.element) tot
+      from per p group by p.user_id, p.set_idx, p.element),
+  sc as (
+    select pl.user_id, pl.name,
+           (coalesce((select sum(b + pr + case when n = 50 then 1000 * case set_idx when 1 then 1.5 else 1 end else 0 end) from set_base sb where sb.user_id = pl.user_id), 0)
+          + coalesce((select sum(150 * case set_idx when 1 then 1.5 else 1 end) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0))::int score,
+           coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
+           coalesce((pl.stats ->> 'w')::int, 0) wins
+      from game.players pl),
+  ranked as (
+    select sc.*, rank() over (order by case v_kind when 'cards' then cards when 'wins' then wins else score end desc) rk
+      from sc)
+  select jsonb_build_object(
+    'kind', v_kind,
+    'total', (select count(*) from sc),
+    'top', coalesce((select jsonb_agg(jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards,
+              'wins', wins, 'me', user_id = u) order by rk, name)
+            from (select * from ranked order by rk, name limit 50) t), '[]'::jsonb),
+    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'wins', wins)
+             from ranked where user_id = u))
+  into v;
+  return v;
+end $$;
+revoke all on function public.cd_leaderboard(text) from public;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_leaderboard(text) from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_leaderboard(text) to authenticated; end if;
+end $$;
