@@ -20,6 +20,15 @@ const DEAL_GAP = 0.42; // seconds between cards
 
 const gfValue = x => Math.ceil(x.g / 5) + 3 * CARDS[x.id - 1].ri;
 const gfSum = h => h.reduce((s, x) => s + gfValue(x), 0);
+// "(Grade 90: 18) + (Rare: 6)": how a card's points add up
+const gfParts = x => {
+  const c = CARDS[x.id - 1];
+  return { g: Math.ceil(x.g / 5), r: 3 * c.ri, rn: RAR[c.ri].n, rk: RAR[c.ri].k };
+};
+const gfBreak = x => {
+  const p = gfParts(x);
+  return `<span class="gfbg">(Grade ${x.g}: ${p.g})</span> + <span class="gfbr r${p.rk}">(<b>${p.rn}</b>: ${p.r})</span>`;
+};
 const gfOwned = () => CARDS.filter(c => copies(c.id).length).length;
 
 // ---- offline rules (the server runs the same ones when signed in)
@@ -145,7 +154,7 @@ function gfQuick(k) {
 const RBONUS = ['+0', '+3', '+6', '+9', '+12', '+15'];
 // d: seconds until this card is dealt (null = already on the table)
 function gfCardHTML(x, d) {
-  return `<div class="gfc ${d != null ? 'gfnew' : ''}" style="--d:${d || 0}s">${cardHTML(CARDS[x.id - 1], x.g)}<span class="gfv">${gfValue(x)}</span></div>`;
+  return `<div class="gfc ${d != null ? 'gfnew' : ''}" style="--d:${d || 0}s">${cardHTML(CARDS[x.id - 1], x.g)}<span class="gfv" title="Grade ${x.g}: ${gfParts(x).g} + ${gfParts(x).rn}: ${gfParts(x).r}">${gfValue(x)}</span></div>`;
 }
 const gfBack = d =>
   `<div class="gfc gfback ${d != null ? 'gfnew' : ''}" style="--d:${d || 0}s"><div>CD</div></div>`;
@@ -229,8 +238,12 @@ function gfRun(plan) {
 }
 
 function fiftyHTML() {
-  const how = `<div class="panel swhow"><h3>Grim Fifty</h3><p style="margin:0">Get closer to <b>50</b> than the dealer without going over. Your hand is dealt from <b>your own binder</b>, so better cards count for more. Each card is worth its grade ÷ 5 (rounded up) plus a rarity bonus. The dealer draws until it has 40 or more. A win pays 2×, hitting exactly 50 pays 2.5×, and a tie gives your bet back.</p>
-  <div class="gfrar">${RAR.map((r, i) => `<span class="r${r.k}"><b>${r.n}</b> ${RBONUS[i]}</span>`).join('')}</div></div>`;
+  const ex = CARDS.find(c => c.name === 'Moonroot Elder') || CARDS.find(c => c.ri === 2);
+  const exX = { id: ex.id, g: 90 };
+  const how = `<div class="panel swhow"><h3>Grim Fifty</h3><p style="margin:0">Get closer to <b>50</b> than the dealer without going over. Your hand is dealt from <b>your own binder</b>, and the dealer draws until it has 40 or more. A win pays 2×, exactly 50 pays 2.5×, and a tie gives your bet back.</p>
+  <div class="gfhow"><div><b>Card points</b> = grade ÷ 5 (rounded up) + rarity bonus</div>
+  <div class="gfex"><span class="mute">Example: ${ex.name} (${cno(ex)}), grade 90</span><span>${gfBreak(exX)} <b class="gfgold">= ${gfValue(exX)}</b></span></div>
+  <div class="gfrar">${RAR.map((r, i) => `<span class="r${r.k}"><b>${r.n}</b> ${RBONUS[i]}</span>`).join('')}</div></div></div>`;
   const owned = gfOwned();
   if (owned < FIFTY.minCards)
     return (
@@ -261,6 +274,12 @@ function fiftyHTML() {
         <div class="gfhand">${dealerCards}${back}</div></div>
        <div class="gfrow"><div class="gflab"><span>You</span><b class="gfsum ${!fresh && f.sum > 50 ? 'bad' : !fresh && f.sum === 50 ? 'gold' : ''}" id="gfps">${fresh ? startP || '' : f.sum}</b></div>
         <div class="gfhand">${f.hand.map((x, i) => gfCardHTML(x, plan.p[i] != null ? plan.p[i] : null)).join('')}</div></div>`;
+    table += `<div class="gfpts"><div class="gfpth">How your points add up</div>${f.hand
+      .map(
+        (x, i) =>
+          `<div class="gfpt ${plan.p[i] != null ? 'gfnew2' : ''}" style="--d:${plan.p[i] != null ? plan.p[i] + 0.35 : 0}s"><span class="gfpn">${CARDS[x.id - 1].name}</span><span class="gfpb">${gfBreak(x)}</span><b>= ${gfValue(x)}</b></div>`,
+      )
+      .join('')}</div>`;
     GF.seenH = f.hand.length;
     GF.seenD = f.dealer.length;
     GF.back = playing;

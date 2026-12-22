@@ -1035,3 +1035,87 @@
     animation-duration: 0.01s;
   }
 }
+
+/* Grim Fifty: how the points add up */
+.gfhow {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--pan2);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+}
+.gfhow .gfrar {
+  margin-top: 2px;
+}
+.gfex {
+  display: grid;
+  gap: 2px;
+}
+.gfex .mute {
+  font-size: 13px;
+}
+.gfbr b {
+  color: var(--rc);
+}
+.gfgold {
+  color: var(--gold);
+}
+.gfpts {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  font-size: 13.5px;
+}
+.gfpth {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+  margin-bottom: 2px;
+}
+.gfpt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: baseline;
+}
+.gfpn {
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gfpb {
+  color: var(--mute);
+  white-space: nowrap;
+}
+.gfpt > b {
+  color: var(--gold);
+  min-width: 3em;
+  text-align: right;
+}
+.gfnew2 {
+  animation: gfshow 0.35s both;
+  animation-delay: var(--d, 0s);
+}
+@media (max-width: 760px) {
+  .gfpt {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+  }
+  .gfpb {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 12.5px;
+  }
+  .gfpt > b {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    align-self: center;
+  }
+}
