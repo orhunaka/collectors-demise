@@ -1,0 +1,79 @@
+// Coin income: the binder earns coins every hour, based on cards found and collection score.
+// When signed in, the server keeps the clock and pays out; offline play uses the same rules locally.
+'use strict';
+
+const INCOME = { base: 10, perScore: 50, capH: 8, tickMs: 60 * 1000 };
+const HOUR = 3600 * 1000;
+
+// Rate and its parts. Online, the server sends these with every state update.
+function incomeInfo() {
+  if (ONLINE() && S.income) return S.income;
+  const cards = uniq(),
+    sc = score(),
+    fromScore = Math.floor(sc / INCOME.perScore);
+  return {
+    base: INCOME.base,
+    cards,
+    score: sc,
+    fromScore,
+    rate: INCOME.base + cards + fromScore,
+    capH: INCOME.capH,
+  };
+}
+
+// Offline payout. Keeps any fraction of a coin for next time, and caps time away at 8 hours.
+function collectLocal() {
+  const now = Date.now(),
+    rate = incomeInfo().rate;
+  if (!S.incomeAt) {
+    S.incomeAt = now;
+    return 0;
+  }
+  const from = Math.min(now, Math.max(S.incomeAt, now - INCOME.capH * HOUR));
+  const got = Math.floor((rate * (now - from)) / HOUR);
+  S.incomeAt = got > 0 ? Math.min(now, from + (got * HOUR) / rate) : from;
+  if (got > 0) {
+    S.coins += got;
+    S.stats.inc = (S.stats.inc || 0) + got;
+    save();
+  }
+  return got;
+}
+
+// Runs once a minute while the game is visible, and when the player comes back.
+async function collectIncome(away = false) {
+  if (!S || $('#game').classList.contains('hide')) return;
+  let got = 0;
+  if (ONLINE()) {
+    if (BUSY || (D && D.busy)) return;
+    try {
+      got = (await srv('cd_collect_income')).gained || 0;
+    } catch (e) {
+      return;
+    }
+  } else got = collectLocal();
+  showIncome(got, away);
+}
+
+function showIncome(got, away) {
+  if (!got) return;
+  header();
+  if (away) {
+    toast(`While you were away, your binder earned ${fmt(got)} coins`);
+    sfx.chime(2);
+    return;
+  }
+  const pill = $('#coinp'),
+    f = document.createElement('span');
+  f.className = 'cfloat';
+  f.textContent = '+' + fmt(got);
+  pill.appendChild(f);
+  setTimeout(() => f.remove(), 1600);
+}
+
+setInterval(() => {
+  if (!document.hidden) collectIncome(false);
+}, INCOME.tickMs);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && S && !CLOUD.user) collectIncome(true);
+});

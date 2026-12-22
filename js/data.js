@@ -295,10 +295,28 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '1.1',
+    date: '2026-12-22',
+    title: 'Coin income',
+    intro: 'Your binder now earns coins on its own, so you can keep the game open in the background.',
+    groups: [
+      [
+        'Coin income',
+        [
+          'Earn coins every hour: 10, plus 1 for each different card you have found, plus 1 for every 50 collection score.',
+          'Coins arrive every minute while the game is open.',
+          'While you are away, coins keep building for up to 8 hours and are waiting when you come back.',
+          'See your rate and how it is worked out on your Profile.',
+        ],
+      ],
+      ['Fixes', ['The bar behind your coins and score now spans the whole screen on wide displays.']],
+    ],
+  },
+  {
     v: '1.0',
     date: '2026-12-22',
     title: 'Launch',
-    intro: 'The first full release of Collector\'s Demise. Thanks for playing!',
+    intro: "The first full release of Collector's Demise. Thanks for playing!",
     groups: [
       [
         'Collecting',

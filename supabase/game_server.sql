@@ -29,7 +29,9 @@ create table if not exists game.players (
   free_at    timestamptz not null default now(),
   ads_day    date,
   ads_n      int not null default 0,
+  income_at  timestamptz not null default now(),
   created_at timestamptz not null default now());
+alter table game.players add column if not exists income_at timestamptz not null default now();
 
 create table if not exists game.copies (
   id         bigserial primary key,
@@ -257,11 +259,60 @@ begin
   return '[]'::jsonb;
 end $$;
 
+-- ---------- coin income ----------
+-- Collection score for one player (the same formula as the game and the leaderboards).
+create or replace function game.player_score(u uuid) returns int language sql stable set search_path = '' as $$
+  with per as (
+    select k.set_idx, k.element, k.rarity, max(c.grade) g
+      from game.copies c join game.cards k on k.id = c.card_id
+     where c.user_id = u group by k.id, k.set_idx, k.element, k.rarity),
+  sb as (
+    select set_idx,
+           round(sum((array[10,20,40,80,160,400])[rarity + 1] * case set_idx when 1 then 1.5 else 1 end * (0.4 + 0.6 * g / 100.0))) b,
+           sum(case when g = 100 then 50 * case set_idx when 1 then 1.5 else 1 end else 0 end) pr,
+           count(*) n
+      from per group by set_idx),
+  el as (select set_idx, element, count(*) cnt from per group by 1, 2)
+  select (coalesce((select sum(b + pr + case when n = 50 then 1000 * case set_idx when 1 then 1.5 else 1 end else 0 end) from sb), 0)
+        + coalesce((select sum(150 * case el.set_idx when 1 then 1.5 else 1 end) from el
+                     where el.cnt = (select count(*) from game.cards k2 where k2.set_idx = el.set_idx and k2.element = el.element)), 0))::int $$;
+
+-- Coins per hour: 10, plus 1 per different card found, plus 1 per 50 collection score.
+-- Income builds up for at most 8 hours while the player is away.
+create or replace function game.income(u uuid) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('base', 10, 'cards', x.cards, 'score', x.score, 'fromScore', x.score / 50,
+                            'rate', 10 + x.cards + x.score / 50, 'capH', 8)
+    from (select (select count(distinct card_id) from game.copies where user_id = u)::int cards,
+                 game.player_score(u) score) x $$;
+
+-- Adds the coins earned since the last collection. Keeps unspent fractions of a coin for next time.
+create or replace function game.collect_income(u uuid) returns int language plpgsql set search_path = '' as $$
+declare pl game.players; v_rate int; v_from timestamptz; v_got int;
+begin
+  select * into pl from game.players where user_id = u for update;
+  if not found then return 0; end if;
+  v_rate := (game.income(u) ->> 'rate')::int;
+  v_from := greatest(pl.income_at, now() - interval '8 hours');
+  v_got := floor(v_rate * extract(epoch from (now() - v_from)) / 3600.0);
+  if v_got <= 0 then
+    if v_from <> pl.income_at then update game.players set income_at = v_from where user_id = u; end if;
+    return 0;
+  end if;
+  update game.players
+     set coins = coins + v_got,
+         income_at = least(now(), v_from + make_interval(secs => v_got * 3600.0 / v_rate)),
+         stats = jsonb_set(stats, '{inc}', to_jsonb(coalesce((stats ->> 'inc')::int, 0) + v_got))
+   where user_id = u;
+  return v_got;
+end $$;
+
 create or replace function game.state(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object(
     'v', 3, 'name', p.name, 'coins', p.coins, 'packs', p.packs, 'stats', p.stats,
     'claimed', to_jsonb(p.claimed),
     'freeAt', (extract(epoch from p.free_at) * 1000)::bigint,
+    'incomeAt', (extract(epoch from p.income_at) * 1000)::bigint,
+    'income', game.income(u),
     'adsLeft', case when p.ads_day = current_date then greatest(0, 10 - p.ads_n) else 10 end,
     'cards', coalesce((select jsonb_object_agg(z.card_id::text, z.arr) from (
         select card_id, jsonb_agg(jsonb_build_object('u', id, 'g', grade) order by id) arr
@@ -280,8 +331,17 @@ create or replace function game.fresh_packs() returns jsonb language sql immutab
 -- ---------- actions players can call ----------
 create or replace function public.cd_get_state() returns jsonb
 language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_got int := game.collect_income(u);
 begin
-  return jsonb_build_object('state', game.state(game.me()));
+  return jsonb_build_object('state', game.state(u), 'gained', v_got);
+end $$;
+
+-- Called about once a minute while the game is open.
+create or replace function public.cd_collect_income() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_got int := game.collect_income(u);
+begin
+  return jsonb_build_object('state', game.state(u), 'gained', v_got);
 end $$;
 
 create or replace function public.cd_init_player(p_name text) returns jsonb
@@ -577,7 +637,7 @@ begin
   delete from game.copies where user_id = u;
   delete from game.quests where user_id = u;
   delete from game.duels  where user_id = u;
-  update game.players set coins = 300, packs = game.fresh_packs(), stats = '{}', claimed = '{}', free_at = now()
+  update game.players set coins = 300, packs = game.fresh_packs(), stats = '{}', claimed = '{}', free_at = now(), income_at = now()
   where user_id = u;
   perform game.fill_quests(u);
   return jsonb_build_object('state', game.state(u));

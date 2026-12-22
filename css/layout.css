@@ -468,3 +468,31 @@ header .who b {
     padding: 18px 0 14px;
   }
 }
+
+/* "+12" that floats up from the coin counter when income arrives */
+#coinp {
+  position: relative;
+}
+.cfloat {
+  position: absolute;
+  right: 10px;
+  top: 100%;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--gold);
+  pointer-events: none;
+  animation: cfloat 1.6s ease-out forwards;
+}
+@keyframes cfloat {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

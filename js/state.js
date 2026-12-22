@@ -170,6 +170,7 @@ function fresh(name) {
     stats: { packs: 0, pulled: 0, sold: 0, earned: 0, best: null },
     claimed: [],
     freeAt: Date.now(),
+    incomeAt: Date.now(),
     uid: 0,
   };
   migrate();

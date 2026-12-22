@@ -433,11 +433,14 @@ function enter() {
   $('#start').classList.add('hide');
   $('#game').classList.remove('hide');
   document.body.classList.add('playing');
+  let away = 0;
   if (!ONLINE()) {
+    away = collectLocal();
     checkUnlock();
     save();
   }
   render(true);
+  if (away) setTimeout(() => showIncome(away, true), 600);
 }
 
 let wasReady = null;

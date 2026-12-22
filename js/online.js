@@ -81,7 +81,13 @@ async function signedIn(user) {
     view = fresh ? 'packs' : 'col';
     enter();
     setSync('Stored safely on the server');
-    toast(fresh ? `Welcome, ${S.name}. Your first packs are waiting.` : `Welcome back, ${S.name}`);
+    toast(
+      fresh
+        ? `Welcome, ${S.name}. Your first packs are waiting.`
+        : res.gained
+          ? `Welcome back, ${S.name}. Your binder earned ${fmt(res.gained)} coins while you were away.`
+          : `Welcome back, ${S.name}`,
+    );
   } catch (e) {
     aMsg('Could not load your collection: ' + authErrText(e));
     CLOUD.user = null;
@@ -162,5 +168,6 @@ async function refresh() {
     const sd = res.state && res.state.duel;
     if (!(D && !D.done)) D = sd && !sd.done ? duelFromServer(sd) : D && D.done ? D : null;
     render();
+    showIncome(res.gained || 0, true);
   } catch (e) {}
 }

@@ -466,3 +466,35 @@
   padding-left: 20px;
   line-height: 1.6;
 }
+
+/* Coin income: Profile panel and Pack Shop note */
+.income h3 {
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+.irate {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.irate b {
+  font:
+    800 clamp(30px, 5vw, 40px) Cinzel,
+    serif;
+  color: var(--gold);
+}
+.inote {
+  margin: -4px 0 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--mute);
+}
+.inote .coin {
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: 6px;
+}
+.inote b {
+  color: var(--ink);
+}

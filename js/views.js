@@ -95,6 +95,7 @@ function header() {
     sEl.classList.add('bump');
   }
   sEl.textContent = `★ ${fmt(sc)}`;
+  $('#coinp').title = `Your binder earns ${fmt(incomeInfo().rate)} coins an hour`;
   shownCoins = S.coins;
   shownScore = sc;
   const bd = {
@@ -195,7 +196,9 @@ function vPacks() {
   const si = pset,
     st = SETS[si];
   return `<div class="vh"><h2>Pack Shop</h2><span class="mute">Each new set costs ${SETS[1].mult}× the one before it.</span></div>
-  <div class="panel free" id="free">${freeHTML()}</div>${setTabs(si, 'pset')}
+  <div class="panel free" id="free">${freeHTML()}</div>
+  <p class="inote"><span class="coin"></span>Your binder earns <b>${fmt(incomeInfo().rate)} coins an hour</b>, even while you're away (up to ${INCOME.capH} hours). <button class="lnk" data-a="nav" data-v="profile">How it works</button></p>
+  ${setTabs(si, 'pset')}
   ${
     !unlocked(si)
       ? lockHTML(si)
@@ -233,6 +236,14 @@ function vMarket() {
   <div class="rows">${d.map(({ c, x }, i) => `<div class="row" style="--i:${Math.min(i, 20)}">${thumb(c)}<div><b>${c.name}</b><small>${SETS[c.set].n} · ${RAR[c.ri].n} · Grade ${x.g} ${tier(x.g)}</small></div><span class="v"><span class="coin"></span>${fmt(value(c, x.g))}</span><button data-a="sellc" data-v="${c.id}:${x.u}">Sell</button></div>`).join('') || '<div class="panel mute">No duplicates yet. Open packs and extra copies will show up here.</div>'}</div>`;
 }
 
+function incomeHTML() {
+  const inc = incomeInfo();
+  return `<div class="panel income"><h3>Coin income</h3>
+   <div class="irate"><span class="coin"></span><b>${fmt(inc.rate)}</b><span class="mute">coins an hour</span></div>
+   <div class="kv"><span>Every collector</span><span>+${inc.base}</span><span>Cards found (${inc.cards}), 1 each</span><span>+${fmt(inc.cards)}</span><span>Collection score (${fmt(inc.score)}), 1 per ${INCOME.perScore}</span><span>+${fmt(inc.fromScore)}</span><span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div>
+   <p class="mute" style="margin:12px 0 0;font-size:14px">Coins arrive every minute while the game is open. While you're away they keep building for up to ${inc.capH} hours. Find more cards and raise your grades to earn faster.</p></div>`;
+}
+
 function vProfile() {
   const sc = score(),
     rk = rank(sc),
@@ -249,6 +260,7 @@ function vProfile() {
    }).join('')}<span style="font-weight:800">Total</span><span>${fmt(sc)}</span></div></div>
   <div class="panel">${b ? `<div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:14px"><div>${cardHTML(CARDS[b.id - 1], b.g)}</div><div><div class="mute">Most valuable pull</div><b style="font-family:Cinzel,serif;font-size:20px">${CARDS[b.id - 1].name}</b><div>${RAR[CARDS[b.id - 1].ri].n} · ${tier(b.g)}</div></div></div>` : ''}
    <div class="kv"><span>Cards discovered</span><span>${uniq()} / ${CARDS.length}</span><span>Packs opened</span><span>${fmt(st.packs)}</span><span>Cards pulled</span><span>${fmt(st.pulled)}</span><span>Duplicates sold</span><span>${fmt(st.sold)}</span><span>Coins from sales</span><span>${fmt(st.earned)}</span><span>Duel record (W–L–D)</span><span>${st.w}–${st.l}–${st.d}</span><span>Binder value (best copies)</span><span>${fmt(cv)}</span></div></div>
+  ${incomeHTML()}
   <div class="panel"><h3 style="font-size:18px;margin-bottom:10px">Grade spread of every copy</h3><div class="dist">${tierList
     .map(([m, n], i) => {
       const hi = i ? tierList[i - 1][0] : 101,
@@ -356,9 +368,16 @@ function render(anim) {
   header();
   const v = $('#view');
   v.innerHTML = (
-    { col: vCol, packs: vPacks, duel: vDuel, quests: vQuests, market: vMarket, profile: vProfile, lb: vLb, updates: vUpdates }[
-      view
-    ] || vCol
+    {
+      col: vCol,
+      packs: vPacks,
+      duel: vDuel,
+      quests: vQuests,
+      market: vMarket,
+      profile: vProfile,
+      lb: vLb,
+      updates: vUpdates,
+    }[view] || vCol
   )();
   if (view === 'lb' && anim) setTimeout(() => loadLb(), 0);
   if (anim) {
