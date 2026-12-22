@@ -364,8 +364,9 @@ function vLb() {
   if (LB.err) return head + tabs + `<div class="panel">Couldn't load the rankings: ${esc(LB.err)}</div>`;
   if (!d) return head + tabs + `<div class="panel mute">Loading the rankings…</div>`;
   if (!d.top.length) return head + tabs + `<div class="panel mute">No collectors ranked yet.</div>`;
-  const top = d.top,
-    pod = top.slice(0, 3),
+  // only the top 3 are shown, on the podium
+  const top = d.top.slice(0, 3),
+    pod = top,
     hs = [120, 88, 64];
   const podium = `<div class="podium">${[1, 0, 2]
     .filter(i => pod[i])
@@ -375,13 +376,6 @@ function vLb() {
       return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b>${esc(r.name)}${r.me ? ' (you)' : ''}</b><span>${val(r)}</span><i style="height:${hs[i]}px"></i></div>`;
     })
     .join('')}</div>`;
-  const rows = top
-    .slice(3)
-    .map(
-      (r, i) =>
-        `<div class="lrow ${r.me ? 'me' : ''}" style="--i:${Math.min(i, 30)}"><span class="lrk">#${r.rank}</span><b>${esc(r.name)}${r.me ? ' (you)' : ''}</b><span class="lv">${val(r)}</span></div>`,
-    )
-    .join('');
   const mine =
     d.me && !top.some(x => x.me)
       ? `<p class="mute" style="margin:14px 0 6px;font-size:14px">Your position</p><div class="lrow me"><span class="lrk">#${d.me.rank}</span><b>${esc(d.me.name)} (you)</b><span class="lv">${val(d.me)}</span></div>`
@@ -390,7 +384,7 @@ function vLb() {
     head +
     tabs +
     podium +
-    `<div class="lrows">${rows}</div>${mine}<p class="mute" style="font-size:13px;margin-top:16px">Rankings show collector names only. Collection score counts every card you own by rarity and the grade of your best copy, plus set bonuses.</p>`
+    `${mine}<p class="mute" style="font-size:13px;margin-top:16px">The top 3 collectors are shown, by name only. Collection score counts every card you own by rarity and the grade of your best copy, plus set bonuses.</p>`
   );
 }
 

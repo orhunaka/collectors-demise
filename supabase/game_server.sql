@@ -1195,7 +1195,7 @@ create index if not exists copies_card on game.copies (card_id);
 
 -- ---------- leaderboards ----------
 -- Collection score matches the game: rarity points x set weight x best grade, plus pristine,
--- element-set and full-set bonuses. Only collector names are shown, never emails.
+-- element-set and full-set bonuses. Only the top 3 and your own position are sent, and only names, never emails.
 create or replace function public.cd_leaderboard(p_kind text default 'score') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); v_kind text := case when p_kind in ('score','cards','wins') then p_kind else 'score' end; v jsonb;
@@ -1229,7 +1229,7 @@ begin
     'total', (select count(*) from sc),
     'top', coalesce((select jsonb_agg(jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards,
               'wins', wins, 'me', user_id = u) order by rk, name)
-            from (select * from ranked order by rk, name limit 50) t), '[]'::jsonb),
+            from (select * from ranked order by rk, name limit 3) t), '[]'::jsonb),
     'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'wins', wins)
              from ranked where user_id = u))
   into v;
