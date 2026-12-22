@@ -1,0 +1,234 @@
+// Buying and opening packs: the swipe-up reveal stack and the pack summary.
+'use strict';
+
+// pack opening
+function pickR(o) {
+  let t = o.reduce((a, b) => a + b, 0),
+    x = R() * t;
+  for (let i = 0; i < o.length; i++) {
+    x -= o[i];
+    if (x < 0) return i;
+  }
+  return 0;
+}
+function roll(gem) {
+  if (R() < gem) return R() < 0.12 ? 100 : 90 + Math.floor(R() * 10);
+  const a = (R() + R() + R()) / 3;
+  return Math.round(18 + 74 * a);
+}
+function packArt(k) {
+  const P = PACKS[k],
+    ti = TIERS.indexOf(P.tier);
+  return art({ id: 900 + P.set * 10 + ti, el: P.el, ri: ti * 2 + 1, set: P.set });
+}
+const pbox = (k, extra = '') => {
+  const P = PACKS[k];
+  return `<div class="pbox s${P.set}" style="--c1:${EL[P.el].c1};--c2:${EL[P.el].c2}">${packArt(k)}${extra}<h3>${P.n}</h3></div>`;
+};
+async function openPack(k) {
+  const P = PACKS[k];
+  if (!P || S.packs[k] < 1 || (ONLINE() && BUSY)) return;
+  const before = score();
+  let pulls = [];
+  if (ONLINE()) {
+    sfx.tear();
+    modal(`<div class="stage">${pbox(k)}<p class="mute">Tearing it open…</p></div>`);
+    const t0 = performance.now();
+    const res = await act('cd_open_pack', { p_pack: k });
+    if (!res) {
+      $('#modal').classList.add('hide');
+      render();
+      return;
+    }
+    pulls = res.pulls.map(p => ({ c: CARDS[p.id - 1], g: p.g, isNew: p.isNew, up: p.up }));
+    if (res.unlocked && res.unlocked.length)
+      setTimeout(
+        () => toast(`${res.unlocked[0]} set unlocked! A free ${PACKS.ecl_basic.n} is waiting.`),
+        1200,
+      );
+    const gain = score() - before;
+    pulls.sort((a, b) => a.c.ri - b.c.ri || a.g - b.g);
+    setTimeout(
+      () => {
+        if (!$('#modal').classList.contains('hide')) startReveal(k, pulls, gain);
+      },
+      Math.max(0, 950 - (performance.now() - t0)),
+    );
+    return;
+  }
+  S.packs[k]--;
+  const pool = r => CARDS.filter(c => c.set === P.set && c.ri === r);
+  for (let i = 0; i < P.k; i++) {
+    let r = pickR(P.odds);
+    if (P.guar && i === P.k - 1 && r < P.guar && !pulls.some(p => p.c.ri >= P.guar)) r = P.guar;
+    const c = pick(pool(r)),
+      g = roll(P.gem),
+      pb = best(c.id);
+    (S.cards[c.id] = S.cards[c.id] || []).push({ u: ++S.uid, g });
+    const p = { c, g, isNew: pb == null, up: pb != null && g > pb };
+    pulls.push(p);
+    qev('pull', p);
+    S.stats.pulled++;
+    const b = S.stats.best;
+    if (!b || value(c, g) > value(CARDS[b.id - 1], b.g)) S.stats.best = { id: c.id, g };
+  }
+  S.stats.packs++;
+  qev('open', { tier: P.tier });
+  save();
+  const gain = score() - before,
+    dup = pulls.filter(p => !p.isNew && !p.up).length;
+  pulls.sort((a, b) => a.c.ri - b.c.ri || a.g - b.g);
+  sfx.tear();
+  modal(`<div class="stage">${pbox(k)}<p class="mute">Tearing it open…</p></div>`);
+  setTimeout(() => {
+    if (!$('#modal').classList.contains('hide')) startReveal(k, pulls, gain);
+  }, 950);
+}
+const tagHTML = p =>
+  p.isNew ? '<span class="tag new">New</span>' : p.up ? '<span class="tag up">Upgrade</span>' : '';
+let RV = null;
+function startReveal(k, pulls, gain) {
+  const P = PACKS[k];
+  RV = { k, pulls, gain, cur: 0, ready: false };
+  $('#mbox').innerHTML =
+    `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal rv"><div class="rvh"><h2>${P.n}</h2><span class="pill" id="rvc"></span></div>
+  <div class="stack" id="stack">${pulls.map((p, i) => `<div class="sk" data-i="${i}"><div class="skin" style="--i:${pulls.length - 1 - i}"><div class="fi"><div class="fb ${p.c.ri >= 3 ? 'g' + p.c.ri : ''}">CD</div><div class="ff">${cardHTML(p.c, p.g)}${tagHTML(p)}</div></div></div></div>`).join('')}</div>
+  <p class="hint" id="hint"><span>↑</span> <em>Swipe up for the next card</em></p>
+  <div class="tray" id="tray" aria-label="Cards revealed so far"></div>
+  <div class="ract"><button data-a="revall">Reveal all</button></div></div>`;
+  layout();
+  bindSwipe();
+  sfx.deal(pulls.length);
+  setTimeout(showTop, pulls.length * 110 + 350);
+}
+const topEl = () => RV && $(`#stack .sk[data-i="${RV.cur}"]`);
+function layout() {
+  const n = RV.pulls.length;
+  $$('#stack .sk').forEach(el => {
+    const o = +el.dataset.i - RV.cur;
+    if (o < 0) return;
+    el.style.zIndex = 50 - o;
+    el.style.transform = `translateY(${o * 10}px) scale(${(1 - o * 0.045).toFixed(3)})`;
+    el.style.filter = o ? `brightness(${(1 - o * 0.14).toFixed(2)})` : '';
+  });
+  $('#rvc').textContent = `Card ${Math.min(RV.cur + 1, n)} of ${n}`;
+}
+function showTop() {
+  if (!RV) return;
+  const idx = RV.cur,
+    el = topEl(),
+    p = RV.pulls[idx];
+  if (!el) return;
+  const r = p.c.ri;
+  if (r >= 3) {
+    el.classList.add('tease');
+    sfx.riser();
+  }
+  setTimeout(
+    () => {
+      if (!RV || RV.cur !== idx) return;
+      el.classList.remove('tease');
+      el.classList.add('on');
+      sfx.flip();
+      if (r >= 2) setTimeout(() => sfx.chime(r), 180);
+      if (r >= 2) setTimeout(() => burst(el, RAR[r].col, r >= 4 ? 30 : 16), 280);
+      if (r >= 4) setTimeout(() => flash(RAR[r].col), 220);
+      setTimeout(() => {
+        if (!RV || RV.cur !== idx) return;
+        RV.ready = true;
+        const h = $('#hint');
+        h.querySelector('em').textContent =
+          idx === RV.pulls.length - 1 ? 'Swipe up to finish' : 'Swipe up for the next card';
+        h.classList.add('on');
+      }, 450);
+    },
+    r >= 3 ? 1100 : 250,
+  );
+}
+function nextCard() {
+  if (!RV || !RV.ready) return;
+  RV.ready = false;
+  $('#hint').classList.remove('on');
+  sfx.swipe();
+  const el = topEl(),
+    p = RV.pulls[RV.cur];
+  el.style.transition = 'transform .45s cubic-bezier(.5,0,.8,.4),opacity .45s';
+  el.style.transform = 'translateY(-140%) rotate(-12deg)';
+  el.style.opacity = 0;
+  $('#tray').insertAdjacentHTML(
+    'beforeend',
+    `<div class="tr r${p.c.r}" style="--c1:${EL[p.c.el].c1};--c2:${EL[p.c.el].c2}" title="${p.c.name}">${art(p.c)}<b>${p.g}</b></div>`,
+  );
+  RV.cur++;
+  setTimeout(() => el.remove(), 470);
+  if (RV.cur >= RV.pulls.length) setTimeout(packSummary, 420);
+  else {
+    layout();
+    showTop();
+  }
+}
+function bindSwipe() {
+  const st = $('#stack');
+  let y0 = null,
+    x0 = 0,
+    dy = 0,
+    dx = 0,
+    el = null;
+  st.addEventListener('pointerdown', e => {
+    if (!RV || !RV.ready) return;
+    el = topEl();
+    if (!el || !el.contains(e.target)) return;
+    y0 = e.clientY;
+    x0 = e.clientX;
+    dy = dx = 0;
+    el.style.transition = 'none';
+    try {
+      st.setPointerCapture(e.pointerId);
+    } catch (_) {}
+  });
+  st.addEventListener('pointermove', e => {
+    if (y0 == null) return;
+    dy = Math.min(0, e.clientY - y0);
+    dx = e.clientX - x0;
+    el.style.transform = `translateY(${dy}px) rotate(${(dx * 0.05).toFixed(2)}deg)`;
+  });
+  const reset = () => {
+    el.style.transition = '';
+    el.style.transform = 'translateY(0) scale(1)';
+  };
+  st.addEventListener('pointerup', () => {
+    if (y0 == null) return;
+    y0 = null;
+    if (dy < -60 || (Math.abs(dy) < 6 && Math.abs(dx) < 6)) nextCard();
+    else reset();
+  });
+  st.addEventListener('pointercancel', () => {
+    if (y0 == null) return;
+    y0 = null;
+    reset();
+  });
+}
+function packSummary() {
+  if (!RV) return;
+  const { k, pulls, gain } = RV;
+  RV = null;
+  const P = PACKS[k],
+    nw = pulls.filter(p => p.isNew).length,
+    dup = pulls.filter(p => !p.isNew && !p.up).length;
+  $('#mbox').innerHTML =
+    `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal"><h2>${P.n}</h2><p class="mute" style="text-align:center;margin:6px 0 0">Collection score +${fmt(gain)} · ${nw} new · ${dup} duplicate${dup === 1 ? '' : 's'}</p>
+  <div class="sumg">${pulls.map((p, i) => `<div class="sumc" style="--i:${i}">${cardHTML(p.c, p.g)}${tagHTML(p)}</div>`).join('')}</div>
+  <div class="ract">${S.packs[k] > 0 ? `<button data-a="open" data-v="${k}">Open another (${S.packs[k]})</button>` : ''}<button class="pri" data-a="close">Done</button></div></div>`;
+  const tb = pulls[pulls.length - 1].c.ri,
+    last = $$('.sumc').pop();
+  if (tb >= 2) setTimeout(() => burst(last, RAR[tb].col, tb >= 4 ? 30 : 16), pulls.length * 90 + 400);
+}
+function skipReveal() {
+  if (!RV) return;
+  const top = Math.max(...RV.pulls.map(p => p.c.ri));
+  sfx.swipe();
+  sfx.deal(RV.pulls.length);
+  packSummary();
+  if (top >= 2) setTimeout(() => sfx.chime(top), 400);
+  if (top >= 4) flash(RAR[top].col);
+}

@@ -1,0 +1,115 @@
+/* Colours, typography, buttons and shared animations. */
+:root {
+  color-scheme: dark;
+  --bg: #150f20;
+  --pan: #211830;
+  --pan2: #2a1f3b;
+  --line: #3b2d50;
+  --ink: #f4eeff;
+  --mute: #ab9dc2;
+  --acc: #3fe0c0;
+  --gold: #ffcf4a;
+  --bad: #ff6b7a;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  background:
+    radial-gradient(1200px 600px at 70% -10%, #3a1f55 0, transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, #0f3340 0, transparent 60%), var(--bg);
+  background-attachment: fixed;
+  color: var(--ink);
+  font:
+    16px/1.5 'Nunito Sans',
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+  min-height: 100vh;
+}
+h1,
+h2,
+h3 {
+  font-family: Cinzel, Georgia, serif;
+  line-height: 1.05;
+  margin: 0;
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 0 16px;
+  font-weight: 800;
+  background: var(--pan2);
+  border: 1px solid var(--line);
+  transition:
+    transform 0.15s,
+    filter 0.15s;
+}
+button:not(:disabled):active {
+  transform: scale(0.96);
+}
+button.pri {
+  background: var(--acc);
+  color: #07211b;
+  border-color: transparent;
+}
+button.gold {
+  background: var(--gold);
+  color: #2a1d00;
+  border-color: transparent;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--acc);
+  outline-offset: 2px;
+}
+select {
+  background: var(--pan2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 16px;
+}
+.hide {
+  display: none !important;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateY(-120px) rotate(-18deg) scale(0.6);
+  }
+}
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 7px #ffcf4a33;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

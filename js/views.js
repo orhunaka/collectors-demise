@@ -1,0 +1,423 @@
+// Screens: header, menu, binder, packs, quests, market, profile, leaderboards, updates.
+'use strict';
+
+// Header and menu
+const MENU = [
+  [
+    'col',
+    'Binder',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="10" rx="1.5"/><rect x="14" y="4" width="7" height="10" rx="1.5"/><path d="M3 19h18"/></svg>',
+  ],
+  [
+    'packs',
+    'Packs',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12l-1 4 1 14H6l1-14z"/><path d="M7 7h10"/></svg>',
+  ],
+  [
+    'duel',
+    'Duel Arena',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 14l3 3-3 3-3-3zM17 14l-3 3 3 3 3-3z"/></svg>',
+  ],
+  [
+    'quests',
+    'Quests',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  ],
+  [
+    'market',
+    'Market',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 7v10M9 9.5c0-1 1.3-1.5 3-1.5s3 .7 3 2-1.3 1.7-3 2-3 .8-3 2 1.3 2 3 2 3-.5 3-1.5"/></svg>',
+  ],
+  [
+    'lb',
+    'Leaderboards',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg>',
+  ],
+  [
+    'updates',
+    'Updates',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/></svg>',
+  ],
+  [
+    'profile',
+    'Profile',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+  ],
+];
+const GEAR_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+function menuHTML(b) {
+  return (
+    `<div class="dhead"><b>Collector's Demise</b><button class="dx" data-a="menuclose" aria-label="Close menu">✕</button></div>` +
+    MENU.map(
+      ([v, l, ic], i) =>
+        `<button class="mi ${v === view ? 'on' : ''}" style="--i:${i}" data-a="nav" data-v="${v}">${ic}<span>${l}</span>${b[v] ? `<span class="bd">${b[v]}</span>` : ''}</button>`,
+    ).join('') +
+    `<div class="dsep"></div><button class="mi" style="--i:${MENU.length}" data-a="settings">${GEAR_ICON}<span>Settings</span></button>` +
+    `<div class="dfoot">Collector's Demise <button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></div>`
+  );
+}
+function openMenu() {
+  const d = $('#drawer');
+  d.classList.remove('hide', 'closing');
+  $('#mbtn').setAttribute('aria-expanded', 'true');
+  setTimeout(() => {
+    const f = $('#dpanel .mi.on') || $('#dpanel .mi');
+    f && f.focus();
+  }, 60);
+}
+function closeMenu() {
+  const d = $('#drawer');
+  if (d.classList.contains('hide')) return;
+  d.classList.add('closing');
+  $('#mbtn').setAttribute('aria-expanded', 'false');
+  setTimeout(() => {
+    d.classList.add('hide');
+    d.classList.remove('closing');
+  }, 220);
+}
+function header() {
+  const sc = score(),
+    rk = rank(sc);
+  $('#who').innerHTML = `<b>${esc(S.name)}</b>${rk.n}`;
+  const cEl = $('#coins'),
+    sEl = $('#score');
+  if (shownCoins !== null && shownCoins !== S.coins) {
+    cEl.dataset.from = shownCoins;
+    countUp(cEl, S.coins, 0, 600);
+    $('#coinp').classList.remove('bump');
+    void $('#coinp').offsetWidth;
+    $('#coinp').classList.add('bump');
+  } else cEl.textContent = fmt(S.coins);
+  if (shownScore !== null && shownScore !== sc) {
+    sEl.classList.remove('bump');
+    void sEl.offsetWidth;
+    sEl.classList.add('bump');
+  }
+  sEl.textContent = `★ ${fmt(sc)}`;
+  shownCoins = S.coins;
+  shownScore = sc;
+  const bd = {
+    quests: S.quests.filter(q => q.p >= q.n).length,
+    market: dupes().length,
+    col: SETS.reduce(
+      (s, _, si) =>
+        s +
+        MS.filter(m => uniqIn(si) >= m.n && !S.claimed.includes(pre(si) + 'm' + m.n)).length +
+        ELK.filter(k => setDone(si, k) && !S.claimed.includes(pre(si) + 'e' + k)).length,
+      0,
+    ),
+    packs: Object.values(S.packs).reduce((a, b) => a + b, 0) + (Date.now() >= S.freeAt ? 1 : 0),
+  };
+  $('#dpanel').innerHTML = menuHTML(bd);
+  $('.mdot').classList.toggle('hide', !Object.values(bd).some(Boolean));
+}
+
+const setTabs = (cur, act) =>
+  `<div class="tabs">${SETS.map((st, si) => `<button class="${si === cur ? 'on' : ''}" data-a="${act}" data-v="${si}">${unlocked(si) ? '' : '🔒 '}${st.n} · ${uniqIn(si)}/50</button>`).join('')}</div>`;
+const lockHTML = si =>
+  `<div class="panel lock"><svg viewBox="0 0 24 24" fill="none" stroke="#c18bff" stroke-width="1.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><h3>${SETS[si].n} is sealed</h3><p class="mute" style="max-width:32em;margin:0 auto 14px">Discover ${UNLOCK_AT} ${SETS[si - 1].n} cards to unlock it. You have ${uniqIn(si - 1)}. Its packs cost ${SETS[si].mult}× more, and its cards sell for ${SETS[si].mult}× more and count for more score.</p><div class="bar" style="max-width:360px;margin:auto"><i style="width:${Math.min(100, (uniqIn(si - 1) / UNLOCK_AT) * 100)}%"></i></div></div>`;
+
+function vCol() {
+  const si = F.set,
+    st = SETS[si];
+  if (!unlocked(si))
+    return `<div class="vh"><h2>${st.n} Collection</h2></div>${setTabs(si, 'cset')}${lockHTML(si)}`;
+  const u = uniqIn(si),
+    sc = score(),
+    rk = rank(sc);
+  let list = setCards(si).filter(
+    c =>
+      (F.el === 'all' || c.el === F.el) &&
+      (F.r === 'all' || c.r === F.r) &&
+      (F.own === 'all' || (F.own === 'own') === !!copies(c.id).length),
+  );
+  if (F.sort === 'rar') list.sort((a, b) => b.ri - a.ri || a.id - b.id);
+  if (F.sort === 'grade') list.sort((a, b) => (best(b.id) ?? -1) - (best(a.id) ?? -1));
+  if (F.sort === 'count') list.sort((a, b) => copies(b.id).length - copies(a.id).length);
+  const opt = (id, cur, arr) =>
+    `<select data-f="${id}" aria-label="${id}">${arr.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  return `<div class="vh"><h2>${st.n} Collection</h2><span class="mute">${rk.n}${rk.next ? ` · ${fmt(rk.next[0] - sc)} score to ${rk.next[1]}` : ''}</span></div>
+  ${setTabs(si, 'cset')}
+  <div class="hero"><div class="panel"><div class="big"><span class="cu" data-to="${u}">${u}</span><small> / 50 discovered</small></div><div class="bar" style="margin-top:12px"><i style="width:${u * 2}%"></i></div>
+   <div class="ms">${MS.map(m => {
+     const k = pre(si) + 'm' + m.n,
+       ok = S.claimed.includes(k),
+       ready = !ok && u >= m.n;
+     return `<button class="chip ${ok ? 'ok' : ready ? 'ready' : ''}" data-a="ms" data-v="${si}:${m.n}" ${ready ? '' : 'disabled'} title="${rwTxt(msRw(m, si))}">${m.n} cards${ok ? ' ✓' : ready ? ' · Claim' : ''}</button>`;
+   }).join('')}</div>
+   <p class="mute" style="margin:12px 0 0;font-size:14px">Score counts every card you own, weighted by rarity and the grade of your best copy. Full element sets and pristine 100s add bonuses.${si ? ' Eclipse cards count 1.5× as much as Genesis cards.' : ''}</p></div>
+  <div class="panel els">${ELK.map(k => {
+    const all = setCards(si).filter(c => c.el === k),
+      h = all.filter(c => copies(c.id).length).length,
+      done = h === all.length,
+      cl = S.claimed.includes(pre(si) + 'e' + k);
+    return `<div class="el" style="--c1:${EL[k].c1};--c2:${EL[k].c2}"><b>${EL[k].n}</b>${h}/${all.length}${done && !cl ? ` <button class="chip ready" style="min-height:30px;padding:2px 8px" data-a="eset" data-v="${si}:${k}">Claim</button>` : done ? ' ✓' : ''}<div class="bar"><i style="width:${(h / all.length) * 100}%"></i></div></div>`;
+  }).join('')}</div></div>
+  <div class="filters">${opt('own', F.own, [
+    ['all', 'All cards'],
+    ['own', 'Owned'],
+    ['miss', 'Missing'],
+  ])}${opt('el', F.el, [['all', 'All elements'], ...ELK.map(k => [k, EL[k].n])])}${opt('r', F.r, [['all', 'All rarities'], ...RAR.map(r => [r.k, r.n])])}${opt(
+    'sort',
+    F.sort,
+    [
+      ['num', 'Sort: number'],
+      ['rar', 'Sort: rarity'],
+      ['grade', 'Sort: best grade'],
+      ['count', 'Sort: copies'],
+    ],
+  )}</div>
+  <div class="grid">${
+    list
+      .map((c, i) => {
+        const n = copies(c.id).length,
+          st = `style="--i:${Math.min(i, 40)}"`;
+        return n
+          ? `<button class="slot" ${st} data-a="card" data-v="${c.id}" aria-label="${c.name}">${n > 1 ? `<span class="cnt">×${n}</span>` : ''}${cardHTML(c, best(c.id))}</button>`
+          : `<button class="slot" ${st} data-a="miss" data-v="${c.id}" aria-label="Undiscovered card ${cno(c)}"><div class="miss r${c.r}"><span>${cno(c)}</span><small>${RAR[c.ri].n}</small></div></button>`;
+      })
+      .join('') || '<p class="mute">No cards match these filters.</p>'
+  }</div>`;
+}
+
+function freeHTML() {
+  const left = S.freeAt - Date.now();
+  return left <= 0
+    ? `<div><h3>Free Wanderer Pack ready</h3><span class="mute">A new one arrives every 10 minutes.</span></div><button class="pri" data-a="free">Claim free pack</button>`
+    : `<div><h3>Next free pack</h3><span class="mute">A free Wanderer Pack arrives every 10 minutes.</span></div><span class="pill" id="freeT">${tm(left)}</span>`;
+}
+const tm = ms => {
+  const s = Math.ceil(ms / 1000);
+  return `${Math.floor(s / 60)}:${pad(s % 60)}`;
+};
+function vPacks() {
+  const si = pset,
+    st = SETS[si];
+  return `<div class="vh"><h2>Pack Shop</h2><span class="mute">Each new set costs ${SETS[1].mult}× the one before it.</span></div>
+  <div class="panel free" id="free">${freeHTML()}</div>${setTabs(si, 'pset')}
+  ${
+    !unlocked(si)
+      ? lockHTML(si)
+      : `<div class="packs">${TIERS.map(t => {
+          const k = PK(si, t),
+            P = PACKS[k];
+          return `<div class="panel pack">${pbox(k, `<span class="own">${S.packs[k]} owned</span>`)}
+  <div>${P.d}${si ? ` <b style="color:#d7dcff">${st.n} set.</b>` : ''}</div><div class="odds">${P.odds.map((o, i) => (o ? `<span class="r${RAR[i].k}"><b>${RAR[i].n}</b> ${o}%</span>` : '')).join('')}<span>Gem grade chance ${Math.round(P.gem * 100)}%</span></div>
+  <div class="prow"><button class="pri" data-a="open" data-v="${k}" ${S.packs[k] ? '' : 'disabled'}>Open</button><button class="gold" data-a="buy" data-v="${k}" ${S.coins >= P.price ? '' : 'disabled'}><span style="display:inline-flex;align-items:center;gap:6px">Buy · ${fmt(P.price)} <span class="coin"></span></span></button></div></div>`;
+        }).join('')}</div>`
+  }`;
+}
+
+function vQuests() {
+  return `<div class="vh"><h2>Quests</h2><span class="mute">Five active at all times. Claim one and a new one appears.</span></div>
+  <div class="ql">${S.quests
+    .map((q, i) => {
+      const d = q.p >= q.n;
+      return `<div class="panel q ${d ? 'done' : ''}" style="--i:${i}"><div><h3>${q.txt}</h3><div class="rw">Reward: ${rwTxt(q.rw)}</div></div>
+  <div class="acts">${d ? `<button data-a="claimq" data-v="${i}">Claim</button>` : `<button data-a="reroll" data-v="${i}" ${S.coins >= REROLL ? '' : 'disabled'} title="Swap for a different quest">Reroll · ${REROLL}</button>`}</div>
+  <div style="grid-column:1/-1"><div class="bar"><i style="width:${(q.p / q.n) * 100}%"></i></div><small class="mute">${fmt(q.p)} / ${fmt(q.n)}</small></div></div>`;
+    })
+    .join('')}</div>`;
+}
+
+function vMarket() {
+  const d = dupes(),
+    tot = d.reduce((s, x) => s + value(x.c, x.x.g), 0),
+    low = d.filter(x => x.c.ri <= 1),
+    lt = low.reduce((s, x) => s + value(x.c, x.x.g), 0);
+  return `<div class="vh"><h2>Market</h2><span class="mute">Your best copy of each card is always kept.</span></div>
+  <div class="panel sum"><div class="big">${d.length}<small> duplicates · ${fmt(tot)} coins</small></div>
+  <button data-a="sellcu" ${low.length ? '' : 'disabled'}>Sell Common & Uncommon (${fmt(lt)})</button><button class="gold" data-a="sellall" ${d.length ? '' : 'disabled'}>Sell all duplicates</button></div>
+  <p class="mute" style="font-size:14px;margin:0 0 12px">Price = rarity base × grade × set. Mint 90+ is worth 2.5×, Gem Mint 95+ 4×, a Pristine 100 12×. Eclipse cards sell for ${SETS[1].mult}×. If you pull a better copy, your old best becomes a duplicate.</p>
+  <div class="rows">${d.map(({ c, x }, i) => `<div class="row" style="--i:${Math.min(i, 20)}">${thumb(c)}<div><b>${c.name}</b><small>${SETS[c.set].n} · ${RAR[c.ri].n} · Grade ${x.g} ${tier(x.g)}</small></div><span class="v"><span class="coin"></span>${fmt(value(c, x.g))}</span><button data-a="sellc" data-v="${c.id}:${x.u}">Sell</button></div>`).join('') || '<div class="panel mute">No duplicates yet. Open packs and extra copies will show up here.</div>'}</div>`;
+}
+
+function vProfile() {
+  const sc = score(),
+    rk = rank(sc),
+    st = S.stats,
+    b = st.best,
+    all = CARDS.flatMap(c => copies(c.id).map(x => x.g)),
+    cv = CARDS.reduce((s, c) => s + (best(c.id) != null ? value(c, best(c.id)) : 0), 0);
+  const prog = rk.next ? ((sc - RANKS[rk.i][0]) / (rk.next[0] - RANKS[rk.i][0])) * 100 : 100;
+  return `<div class="vh"><h2>${esc(S.name)}</h2><span class="mute">Collector profile</span></div>
+  <div class="pgrid"><div class="panel"><div class="mute">Rank</div><div class="big" style="font-size:clamp(30px,5vw,44px)">${rk.n}</div><div class="bar" style="margin:12px 0 6px"><i style="width:${prog}%"></i></div><small class="mute">${rk.next ? `${fmt(sc)} / ${fmt(rk.next[0])} to ${rk.next[1]}` : 'Top rank reached'}</small>
+   <h3 style="margin:18px 0 8px;font-size:18px">Collection score</h3><div class="kv">${SETS.map((s, si) => {
+     const p = scoreParts(si);
+     return `<span>${s.n}: cards (rarity × best grade)</span><span>${fmt(p.base)}</span><span>${s.n}: pristine, element and full-set bonuses</span><span>${fmt(p.pr + p.sets + p.full)}</span>`;
+   }).join('')}<span style="font-weight:800">Total</span><span>${fmt(sc)}</span></div></div>
+  <div class="panel">${b ? `<div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:14px"><div>${cardHTML(CARDS[b.id - 1], b.g)}</div><div><div class="mute">Most valuable pull</div><b style="font-family:Cinzel,serif;font-size:20px">${CARDS[b.id - 1].name}</b><div>${RAR[CARDS[b.id - 1].ri].n} · ${tier(b.g)}</div></div></div>` : ''}
+   <div class="kv"><span>Cards discovered</span><span>${uniq()} / ${CARDS.length}</span><span>Packs opened</span><span>${fmt(st.packs)}</span><span>Cards pulled</span><span>${fmt(st.pulled)}</span><span>Duplicates sold</span><span>${fmt(st.sold)}</span><span>Coins from sales</span><span>${fmt(st.earned)}</span><span>Duel record (W–L–D)</span><span>${st.w}–${st.l}–${st.d}</span><span>Binder value (best copies)</span><span>${fmt(cv)}</span></div></div>
+  <div class="panel"><h3 style="font-size:18px;margin-bottom:10px">Grade spread of every copy</h3><div class="dist">${tierList
+    .map(([m, n], i) => {
+      const hi = i ? tierList[i - 1][0] : 101,
+        k = all.filter(g => g >= m && g < hi).length;
+      return `<div><span>${n}</span><div class="bar"><i style="width:${all.length ? (k / all.length) * 100 : 0}%"></i></div><b>${k}</b></div>`;
+    })
+    .join('')}</div></div>
+  <div class="panel" id="settings"><h3 style="font-size:18px;margin-bottom:12px">Settings</h3>
+   <label class="vol" for="volm"><span>Music</span><input type="range" id="volm" data-vol="m" min="0" max="100" step="1" value="${Math.round(SND.mv * 100)}"><b id="volm-v">${Math.round(SND.mv * 100)}%</b></label>
+   <label class="vol" for="volf"><span>Sound effects</span><input type="range" id="volf" data-vol="f" min="0" max="100" step="1" value="${Math.round(SND.fv * 100)}"><b id="volf-v">${Math.round(SND.fv * 100)}%</b></label>
+   <button data-a="testsnd" style="margin-top:6px">Test sound effects</button></div>
+  <div class="panel"><h3 style="font-size:18px;margin-bottom:10px">${CLOUD.user ? 'Account' : 'Player'}</h3>${CLOUD.user ? `<p style="margin-top:0">Signed in as <b>${esc(CLOUD.user.email || '')}</b><br><span class="mute" id="sync">${CLOUD.status || 'Saved to your account'}</span></p>` : '<p class="mute" style="margin-top:0">Progress saves in this browser under your collector name.</p>'}<div class="prow">${CLOUD.user ? '<button data-a="logout">Log out</button>' : '<button data-a="switch">Switch collector</button>'}<button data-a="reset" style="${armReset ? 'background:var(--bad);color:#fff' : ''}">${armReset ? 'Tap again to wipe' : 'Reset progress'}</button></div><p class="mute" style="font-size:13px;margin:12px 0 0"><a href="privacy.html" style="color:inherit">Privacy policy</a> · Contact: hello@collectorsdemise.com</p></div></div>`;
+}
+
+// ---- leaderboards ----
+let LB = { kind: 'score', data: null, loading: false, err: null };
+const LBK = [
+  ['score', 'Collection score'],
+  ['cards', 'Cards found'],
+  ['wins', 'Duel wins'],
+];
+async function loadLb(kind) {
+  if (kind) LB.kind = kind;
+  if (!ONLINE()) {
+    render();
+    return;
+  }
+  LB.loading = true;
+  LB.err = null;
+  render();
+  try {
+    const { data, error } = await CLOUD.sb.rpc('cd_leaderboard', { p_kind: LB.kind });
+    if (error) throw error;
+    LB.data = data;
+  } catch (e) {
+    LB.err = authErrText(e);
+  }
+  LB.loading = false;
+  if (view === 'lb') render();
+}
+function vLb() {
+  const val = r =>
+    LB.kind === 'cards'
+      ? `${fmt(r.cards)} cards`
+      : LB.kind === 'wins'
+        ? `${fmt(r.wins)} win${r.wins === 1 ? '' : 's'}`
+        : `★ ${fmt(r.score)}`;
+  const d = LB.data && LB.data.kind === LB.kind ? LB.data : null;
+  const head = `<div class="vh"><h2>Leaderboards</h2>${ONLINE() ? `<span class="mute">${d ? `${fmt(d.total)} collector${d.total === 1 ? '' : 's'}${d.me ? ` · you're #${d.me.rank}` : ''}` : ''} <button data-a="lbk" data-v="${LB.kind}" ${LB.loading ? 'disabled' : ''} style="margin-left:8px">${LB.loading ? 'Loading…' : 'Refresh'}</button></span>` : ''}</div>`;
+  if (!ONLINE())
+    return (
+      head +
+      `<div class="panel lock"><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf4a" stroke-width="1.6" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg><h3>Leaderboards need an account</h3><p class="mute" style="max-width:30em;margin:0 auto 14px">Play at collectorsdemise.com with an account to see how your collection ranks against other collectors.</p><div class="kv" style="max-width:300px;margin:auto"><span>Your collection score</span><span>★ ${fmt(score())}</span><span>Cards found</span><span>${uniq()}</span><span>Duel wins</span><span>${S.stats.w || 0}</span></div></div>`
+    );
+  const tabs = `<div class="tabs">${LBK.map(([k, l]) => `<button class="${k === LB.kind ? 'on' : ''}" data-a="lbk" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if (LB.err) return head + tabs + `<div class="panel">Couldn't load the rankings: ${esc(LB.err)}</div>`;
+  if (!d) return head + tabs + `<div class="panel mute">Loading the rankings…</div>`;
+  if (!d.top.length) return head + tabs + `<div class="panel mute">No collectors ranked yet.</div>`;
+  const top = d.top,
+    pod = top.slice(0, 3),
+    hs = [120, 88, 64];
+  const podium = `<div class="podium">${[1, 0, 2]
+    .filter(i => pod[i])
+    .map(i => {
+      const r = pod[i],
+        pl = Math.min(r.rank, 3);
+      return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b>${esc(r.name)}${r.me ? ' (you)' : ''}</b><span>${val(r)}</span><i style="height:${hs[i]}px"></i></div>`;
+    })
+    .join('')}</div>`;
+  const rows = top
+    .slice(3)
+    .map(
+      (r, i) =>
+        `<div class="lrow ${r.me ? 'me' : ''}" style="--i:${Math.min(i, 30)}"><span class="lrk">#${r.rank}</span><b>${esc(r.name)}${r.me ? ' (you)' : ''}</b><span class="lv">${val(r)}</span></div>`,
+    )
+    .join('');
+  const mine =
+    d.me && !top.some(x => x.me)
+      ? `<p class="mute" style="margin:14px 0 6px;font-size:14px">Your position</p><div class="lrow me"><span class="lrk">#${d.me.rank}</span><b>${esc(d.me.name)} (you)</b><span class="lv">${val(d.me)}</span></div>`
+      : '';
+  return (
+    head +
+    tabs +
+    podium +
+    `<div class="lrows">${rows}</div>${mine}<p class="mute" style="font-size:13px;margin-top:16px">Rankings show collector names only. Collection score counts every card you own by rarity and the grade of your best copy, plus set bonuses.</p>`
+  );
+}
+
+// Updates: release notes, newest first (the list lives in data.js)
+function vUpdates() {
+  return (
+    `<div class="vh"><h2>Updates</h2><span class="mute">What's new in Collector's Demise</span></div>` +
+    UPDATES.map(
+      (u, i) => `<article class="panel upd" style="--i:${i}">
+        <div class="uhead"><span class="uver">v${u.v}</span><h3>${u.title}</h3><time datetime="${u.date}">${new Date(u.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</time></div>
+        <p class="mute">${u.intro}</p>
+        ${u.groups.map(([h, items]) => `<h4>${h}</h4><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}
+      </article>`,
+    ).join('')
+  );
+}
+
+function render(anim) {
+  if (!S) return;
+  header();
+  const v = $('#view');
+  v.innerHTML = (
+    { col: vCol, packs: vPacks, duel: vDuel, quests: vQuests, market: vMarket, profile: vProfile, lb: vLb, updates: vUpdates }[
+      view
+    ] || vCol
+  )();
+  if (view === 'lb' && anim) setTimeout(() => loadLb(), 0);
+  if (anim) {
+    v.classList.remove('anim');
+    void v.offsetWidth;
+    v.classList.add('anim');
+    clearTimeout(render.t);
+    render.t = setTimeout(() => v.classList.remove('anim'), 1600);
+  }
+  if (view === 'col' && anim) {
+    const c = $('.cu');
+    c && countUp(c, +c.dataset.to, 150, 800);
+  }
+  if (D && view === 'duel') D.dealt = true;
+}
+
+function detail(id) {
+  const c = CARDS[id - 1],
+    cs = sorted(id),
+    E = EL[c.el],
+    b = cs[0];
+  modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g)}</div></div><div><span class="mute">${SETS[c.set].n} ${cno(c)} · ${E.n} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
+  <div class="slab"><span>Grade ${b.g}</span><span>${tier(b.g)}</span></div>
+  <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span><span>Duel power</span><span>${RP[c.ri] + Math.round(b.g / 10)} + surge</span><span>Beats in duels</span><span>${EL[BEATS[c.el]].n}</span><span>Score contribution</span><span>${fmt(RAR[c.ri].pts * SETS[c.set].pts * (0.4 + (0.6 * b.g) / 100))}</span></div>
+  <p class="flv">${c.fl}</p><b>Your copies (${cs.length})</b>
+  <div class="cps">${cs.map((x, i) => `<div class="cp"><span>Grade <b>${x.g}</b> · ${tier(x.g)}</span>${i === 0 ? '<span class="chip" style="min-height:30px">Kept in binder</span>' : `<button data-a="sellc" data-v="${id}:${x.u}">Sell · ${fmt(value(c, x.g))}</button>`}</div>`).join('')}</div></div></div>`);
+  const t = $('.tilt');
+  t.addEventListener('pointermove', e => {
+    const r = t.getBoundingClientRect(),
+      x = (e.clientX - r.left) / r.width - 0.5,
+      y = (e.clientY - r.top) / r.height - 0.5;
+    t.style.transform = `perspective(700px) rotateY(${x * 22}deg) rotateX(${-y * 22}deg) scale(1.03)`;
+  });
+  t.addEventListener('pointerleave', () => (t.style.transform = ''));
+}
+
+async function sell(list) {
+  if (ONLINE()) {
+    const res = await act('cd_sell', { p_ids: list.map(o => o.x.u) });
+    if (res) toast(`Sold ${res.sold} card${res.sold > 1 ? 's' : ''} for ${fmt(res.coins)} coins`);
+    return !!res;
+  }
+  let coins = 0;
+  for (const { c, x } of list) {
+    S.cards[c.id] = copies(c.id).filter(y => y.u !== x.u);
+    coins += value(c, x.g);
+  }
+  S.coins += coins;
+  S.stats.sold += list.length;
+  S.stats.earned += coins;
+  qev('sell', { n: list.length, coins });
+  save();
+  toast(`Sold ${list.length} card${list.length > 1 ? 's' : ''} for ${fmt(coins)} coins`);
+}
+const outAll = (sel, fn) => {
+  const r = $$(sel);
+  r.forEach((e, i) => {
+    e.style.animationDelay = Math.min(i, 12) * 30 + 'ms';
+    e.classList.add('out');
+  });
+  setTimeout(fn, r.length ? Math.min(r.length, 12) * 30 + 300 : 0);
+};

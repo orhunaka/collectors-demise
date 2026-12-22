@@ -1,0 +1,344 @@
+// Static game data: elements, rarities, sets, the card list, grades, packs, ranks and bots.
+'use strict';
+
+const EL = {
+  ember: { n: 'Ember', c1: '#ff8a4c', c2: '#4a0c06' },
+  tide: { n: 'Tide', c1: '#4cc3ff', c2: '#06204a' },
+  grove: { n: 'Grove', c1: '#7be07b', c2: '#0d3315' },
+  storm: { n: 'Storm', c1: '#ffe45c', c2: '#2c2466' },
+  stone: { n: 'Stone', c1: '#d9b48c', c2: '#33241a' },
+  void: { n: 'Void', c1: '#c18bff', c2: '#14072b' },
+};
+const ELK = Object.keys(EL);
+const BEATS = { ember: 'grove', grove: 'stone', stone: 'storm', storm: 'tide', tide: 'void', void: 'ember' };
+const RAR = [
+  { k: 'C', n: 'Common', pts: 10, val: 5, col: '#a3acb7' },
+  { k: 'U', n: 'Uncommon', pts: 20, val: 12, col: '#5fd38e' },
+  { k: 'R', n: 'Rare', pts: 40, val: 30, col: '#4fa9ff' },
+  { k: 'E', n: 'Epic', pts: 80, val: 80, col: '#c375ff' },
+  { k: 'L', n: 'Legendary', pts: 160, val: 200, col: '#ffc53d' },
+  { k: 'M', n: 'Mythic', pts: 400, val: 600, col: '#ff5c93' },
+];
+const RK = { C: 0, U: 1, R: 2, E: 3, L: 4, M: 5 };
+const RP = [10, 16, 24, 34, 46, 62];
+
+// Each new set costs 2.5x the previous one; unlocks after 15 cards of the previous set.
+const SETS = [
+  {
+    id: 'gen',
+    n: 'Genesis',
+    code: 'G',
+    mult: 1,
+    pts: 1,
+    tiers: ['Wanderer', 'Arcane', 'Sovereign'],
+    pel: ['grove', 'tide', 'void'],
+  },
+  {
+    id: 'ecl',
+    n: 'Eclipse',
+    code: 'E',
+    mult: 2.5,
+    pts: 1.5,
+    tiers: ['Dusk', 'Umbral', 'Totality'],
+    pel: ['stone', 'storm', 'ember'],
+  },
+];
+const UNLOCK_AT = 15;
+
+const RAW = [
+  `Cinder Pup|ember|C|Its wagging tail starts most campfires.
+Ashwing Moth|ember|C|Drawn to flame, and never burned.
+Kindle Sprite|ember|C|A spark that learned to giggle.
+Tidepool Crab|tide|C|Guards one puddle with its life.
+Driftling|tide|C|Goes wherever the current is going.
+Brine Eel|tide|C|Slippery in every sense of the word.
+Mossback Toad|grove|C|Half the forest grows on its back.
+Seedling Scout|grove|C|Small roots, big ambitions.
+Thornhare|grove|C|Pet it carefully. Then pet it less.
+Static Mite|storm|C|Your hair stands up when it is near.
+Gale Finch|storm|C|Sings only in a headwind.
+Rumble Beetle|storm|C|Thunder in a very small shell.
+Pebble Golem|stone|C|Patient. Very, very patient.
+Quarry Mole|stone|C|Has dug more tunnels than it can count.
+Shale Tortoise|stone|C|Every layer of its shell is a century.
+Gloom Wisp|void|C|A light that makes the dark darker.
+Hollow Bat|void|C|Echoes come back from places that are not there.
+Murk Slug|void|C|Leaves a trail of quiet behind it.
+Blaze Lynx|ember|U|Pounces before the smoke clears.
+Forge Salamander|ember|U|Smiths pay it in coal.
+Coral Knight|tide|U|Armor grown, never forged.
+Reef Siren|tide|U|Its song pulls ships toward safe harbor.
+Bramble Stag|grove|U|Its antlers bloom every spring.
+Fernwitch|grove|U|Brews tea that remembers you.
+Thunder Ram|storm|U|Charges first, thinks during.
+Cloudrunner|storm|U|Never touches the ground on purpose.
+Geode Sentinel|stone|U|Plain outside. Dazzling within.
+Basalt Boar|stone|U|Cooled from lava, still hot-tempered.
+Shade Fox|void|U|Steals shadows and returns them worn.
+Rift Stalker|void|U|Walks between one step and the next.
+Cyclone Hawk|storm|U|Its dive leaves a spiral in the clouds.
+Magma Wyrm|ember|R|Swims through stone like water.
+Phoenix Hatchling|ember|R|Has already been born three times.
+Abyssal Kraken|tide|R|The deep sea's oldest secret.
+Frostfin Leviathan|tide|R|Glaciers part where it surfaces.
+Elder Treant|grove|R|It remembers when the forest was a seed.
+Storm Gryphon|storm|R|Rides lightning like a current.
+Obsidian Colossus|stone|R|A mountain that decided to walk.
+Crystal Basilisk|stone|R|Its gaze turns light into stone.
+Eclipse Wraith|void|R|Arrives when the sun forgets to.
+Bloomqueen Dryad|grove|R|Every flower bows as she passes.
+Inferno Titan|ember|E|The volcano's heartbeat, given form.
+Maelstrom Hydra|tide|E|Each head commands a different tide.
+Worldroot Ancient|grove|E|Its roots hold the continents together.
+Skyfire Roc|storm|E|Its wingbeat is the thunderclap.
+Starless Lich|void|E|Collected every star it could not reach.
+Solar Drake|ember|L|Born in the sun's own furnace.
+Deepcrown Leviathan|tide|L|Sovereign of every ocean at once.
+Mountainheart Behemoth|stone|L|Where it sleeps, ranges rise.
+Aether Sovereign|void|M|The first card. The last word.`,
+  `Dusk Imp|ember|C|Lights lanterns, then blows them out.
+Smolder Newt|ember|C|Never quite on fire. Never quite not.
+Lantern Owl|ember|C|Carries its own moonlight.
+Moonwake Minnow|tide|C|Swims only in reflected light.
+Inkshell Snail|tide|C|Writes poems on the seabed.
+Night Jelly|tide|C|A lamp that drifts and stings.
+Glowcap Sprout|grove|C|The smallest light in the forest.
+Duskmoss Sloth|grove|C|Has slept through three eclipses.
+Nightbloom Bud|grove|C|Opens only when no one is looking.
+Starspark Wisp|storm|C|A falling star that changed its mind.
+Hush Swallow|storm|C|Flies ahead of silent storms.
+Ion Gecko|storm|C|Sticks to walls with static.
+Moonstone Mite|stone|C|Glows faintly when the moon is full.
+Grave Pebble|stone|C|Older than the mountain it fell from.
+Cairn Crab|stone|C|Builds towers no one asked for.
+Penumbra Kit|void|C|Half there, half purring.
+Umbral Moth|void|C|Drawn to darkness instead of light.
+Nullmouse|void|C|You only notice it once it has left.
+Corona Hound|ember|U|Its mane burns like a ring of sun.
+Ashen Duelist|ember|U|Bows once. Strikes once.
+Tidecall Oracle|tide|U|Reads the future in low tide.
+Lunar Manta|tide|U|Glides through moonlight as if it were water.
+Nocturne Elk|grove|U|Its antlers hold small sleeping stars.
+Shroom Warden|grove|U|Guards the paths between the trees.
+Aurora Lynx|storm|U|Leaves green light in its tracks.
+Zenith Kestrel|storm|U|Hovers where the sky is highest.
+Obelisk Guard|stone|U|Has stood watch since the first night.
+Meteor Tortoise|stone|U|Its shell fell from the sky.
+Veil Dancer|void|U|Every step parts a curtain of night.
+Gloam Knight|void|U|Sworn to protect the dark.
+Starfall Ram|storm|U|Charges as fast as a falling star.
+Sunscar Wyvern|ember|R|Flew too close and kept the scars.
+Corona Phoenix|ember|R|Reborn at every total eclipse.
+Tidal Moonbeast|tide|R|Pulls the sea the way the moon does.
+Eventide Serpent|tide|R|Surfaces only at sunset.
+Moonroot Elder|grove|R|Its roots drink starlight.
+Comet Gryphon|storm|R|Leaves a tail across the night sky.
+Meteorite Golem|stone|R|Forged in a fall from orbit.
+Starglass Basilisk|stone|R|Its scales are polished night.
+Umbra Reaper|void|R|Collects the shadows left behind.
+Twilight Dryad|grove|R|Neither day nor night can claim her.
+Eclipse Titan|ember|E|Wears the black sun as a crown.
+Nightsea Hydra|tide|E|Every head is a different moon.
+Starwood Ancient|grove|E|Constellations grow in its branches.
+Supernova Roc|storm|E|One wingbeat can light the sky.
+Voidcrown Lich|void|E|Rules the hour when stars go out.
+Black Sun Drake|ember|L|Its fire burns dark.
+Moonfall Leviathan|tide|L|It swallowed a moon and kept the glow.
+Comet Behemoth|stone|L|Its arrival is felt before it is seen.
+Totality|void|M|For one moment, everything goes still.`,
+];
+const CARDS = [];
+RAW.forEach((txt, si) =>
+  txt
+    .trim()
+    .split('\n')
+    .forEach((l, i) => {
+      const [name, el, r, fl] = l.split('|'),
+        id = CARDS.length + 1,
+        s = mul(id * 131),
+        x = RK[r];
+      CARDS.push({
+        id,
+        no: i + 1,
+        set: si,
+        name,
+        el,
+        r,
+        ri: x,
+        fl,
+        atk: Math.round((x + 1) * 3 + s() * 4) * 50 * (si ? 1.5 : 1),
+        hp: Math.round((x + 1) * 3 + s() * 4) * 50 * (si ? 1.5 : 1),
+      });
+    }),
+);
+const setCards = i => CARDS.filter(c => c.set === i);
+const tierList = [
+  [100, 'Pristine'],
+  [95, 'Gem Mint'],
+  [90, 'Mint'],
+  [80, 'Near Mint'],
+  [65, 'Excellent'],
+  [45, 'Very Good'],
+  [25, 'Good'],
+  [0, 'Poor'],
+];
+const tier = g => tierList.find(t => g >= t[0])[1];
+const gmult = g =>
+  g >= 100 ? 12 : g >= 95 ? 4 : g >= 90 ? 2.5 : g >= 80 ? 1.6 : g >= 65 ? 1.1 : g >= 45 ? 0.8 : 0.5;
+const value = (c, g) => Math.max(1, Math.round(RAR[c.ri].val * gmult(g) * SETS[c.set].mult));
+const gcls = g => (g >= 100 ? 'gp' : g >= 95 ? 'gg' : g >= 90 ? 'gm' : '');
+const cno = c => SETS[c.set].code + pad(c.no);
+// packs
+const TIERS = ['basic', 'premium', 'elite'];
+const PK = (si, t) => (si ? SETS[si].id + '_' + t : t);
+const TDEF = {
+  basic: { d: '5 cards. Everyday pulls.', price: 100, k: 5, odds: [62, 25, 9.5, 2.8, 0.6, 0.1], gem: 0.03 },
+  premium: {
+    d: '5 cards. One Rare or better guaranteed.',
+    price: 300,
+    k: 5,
+    odds: [38, 32, 20, 7.5, 2, 0.5],
+    gem: 0.06,
+    guar: 2,
+  },
+  elite: {
+    d: '3 cards. All Rare or better, sharper grades.',
+    price: 750,
+    k: 3,
+    odds: [0, 0, 60, 28, 10, 2],
+    gem: 0.14,
+  },
+};
+const PACKS = {};
+SETS.forEach((st, si) =>
+  TIERS.forEach((t, ti) => {
+    PACKS[PK(si, t)] = {
+      ...TDEF[t],
+      key: PK(si, t),
+      set: si,
+      tier: t,
+      n: st.tiers[ti] + ' Pack',
+      price: Math.round(TDEF[t].price * st.mult),
+      el: st.pel[ti],
+    };
+  }),
+);
+const FREE_MS = 10 * 60 * 1000;
+const MS = [
+  { n: 5, rw: { c: 50 } },
+  { n: 10, rw: { basic: 1 } },
+  { n: 20, rw: { c: 150 } },
+  { n: 30, rw: { premium: 1 } },
+  { n: 40, rw: { c: 400 } },
+  { n: 50, rw: { elite: 1, c: 750 } },
+];
+const msRw = (m, si) => {
+  const o = {};
+  if (m.rw.c) o.c = Math.round(m.rw.c * SETS[si].mult);
+  TIERS.forEach(t => {
+    if (m.rw[t]) o[PK(si, t)] = m.rw[t];
+  });
+  return o;
+};
+const setRw = si => ({ c: Math.round(100 * SETS[si].mult) });
+const pre = si => (si ? SETS[si].id + ':' : '');
+const RANKS = [
+  [0, 'Novice'],
+  [200, 'Apprentice'],
+  [500, 'Curator'],
+  [1000, 'Archivist'],
+  [1700, 'Vaultkeeper'],
+  [2600, 'Grand Collector'],
+  [3800, 'Master of the Set'],
+  [5200, 'Aether Legend'],
+  [7000, 'Eclipse Warden'],
+  [9500, 'Archon'],
+  [12000, 'Living Legend'],
+];
+
+const BOTS = [
+  {
+    n: 'Pip the Apprentice',
+    lvl: 'Rookie',
+    fee: 0,
+    rw: { c: 50 },
+    odds: [55, 30, 12, 3, 0, 0],
+    gem: 0.03,
+    ai: 0,
+    col: '#5fd38e',
+    tip: 'Mostly Commons and Uncommons. Picks cards at random.',
+  },
+  {
+    n: 'Vexa the Duelist',
+    lvl: 'Adept',
+    fee: 60,
+    rw: { c: 190 },
+    odds: [22, 32, 30, 12, 3.5, 0.5],
+    gem: 0.08,
+    ai: 1,
+    col: '#4fa9ff',
+    tip: 'Plays Rares and the odd Epic. Usually leads with its strongest card.',
+  },
+  {
+    n: 'Grand Archon Morr',
+    lvl: 'Champion',
+    fee: 180,
+    rw: { c: 450, premium: 1 },
+    odds: [4, 14, 36, 30, 13, 3],
+    gem: 0.18,
+    ai: 2,
+    col: '#ffc53d',
+    tip: 'Epics and Legendaries. Plays smart and protects a lead.',
+  },
+];
+
+// Release notes shown on the Updates page, newest first.
+const UPDATES = [
+  {
+    v: '1.0',
+    date: '2026-12-22',
+    title: 'Launch',
+    intro: 'The first full release of Collector\'s Demise. Thanks for playing!',
+    groups: [
+      [
+        'Collecting',
+        [
+          'Two sets of 50 cards: Genesis and Eclipse. Eclipse unlocks after you find 15 Genesis cards.',
+          'Six rarities, from Common to Mythic, and six elements with hand-drawn artwork.',
+          'Every copy has its own grade out of 100. Chase Gem Mint and Pristine copies.',
+          'Binder milestones and element sets pay out coins and packs.',
+        ],
+      ],
+      [
+        'Packs',
+        [
+          'Three pack tiers for each set, plus a free pack every 10 minutes.',
+          'Swipe up to reveal cards one at a time, or reveal them all at once.',
+        ],
+      ],
+      [
+        'Play',
+        [
+          'Duel Arena: face four bots with five random cards from your binder.',
+          'Five quests at all times, with rerolls.',
+          'Market for selling duplicate copies.',
+          'Leaderboards for collection score, cards found and duel wins.',
+        ],
+      ],
+      [
+        'Accounts and fairness',
+        [
+          'Register and log in to keep your collection on every device.',
+          'Every pack, sale, reward and duel is checked on the server, so nobody can cheat.',
+        ],
+      ],
+      [
+        'Look and sound',
+        [
+          'Relaxed background music and card sounds, with volume sliders in Settings.',
+          'Desktop layout with the menu always open on the left.',
+        ],
+      ],
+    ],
+  },
+];

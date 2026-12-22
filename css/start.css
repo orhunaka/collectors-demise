@@ -1,0 +1,162 @@
+/* Start screen: title, login and register forms, floating card fan. */
+#start {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 32px;
+  max-width: 1140px;
+  margin: auto;
+  padding: 40px 20px;
+}
+#start h1 {
+  font-size: clamp(40px, 6.4vw, 70px);
+  background: linear-gradient(100deg, #fff 20%, #c9a8ff 40%, #fff 55%, #9af4ff 75%, #fff);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shim 6s linear infinite;
+}
+@keyframes shim {
+  to {
+    background-position: -250% 0;
+  }
+}
+#start .sub {
+  color: var(--mute);
+  font-size: 18px;
+  margin: 14px 0 28px;
+  max-width: 30em;
+}
+#start form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 460px;
+}
+#start input {
+  flex: 1 1 220px;
+  min-height: 52px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #0f0a17;
+  padding: 0 16px;
+  font-size: 17px;
+}
+#start .pri {
+  min-height: 52px;
+  padding: 0 26px;
+  font-size: 17px;
+}
+#start > div:first-child > * {
+  animation: rise 0.7s both;
+}
+#start > div:first-child > *:nth-child(2) {
+  animation-delay: 0.12s;
+}
+#start > div:first-child > *:nth-child(3) {
+  animation-delay: 0.24s;
+}
+#cont {
+  margin-top: 14px;
+}
+#af,
+#npf {
+  display: grid;
+  gap: 10px;
+  max-width: 420px;
+}
+#af input,
+#npf input {
+  width: 100%;
+  flex: none;
+}
+.atabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  background: #0f0a17;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 4px;
+  max-width: 420px;
+}
+.atabs button {
+  flex: 1;
+  border: 0;
+  background: none;
+  min-height: 40px;
+  color: var(--mute);
+}
+.atabs button.on {
+  background: var(--pan2);
+  color: var(--ink);
+}
+.link {
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  min-height: 40px;
+  color: var(--acc);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.okm {
+  color: var(--acc);
+  font-size: 14px;
+  font-weight: 700;
+  max-width: 420px;
+}
+.fan {
+  position: relative;
+  height: min(62vh, 520px);
+}
+.fan .card {
+  position: absolute;
+  width: min(46%, 230px);
+  top: 50%;
+  left: 50%;
+  animation: float 5s ease-in-out infinite;
+}
+.fan .card:nth-child(1) {
+  transform: translate(-115%, -46%) rotate(-14deg);
+  animation-delay: -1.5s;
+}
+.fan .card:nth-child(2) {
+  transform: translate(-50%, -54%);
+  z-index: 2;
+  width: min(52%, 260px);
+}
+.fan .card:nth-child(3) {
+  transform: translate(15%, -46%) rotate(14deg);
+  animation-delay: -3s;
+}
+@keyframes float {
+  50% {
+    translate: 0 -14px;
+  }
+}
+.err {
+  color: var(--bad);
+  font-size: 14px;
+  min-height: 20px;
+  margin-top: 8px;
+}
+@media (max-width: 760px) {
+  #start {
+    grid-template-columns: 1fr;
+    padding-top: 24px;
+    gap: 8px;
+  }
+  .fan {
+    height: 300px;
+    order: -1;
+  }
+  .fan .card {
+    width: min(38%, 160px);
+  }
+  .fan .card:nth-child(2) {
+    width: min(44%, 180px);
+  }
+}

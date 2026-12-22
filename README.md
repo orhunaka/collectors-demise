@@ -1,3 +1,48 @@
 # Collector's Demise
 
 A card-collecting game. Play it at https://collectorsdemise.com
+
+Current version: **1.0** (see the Updates page in the game).
+
+## Files
+
+```
+index.html          Page markup only
+privacy.html        Privacy policy
+favicon.svg         Browser tab icon
+
+css/
+  base.css          Colours, typography, buttons, shared animations
+  cards.css         The card component and holographic foils
+  layout.css        Header, menu (drawer on phones, sidebar on desktop), panels
+  start.css         Start screen and login/register forms
+  screens.css       Binder, packs, quests, market, profile, leaderboards, updates
+  duel.css          Duel Arena
+  modal.css         Modal window, card details, pack reveal
+
+js/                 Loaded in this order (see the bottom of index.html)
+  config.js         Version number and Supabase settings
+  util.js           Small helpers
+  data.js           Cards, sets, rarities, packs, bots, release notes
+  art.js            Procedural SVG card art
+  state.js          Player state and offline game rules
+  ui.js             Toasts, modal, effects
+  audio.js          Synthesized music and sound effects
+  online.js         Accounts; server-side actions when signed in
+  packs.js          Buying and opening packs
+  duel.js           Duel Arena
+  views.js          Every screen, the header and the menu
+  main.js           Actions, events and start-up
+
+supabase/
+  game_server.sql   All game rules that run on the server
+  cards_seed.sql    Card list for the server
+```
+
+## Adding a release
+
+Add an entry at the top of `UPDATES` in `js/data.js` and raise `version` in `js/config.js`.
+
+## Formatting
+
+Code is formatted with Prettier (`npx prettier --write "js/*.js" "css/*.css"`), using `.prettierrc.json`.

@@ -1,0 +1,476 @@
+// Player actions, event wiring and start-up.
+'use strict';
+
+const A = {
+  menu: () => openMenu(),
+  lbk: v => loadLb(v),
+  menuclose: () => closeMenu(),
+  nav: v => {
+    closeMenu();
+    view = v;
+    armReset = false;
+    if (v !== 'duel' && D && D.done) D = null;
+    render(true);
+    scrollTo(0, 0);
+  },
+  cset: v => {
+    F.set = +v;
+    render(true);
+  },
+  pset: v => {
+    pset = +v;
+    render(true);
+  },
+  open: v => openPack(v),
+  buy: async (v, b) => {
+    const P = PACKS[v];
+    if (S.coins < P.price) return;
+    if (ONLINE()) {
+      if (await act('cd_buy_pack', { p_pack: v })) {
+        render();
+        toast(`${P.n} added`);
+      }
+      return;
+    }
+    S.coins -= P.price;
+    S.packs[v]++;
+    save();
+    render();
+    toast(`${P.n} added`);
+  },
+  free: async () => {
+    if (Date.now() < S.freeAt) return;
+    if (ONLINE()) {
+      if (await act('cd_claim_free_pack')) {
+        render();
+        toast('Free Wanderer Pack claimed');
+      }
+      return;
+    }
+    S.packs.basic++;
+    S.freeAt = Date.now() + FREE_MS;
+    save();
+    render();
+    toast('Free Wanderer Pack claimed');
+  },
+  card: v => detail(+v),
+  miss: v => {
+    const c = CARDS[v - 1];
+    toast(`${cno(c)} undiscovered · ${RAR[c.ri].n} ${EL[c.el].n} card`);
+  },
+  sellc: (v, b) => {
+    const [id, u] = v.split(':').map(Number),
+      c = CARDS[id - 1],
+      cs = sorted(id);
+    if (cs.length < 2 || cs[0].u === u) return;
+    const go = async () => {
+      await sell([{ c, x: cs.find(y => y.u === u) }]);
+      if (!$('#modal').classList.contains('hide')) copies(id).length > 1 ? detail(id) : closeModal();
+      render();
+    };
+    const row = b.closest('.row');
+    if (row) {
+      row.classList.add('out');
+      setTimeout(go, 300);
+    } else go();
+  },
+  sellall: () => {
+    const d = dupes();
+    if (d.length)
+      outAll('.row', async () => {
+        await sell(d);
+        render();
+      });
+  },
+  sellcu: async () => {
+    const d = dupes().filter(x => x.c.ri <= 1);
+    if (d.length) {
+      await sell(d);
+      render();
+    }
+  },
+  claimq: async (v, b) => {
+    const q = S.quests[v];
+    if (!q || q.p < q.n) return;
+    if (ONLINE()) {
+      if (BUSY) return;
+      b.closest('.q').classList.add('pop');
+      burst(b, '#ffcf4a', 12);
+      const res = await act('cd_claim_quest', { p_slot: q.slot, p_ad: false });
+      render();
+      if (res) toast('Reward: ' + rwTxt(res.reward));
+      return;
+    }
+    b.closest('.q').classList.add('pop');
+    burst(b, '#ffcf4a', 12);
+    setTimeout(() => {
+      give(q.rw);
+      S.quests.splice(v, 1, newQuest());
+      save();
+      render();
+      toast('Reward: ' + rwTxt(q.rw));
+    }, 400);
+  },
+  reroll: async (v, b) => {
+    if (S.coins < REROLL) return;
+    if (ONLINE()) {
+      if (BUSY) return;
+      b.closest('.q').classList.add('pop');
+      await act('cd_reroll_quest', { p_slot: S.quests[v].slot });
+      render();
+      return;
+    }
+    S.coins -= REROLL;
+    b.closest('.q').classList.add('pop');
+    setTimeout(() => {
+      S.quests.splice(v, 1, newQuest());
+      save();
+      render();
+    }, 350);
+  },
+  ms: async (v, b) => {
+    const [si, n] = v.split(':').map(Number),
+      m = MS.find(x => x.n === n),
+      k = pre(si) + 'm' + n;
+    if (!m || uniqIn(si) < n || S.claimed.includes(k)) return;
+    burst(b, '#ffcf4a', 18);
+    if (ONLINE()) {
+      const res = await act('cd_claim_milestone', { p_set: si, p_n: n, p_ad: false });
+      if (res) {
+        render();
+        toast('Milestone: ' + rwTxt(res.reward));
+      }
+      return;
+    }
+    S.claimed.push(k);
+    const rw = msRw(m, si);
+    give(rw);
+    save();
+    setTimeout(() => {
+      render();
+      toast('Milestone: ' + rwTxt(rw));
+    }, 350);
+  },
+  eset: async (v, b) => {
+    const [s, k] = v.split(':'),
+      si = +s,
+      key = pre(si) + 'e' + k;
+    if (!setDone(si, k) || S.claimed.includes(key)) return;
+    burst(b, EL[k].c1, 18);
+    if (ONLINE()) {
+      const res = await act('cd_claim_element_set', { p_set: si, p_el: k, p_ad: false });
+      if (res) {
+        render();
+        toast(`${EL[k].n} set complete: ${rwTxt(res.reward)}`);
+      }
+      return;
+    }
+    S.claimed.push(key);
+    const rw = setRw(si);
+    give(rw);
+    save();
+    setTimeout(() => {
+      render();
+      toast(`${EL[k].n} set complete: ${rwTxt(rw)}`);
+    }, 350);
+  },
+  close: () => closeModal(),
+  revall: () => skipReveal(),
+  settings: () => {
+    closeMenu();
+    view = 'profile';
+    armReset = false;
+    render(true);
+    setTimeout(() => $('#settings')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+  },
+  testsnd: () => {
+    sfx.swipe();
+    setTimeout(() => sfx.chime(4), 250);
+  },
+  duel: v => startDuel(+v),
+  play: v => playCard(+v),
+  forfeit: async () => {
+    if (ONLINE()) {
+      const res = await act('cd_duel_leave');
+      if (!res) return;
+      if (res.forfeit) toast('You forfeited the duel');
+      D = null;
+      render(true);
+      return;
+    }
+    if (D && !D.done) {
+      S.stats.l++;
+      save();
+      toast('You forfeited the duel');
+    }
+    D = null;
+    render(true);
+  },
+  reset: async () => {
+    if (!armReset) {
+      armReset = true;
+      render();
+      return;
+    }
+    armReset = false;
+    if (ONLINE()) {
+      if (await act('cd_reset_progress')) {
+        D = null;
+        view = 'col';
+        shownCoins = null;
+        render(true);
+        toast('Progress reset');
+      }
+      return;
+    }
+    fresh(S.name);
+    save();
+    D = null;
+    view = 'col';
+    shownCoins = null;
+    render(true);
+    toast('Progress reset');
+  },
+  switch: () => {
+    save();
+    S = null;
+    D = null;
+    showStart();
+  },
+  logout: async () => {
+    try {
+      await CLOUD.sb.auth.signOut();
+    } catch (e) {}
+    CLOUD.user = null;
+    S = null;
+    D = null;
+    showStart();
+    setAuthMode('login');
+    aMsg('', 'You are logged out.');
+  },
+  atab: v => setAuthMode(v),
+  forgot: async () => {
+    const em = $('#aemail').value.trim();
+    if (!em) {
+      aMsg('Enter your email above, then tap Forgot password.');
+      return;
+    }
+    aMsg('', 'Sending…');
+    const { error } = await CLOUD.sb.auth.resetPasswordForEmail(em, {
+      redirectTo: location.origin + location.pathname,
+    });
+    error ? aMsg(authErrText(error)) : aMsg('', 'If that email has an account, a reset link is on its way.');
+  },
+  cont: () => {
+    let n;
+    try {
+      n = localStorage.getItem('aeth:last');
+    } catch (e) {}
+    const s = n && load(n);
+    if (s) {
+      S = s;
+      enter();
+    }
+  },
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (!b || b.disabled) return;
+  const a = b.dataset.a;
+  if (a === 'close' && b.id === 'modal' && e.target !== b) return;
+  A[a]?.(b.dataset.v, b);
+});
+document.addEventListener('input', e => {
+  const k = e.target.dataset?.vol;
+  if (!k) return;
+  const v = +e.target.value;
+  setVol(k, v / 100);
+  const o = $('#' + e.target.id + '-v');
+  if (o) o.textContent = v + '%';
+});
+document.addEventListener('change', e => {
+  const f = e.target.dataset?.f;
+  if (f) {
+    F[f] = e.target.value;
+    render(true);
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#drawer').classList.contains('hide')) {
+    closeMenu();
+    $('#mbtn').focus();
+    return;
+  }
+  if ($('#modal').classList.contains('hide')) return;
+  if (e.key === 'Escape') closeModal();
+  else if (RV && (e.key === 'ArrowUp' || e.key === ' ')) {
+    e.preventDefault();
+    nextCard();
+  }
+});
+
+$('#sf').addEventListener('submit', e => {
+  e.preventDefault();
+  const n = $('#pname').value.trim().replace(/\s+/g, ' ');
+  if (n.length < 2) {
+    $('#serr').textContent = 'Pick a name with at least 2 characters.';
+    return;
+  }
+  const s = load(n);
+  if (s) {
+    S = s;
+    toast(`Welcome back, ${n}`);
+  } else {
+    fresh(n);
+    save();
+    toast(`Welcome, ${n}. Your first packs are waiting.`);
+    view = 'packs';
+  }
+  enter();
+});
+
+$('#af').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!CLOUD.sb) return;
+  const em = $('#aemail').value.trim(),
+    pw = $('#apass').value,
+    b = $('#asub');
+  if (AUTHMODE === 'reg') {
+    const nm = $('#aname').value.trim().replace(/\s+/g, ' ');
+    if (nm.length < 2) {
+      aMsg('Pick a collector name with at least 2 characters.');
+      return;
+    }
+    if (pw.length < 8) {
+      aMsg('Use at least 8 characters for your password.');
+      return;
+    }
+    b.disabled = true;
+    aMsg('', 'Creating your account…');
+    const { data, error } = await CLOUD.sb.auth.signUp({
+      email: em,
+      password: pw,
+      options: { data: { name: nm }, emailRedirectTo: location.origin + location.pathname },
+    });
+    b.disabled = false;
+    if (error) {
+      aMsg(authErrText(error));
+      return;
+    }
+    if (data.session) {
+      $('#apass').value = '';
+      await signedIn(data.session.user);
+    } else {
+      setAuthMode('login');
+      aMsg('', 'Almost done! Check your email for a confirmation link, then log in here.');
+    }
+  } else {
+    b.disabled = true;
+    aMsg('', 'Logging in…');
+    const { data, error } = await CLOUD.sb.auth.signInWithPassword({ email: em, password: pw });
+    b.disabled = false;
+    if (error) {
+      aMsg(authErrText(error));
+      return;
+    }
+    $('#apass').value = '';
+    await signedIn(data.user);
+  }
+});
+$('#npf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pw = $('#npass').value;
+  if (pw.length < 8) {
+    $('#serr').textContent = 'Use at least 8 characters.';
+    return;
+  }
+  const { data, error } = await CLOUD.sb.auth.updateUser({ password: pw });
+  if (error) {
+    $('#serr').textContent = authErrText(error);
+    return;
+  }
+  $('#npass').value = '';
+  try {
+    history.replaceState(null, '', location.pathname);
+  } catch (_) {}
+  $('#npf').classList.add('hide');
+  toast('Password updated');
+  await signedIn(data.user);
+});
+document.addEventListener('visibilitychange', () => {
+  if (!CLOUD.user) return;
+  if (!document.hidden) refresh();
+});
+function showStart() {
+  document.body.classList.remove('playing');
+  $('#game').classList.add('hide');
+  closeMenu();
+  $('#start').classList.remove('hide');
+  $('#modal').classList.add('hide');
+  $('#fan').innerHTML = cardHTML(CARDS[46], 97) + cardHTML(CARDS[99], 100) + cardHTML(CARDS[47], 95);
+  if (CLOUD.on) {
+    $('#sf').classList.add('hide');
+    $('#cont').classList.add('hide');
+    $('#auth').classList.remove('hide');
+    $('#npf').classList.add('hide');
+    return;
+  }
+  let n = null;
+  try {
+    n = localStorage.getItem('aeth:last');
+  } catch (e) {}
+  const c = $('#cont');
+  if (n && load(n)) {
+    c.textContent = `Continue as ${n}`;
+    c.classList.remove('hide');
+  } else c.classList.add('hide');
+}
+function enter() {
+  if (!ONLINE()) migrate();
+  shownCoins = null;
+  shownScore = null;
+  $('#start').classList.add('hide');
+  $('#game').classList.remove('hide');
+  document.body.classList.add('playing');
+  if (!ONLINE()) {
+    checkUnlock();
+    save();
+  }
+  render(true);
+}
+
+let wasReady = null;
+setInterval(() => {
+  if (!S || view !== 'packs' || !$('#modal').classList.contains('hide')) return;
+  const left = S.freeAt - Date.now(),
+    ready = left <= 0;
+  if (wasReady !== null && ready !== wasReady) {
+    wasReady = ready;
+    render();
+    return;
+  }
+  wasReady = ready;
+  const t = $('#freeT');
+  if (t) t.textContent = tm(left);
+}, 1000);
+
+const hot = window.claude?.hot;
+if (!CLOUD.on) hot?.snapshot?.(() => (S ? { S, view, D } : {}));
+const boot = d => {
+  if (d && d.S) {
+    S = d.S;
+    view = d.view || 'col';
+    D = d.D || null;
+    if (D) {
+      D.busy = false;
+      if (D.cur) D.cur.shown = true;
+      D.dealt = true;
+    }
+    enter();
+  } else showStart();
+};
+if (CLOUD.on) {
+  showStart();
+  cloudInit();
+} else hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
