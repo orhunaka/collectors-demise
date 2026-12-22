@@ -12,7 +12,10 @@ header {
   align-items: center;
   gap: 10px;
   padding: 12px 0;
-  background: linear-gradient(var(--bg) 70%, transparent);
+  /* The fade behind the header reaches both screen edges, not just the content column.
+     border-image-outset paints outside the box without making the page scroll sideways. */
+  border: 0 solid;
+  border-image: linear-gradient(var(--bg) 70%, transparent) fill 0 / 0 / 0 100vw;
   flex-wrap: wrap;
 }
 header .brand {
