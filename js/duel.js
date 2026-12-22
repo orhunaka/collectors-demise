@@ -1,4 +1,4 @@
-// Duel Arena: bot duels where card power comes from rarity, grade and element.
+// Duels & Minigames page. Duels: bot duels where card power comes from rarity, grade and element.
 'use strict';
 
 // duel
@@ -158,7 +158,18 @@ function finishDuel() {
 function vDuel() {
   if (!D) {
     const pool = allCopies().length;
-    return `<div class="vh"><h2>Duel Arena</h2><span class="mute">Record ${S.stats.w}–${S.stats.l}–${S.stats.d}</span></div>
+    const tabs = `<div class="vh"><h2>Duels &amp; Minigames</h2><span class="mute">Duel record ${S.stats.w}–${S.stats.l}–${S.stats.d}</span></div>
+  <div class="tabs" role="tablist">${[
+    ['duels', 'Duels'],
+    ['switch', 'Card Switcher'],
+  ]
+    .map(
+      ([k, l]) =>
+        `<button role="tab" aria-selected="${SW.tab === k}" class="${SW.tab === k ? 'on' : ''}" data-a="mgtab" data-v="${k}">${l}</button>`,
+    )
+    .join('')}</div>`;
+    if (SW.tab === 'switch') return tabs + switcherHTML();
+    return `${tabs}
   <div class="panel how"><div><h3>How a duel works</h3><p style="margin:0 0 10px">You're dealt 5 random cards from your binder, and the bot gets 5 of its own. Each round you both play one card, and the higher power wins the round. First to 3 round wins takes the duel. Rarer, better-graded cards hit harder, so a stronger binder wins more.</p>
    <div class="cyc">Element advantage (+8):${ELK.map(k => `<span style="--c1:${EL[k].c1};--c2:${EL[k].c2}">${EL[k].n}</span>`).join(' → ')} → <span style="--c1:${EL.ember.c1};--c2:${EL.ember.c2}">Ember</span></div></div>
   <div><h3>Card power</h3><div class="pwr">${RAR.map((r, i) => `<div class="r${r.k}"><span>${r.n}</span><span><i style="width:${(RP[i] / 62) * 100}%"></i></span><b>${RP[i]}</b></div>`).join('')}</div><p class="mute" style="font-size:14px;margin:10px 0 0">Plus grade ÷ 10, plus 8 if your element beats theirs, plus a random surge of 0 to 6.</p></div></div>

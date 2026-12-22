@@ -659,6 +659,69 @@ begin
   return jsonb_build_object('state', game.state(u));
 end $$;
 
+-- ---------- Card Switcher minigame ----------
+-- Trade in a duplicate plus some coins for a chance at a card you are missing from the same set.
+-- The chance grows with every coin but levels off: cap x (1 - e^(-coins / scale)).
+-- The cap depends on the duplicate's rarity (20% for a Common up to 45% for a Mythic); scale = 500 x set multiplier.
+create or replace function game.switch_chance(p_rarity int, p_set int, p_coins int) returns numeric
+language sql immutable set search_path = '' as $$
+  select round(((array[0.20,0.24,0.28,0.32,0.38,0.45])[p_rarity + 1]
+         * (1 - exp(-greatest(p_coins, 0) / (500 * game.set_mult(p_set)))))::numeric, 4) $$;
+
+create or replace function public.cd_switch(p_copy bigint, p_coins int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_card game.cards; v_chance numeric; v_max int; v_w float8[];
+  r int; v_new int; v_el text; g int; v_win boolean := false; v_best jsonb; v_unl jsonb := '[]';
+begin
+  pl := game.lock_player(u);
+  select k.* into v_card from game.copies c join game.cards k on k.id = c.card_id where c.id = p_copy and c.user_id = u;
+  if not found then raise exception 'That card is not in your binder.'; end if;
+  if p_copy = (select id from game.copies where user_id = u and card_id = v_card.id order by grade desc, id asc limit 1) then
+    raise exception 'Your best copy of each card is always kept. Pick a duplicate.'; end if;
+  if not exists (select 1 from game.cards k where k.set_idx = v_card.set_idx
+                   and not exists (select 1 from game.copies x where x.user_id = u and x.card_id = k.id)) then
+    raise exception 'You already have every card in that set.'; end if;
+  v_max := round(1500 * game.set_mult(v_card.set_idx))::int;
+  if p_coins is null or p_coins < 10 or p_coins > v_max then
+    raise exception 'Add between 10 and % coins.', v_max; end if;
+  if pl.coins < p_coins then raise exception 'Not enough coins.'; end if;
+  v_chance := game.switch_chance(v_card.rarity, v_card.set_idx, p_coins);
+  update game.players set coins = coins - p_coins where user_id = u;
+  delete from game.copies where id = p_copy and user_id = u;
+  perform game.stat_add(u, 'sw', 1);
+  perform game.stat_add(u, 'swSpent', p_coins);
+  if random() < v_chance then
+    v_win := true;
+    -- rarity follows a Wanderer Pack's odds, among the rarities you are still missing
+    select array_agg(case when exists (select 1 from game.cards k where k.set_idx = v_card.set_idx and k.rarity = i - 1
+                          and not exists (select 1 from game.copies x where x.user_id = u and x.card_id = k.id))
+                     then o else 0 end order by i)
+      into v_w from unnest(array[62,25,9.5,2.8,0.6,0.1]::float8[]) with ordinality t(o, i);
+    r := game.pick_rarity(v_w);
+    select k.id, k.element into v_new, v_el from game.cards k
+     where k.set_idx = v_card.set_idx and k.rarity = r
+       and not exists (select 1 from game.copies x where x.user_id = u and x.card_id = k.id)
+     order by random() limit 1;
+    if v_new is null then
+      select k.id, k.element, k.rarity into v_new, v_el, r from game.cards k
+       where k.set_idx = v_card.set_idx and not exists (select 1 from game.copies x where x.user_id = u and x.card_id = k.id)
+       order by random() limit 1;
+    end if;
+    g := game.roll_grade(0.03);
+    insert into game.copies (user_id, card_id, grade) values (u, v_new, g);
+    perform game.stat_add(u, 'swWon', 1);
+    perform game.qev(u, 'pull', jsonb_build_object('r', r, 'g', g, 'el', v_el, 'isNew', true, 'set', v_card.set_idx));
+    select stats -> 'best' into v_best from game.players where user_id = u;
+    if v_best is null or jsonb_typeof(v_best) <> 'object'
+       or game.value(v_new, g) > game.value((v_best ->> 'id')::int, (v_best ->> 'g')::int) then
+      update game.players set stats = jsonb_set(stats, '{best}', jsonb_build_object('id', v_new, 'g', g)) where user_id = u;
+    end if;
+    v_unl := game.check_unlocks(u);
+  end if;
+  return jsonb_build_object('state', game.state(u), 'win', v_win, 'chance', v_chance,
+    'card', case when v_win then jsonb_build_object('id', v_new, 'g', g) end, 'unlocked', v_unl);
+end $$;
+
 -- ---------- permissions ----------
 revoke all on all functions in schema game from public;
 do $$

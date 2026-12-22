@@ -15,7 +15,7 @@ const MENU = [
   ],
   [
     'duel',
-    'Duel Arena',
+    'Duels & Minigames',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 14l3 3-3 3-3-3zM17 14l-3 3 3 3 3-3z"/></svg>',
   ],
   [

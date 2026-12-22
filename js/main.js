@@ -188,6 +188,19 @@ const A = {
     setTimeout(() => sfx.chime(4), 250);
   },
   duel: v => startDuel(+v),
+  mgtab: v => {
+    SW.tab = v;
+    render(true);
+  },
+  swpick: v => {
+    SW.sel = v;
+    render();
+  },
+  swgo: () => switchGo(),
+  swagain: () => {
+    SW.tab = 'switch';
+    closeModal();
+  },
   play: v => playCard(+v),
   forfeit: async () => {
     if (ONLINE()) {
@@ -282,6 +295,7 @@ document.addEventListener('click', e => {
   A[a]?.(b.dataset.v, b);
 });
 document.addEventListener('input', e => {
+  if (e.target.dataset?.sw === 'coins') return swSlide(e.target.value);
   const k = e.target.dataset?.vol;
   if (!k) return;
   const v = +e.target.value;

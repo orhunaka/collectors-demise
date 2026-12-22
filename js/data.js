@@ -356,6 +356,23 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '1.4',
+    date: '2026-12-22',
+    title: 'Card Switcher',
+    intro: 'The Duel Arena is now Duels & Minigames, with a brand-new minigame.',
+    groups: [
+      [
+        'Card Switcher',
+        [
+          'Trade in a duplicate and add coins for a chance at a card you are still missing from the same set.',
+          'Every coin raises the chance, with less gained the more you add.',
+          'Rarer duplicates give a better chance: up to 20% for a Common and up to 45% for a Mythic.',
+          'The duplicate and the coins are used up either way, so choose wisely.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '1.3',
     date: '2026-12-22',
     title: 'More coins',

@@ -329,3 +329,160 @@
     gap: 5px;
   }
 }
+
+/* Card Switcher */
+.swhow {
+  margin-bottom: 14px;
+}
+.swhow h3 {
+  margin-bottom: 6px;
+}
+.swwrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+.swset {
+  margin: 4px 0 10px;
+  font:
+    700 16px Cinzel,
+    serif;
+}
+.swset .mute {
+  font: 600 13px 'Nunito Sans';
+}
+.swgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.swc {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 10px;
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+  transition: transform 0.15s;
+}
+.swc:hover {
+  transform: translateY(-3px);
+}
+.swc.on {
+  outline-color: var(--gold);
+}
+.swside {
+  position: sticky;
+  top: 84px;
+}
+.swbig {
+  width: 160px;
+  margin: 0 auto 14px;
+}
+.swlab,
+.swchance {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 14px;
+}
+.swlab b {
+  color: var(--gold);
+}
+.swctl input[type='range'] {
+  width: 100%;
+  margin: 8px 0 4px;
+  accent-color: var(--gold);
+}
+.swchance b {
+  font:
+    800 32px Cinzel,
+    serif;
+  color: var(--acc);
+}
+.swctl button {
+  width: 100%;
+}
+.swstage {
+  display: grid;
+  place-items: center;
+  min-height: 330px;
+  margin: 18px 0 8px;
+}
+.swcard {
+  width: 200px;
+  position: relative;
+}
+.swcard .tag {
+  position: absolute;
+  left: 50%;
+  bottom: -12px;
+  transform: translateX(-50%);
+}
+.shaking {
+  animation: swshake 0.45s ease-in-out infinite;
+}
+@keyframes swshake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-4deg) translateY(-3px);
+  }
+  75% {
+    transform: rotate(4deg) translateY(-3px);
+  }
+}
+.crumble {
+  animation: swcrumble 0.9s ease-in forwards;
+}
+@keyframes swcrumble {
+  to {
+    opacity: 0;
+    transform: scale(0.7) translateY(40px) rotate(-8deg);
+    filter: grayscale(1) blur(3px);
+  }
+}
+.swwin {
+  animation: swwin 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes swwin {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotateY(90deg);
+  }
+}
+.swres {
+  text-align: center;
+  font-weight: 700;
+  margin: 10px 0 14px;
+}
+.swres.win {
+  color: var(--gold);
+}
+@media (max-width: 760px) {
+  .swwrap {
+    grid-template-columns: 1fr;
+  }
+  .swside {
+    position: static;
+    order: -1;
+  }
+  .swgrid {
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shaking,
+  .crumble,
+  .swwin {
+    animation: none;
+  }
+  .crumble {
+    opacity: 0.3;
+    filter: grayscale(1);
+  }
+}
