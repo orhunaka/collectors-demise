@@ -109,7 +109,7 @@ function friendCardHTML(f, i) {
       `<div class="frset"><span>${s.n}</span><div class="bar"><i style="width:${((f.sets[si] || 0) / 50) * 100}%"></i></div><b>${f.sets[si] || 0}/50</b></div>`,
   ).join('');
   return `<article class="panel frcard" style="--i:${i}">
-    <div class="frtop"><div><b class="frname">${esc(f.name)}</b><div class="mute">${rk.n} · <span class="frc">${f.code}</span></div></div><div class="frsc">★ ${fmt(f.score)}</div></div>
+    <div class="frtop"><div><b class="frname">${esc(f.name)}</b><div class="mute">${rk.n} · <span class="frc">${f.code}</span></div>${f.badges && Object.keys(f.badges).length ? `<div class="frbadges">${badgeRow(f.badges)}</div>` : ''}</div><div class="frsc">★ ${fmt(f.score)}</div></div>
     <div class="frbody">${best ? `<div class="frbest">${cardHTML(best, f.best.g)}</div>` : ''}<div class="frinfo">
       ${best ? `<div class="mute" style="font-size:13px">Most valuable pull</div><div class="frbn">${best.name}</div>` : ''}
       <div class="kv"><span>Coins an hour</span><span>${fmt(f.rate)}</span><span>Bindermaker level</span><span>${f.bm}</span><span>Packs opened</span><span>${fmt(f.packs)}</span><span>Duels (W–L–D)</span><span>${f.w}–${f.l}–${f.d}</span></div>

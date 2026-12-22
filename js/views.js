@@ -281,6 +281,7 @@ function vProfile() {
    }).join('')}<span style="font-weight:800">Total</span><span>${fmt(sc)}</span></div></div>
   <div class="panel">${b ? `<div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:14px"><div>${cardHTML(CARDS[b.id - 1], b.g)}</div><div><div class="mute">Most valuable pull</div><b style="font-family:Cinzel,serif;font-size:20px">${CARDS[b.id - 1].name}</b><div>${RAR[CARDS[b.id - 1].ri].n} · ${tier(b.g)}</div></div></div>` : ''}
    <div class="kv"><span>Cards discovered</span><span>${uniq()} / ${CARDS.length}</span><span>Packs opened</span><span>${fmt(st.packs)}</span><span>Cards pulled</span><span>${fmt(st.pulled)}</span><span>Duplicates sold</span><span>${fmt(st.sold)}</span><span>Coins from sales</span><span>${fmt(st.earned)}</span><span>Duel record (W–L–D)</span><span>${st.w}–${st.l}–${st.d}</span><span>Binder value (best copies)</span><span>${fmt(cv)}</span></div></div>
+  ${badgesHTML()}
   ${incomeHTML()}
   <div class="panel"><h3 style="font-size:18px;margin-bottom:10px">Grade spread of every copy</h3><div class="dist">${tierList
     .map(([m, n], i) => {

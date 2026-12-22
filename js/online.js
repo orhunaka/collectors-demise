@@ -126,7 +126,9 @@ let BUSY = false;
 function setState(st) {
   if (!st) return false;
   if (S && S.rev && st.rev && st.rev < S.rev) return false;
+  if (S) newBadges(S.badges, st.badges);
   S = st;
+  S.badges = S.badges || {};
   S.cards = S.cards || {};
   S.claimed = S.claimed || [];
   S.quests = S.quests || [];

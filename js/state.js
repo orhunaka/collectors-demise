@@ -200,6 +200,7 @@ function migrate() {
 const key = n => 'aeth:' + n.toLowerCase();
 function save() {
   if (CLOUD.user) return;
+  awardLocal();
   try {
     localStorage.setItem(key(S.name), JSON.stringify(S));
     localStorage.setItem('aeth:last', S.name);

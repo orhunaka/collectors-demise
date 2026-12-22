@@ -1,0 +1,86 @@
+// Badges: earned once and kept forever. Online, the server awards them; offline play awards them locally.
+'use strict';
+
+const BADGE_ICONS = {
+  tester:
+    '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/><circle cx="10.5" cy="17" r=".8" fill="currentColor"/><circle cx="13.5" cy="18.5" r=".6" fill="currentColor"/>',
+  set: '<rect x="7" y="3" width="11" height="15" rx="2"/><path d="M5 6.5v12a2 2 0 0 0 2 2h9"/><path d="M12.5 7.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',
+  duel: '<path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 14l3 3-3 3-3-3zM17 14l-3 3 3 3 3-3z"/>',
+  switch: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+  flip: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12c1.2-2 5.8-2 7 0-1.2 2-5.8 2-7 0z"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
+  bm: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 7h6M9 10h4"/>',
+  friend:
+    '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/>',
+  trade: '<path d="M3 9l4-4 4 4M7 5v10M21 15l-4 4-4-4M17 19V9"/>',
+};
+// [id, name, how it's earned, color, icon]
+const BADGES = [
+  ['tester', 'Gametester', "Played Collector's Demise in its early days. Thank you!", '#ffcf4a', 'tester'],
+  ['set0', 'Genesis Complete', 'Collected every Genesis card', '#3fe0c0', 'set'],
+  ['set1', 'Eclipse Complete', 'Collected every Eclipse card', '#c9d2ff', 'set'],
+  ['set2', 'Requiem Complete', 'Collected every Requiem card', '#ff3b5c', 'set'],
+  ['duel', 'Duelist', 'Fought a duel', '#ff8a3d', 'duel'],
+  ['switch', 'Switcher', 'Used the Card Switcher', '#c18bff', 'switch'],
+  ['flip', 'Coinflipper', 'Flipped the coin', '#ffd84a', 'flip'],
+  ['bm', 'Binder Maker', 'Finished a binder in Binder Maker', '#5fd38e', 'bm'],
+  ['friend', 'Friendly', 'Made a friend', '#4fd6ff', 'friend'],
+  ['trade', 'Trader', 'Completed a trade with a friend', '#ff5c93', 'trade'],
+];
+const BADGE = Object.fromEntries(BADGES.map(b => [b[0], b]));
+// The badges that offline play can earn (friends, trades and Gametester need an account)
+const LOCAL_BADGES = ['set0', 'set1', 'set2', 'duel', 'switch', 'flip', 'bm'];
+
+function badgeIcon(id, size = 'm') {
+  const [, n, , col, ic] = BADGE[id];
+  return `<span class="bdg ${size} ${id === 'tester' ? 'holo' : ''}" style="--bc:${col}" title="${esc(n)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BADGE_ICONS[ic]}</svg></span>`;
+}
+
+// Profile panel: earned badges first (Gametester gets its own spotlight), then the ones still to earn
+function badgesHTML() {
+  const got = S.badges || {},
+    have = BADGES.filter(b => got[b[0]]),
+    left = BADGES.filter(b => !got[b[0]] && (ONLINE() || LOCAL_BADGES.includes(b[0])));
+  const when = id => new Date(got[id]).toLocaleDateString();
+  const tester = got.tester
+    ? `<div class="bdtester">${badgeIcon('tester', 'l')}<div><div class="bdname">Gametester</div><div class="mute">${BADGE.tester[2]}</div><small class="mute">Only players from the early version have this badge.</small></div></div>`
+    : '';
+  const item = (b, on) =>
+    `<div class="bditem ${on ? '' : 'off'}">${badgeIcon(b[0])}<div><b>${b[1]}</b><span class="mute">${b[2]}${on ? ` · ${when(b[0])}` : ''}</span></div></div>`;
+  return `<div class="panel badges"><h3>Badges <span class="mute">${have.length} / ${have.length + left.length}</span></h3>
+    ${tester}
+    <div class="bdlist">${have
+      .filter(b => b[0] !== 'tester')
+      .map(b => item(b, true))
+      .join('')}${left.map(b => item(b, false)).join('')}</div></div>`;
+}
+
+// Small row of earned badges, for friend cards
+const badgeRow = got =>
+  BADGES.filter(b => got && got[b[0]])
+    .map(b => badgeIcon(b[0], 's'))
+    .join('');
+
+// Tell the player about badges they just earned
+function newBadges(before, after) {
+  if (!before || !after) return;
+  const fresh = BADGES.filter(b => after[b[0]] && !before[b[0]]);
+  fresh.forEach((b, i) => setTimeout(() => toast(`New badge: ${b[1]}`), 2200 + i * 2600));
+}
+
+// Offline play: award badges from the local collection and stats
+function awardLocal() {
+  if (!S || ONLINE()) return;
+  const st = S.stats || {},
+    got = (S.badges = S.badges || {}),
+    before = { ...got },
+    now = Date.now();
+  const earned = {
+    duel: (st.w || 0) + (st.l || 0) + (st.d || 0) > 0,
+    switch: (st.sw || 0) > 0,
+    flip: (st.cf || 0) > 0,
+    bm: (st.bm || 0) > 0,
+  };
+  SETS.forEach((_, si) => (earned['set' + si] = uniqIn(si) >= setCards(si).length));
+  for (const k in earned) if (earned[k] && !got[k]) got[k] = now;
+  newBadges(before, got);
+}

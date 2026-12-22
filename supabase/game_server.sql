@@ -360,6 +360,74 @@ create or replace function game.friend_count(u uuid) returns int language sql st
   select count(*)::int from game.friends where (a = u or b = u) and accepted_at is not null $$;
 
 
+-- ---------- Badges ----------
+-- Earned once, kept forever (even after a reset or trading cards away). Stored as {badge: when earned (ms)}.
+--   tester  Gametester: everyone who played the early version (given once, below)
+--   set0/1/2  completed Genesis / Eclipse / Requiem (all 50 cards at once)
+--   duel  fought a duel · switch  used Card Switcher · flip  flipped a coin · bm  finished a binder
+--   friend  made a friend · trade  completed a trade
+alter table game.players add column if not exists badges jsonb not null default '{}';
+
+create or replace function game.award_badges(u uuid) returns void language plpgsql set search_path = '' as $$
+declare pl game.players; v_new jsonb := '{}'; v_now jsonb := to_jsonb((extract(epoch from now()) * 1000)::bigint);
+        k text; s int;
+begin
+  select * into pl from game.players where user_id = u;
+  if not found then return; end if;
+  for s in 0 .. 2 loop
+    k := 'set' || s;
+    if not pl.badges ? k and game.uniq_in(u, s) >= (select count(*) from game.cards where set_idx = s) then
+      v_new := v_new || jsonb_build_object(k, v_now); end if;
+  end loop;
+  for k in select x.k from (values
+      ('duel', coalesce((pl.stats ->> 'w')::int, 0) + coalesce((pl.stats ->> 'l')::int, 0) + coalesce((pl.stats ->> 'd')::int, 0)),
+      ('switch', coalesce((pl.stats ->> 'sw')::int, 0)), ('flip', coalesce((pl.stats ->> 'cf')::int, 0)),
+      ('bm', coalesce((pl.stats ->> 'bm')::int, 0)), ('trade', coalesce((pl.stats ->> 'tr')::int, 0)),
+      ('friend', game.friend_count(u))) x(k, n)
+    where x.n > 0 and not pl.badges ? x.k loop
+    v_new := v_new || jsonb_build_object(k, v_now);
+  end loop;
+  if v_new <> '{}' then update game.players set badges = badges || v_new where user_id = u; end if;
+end $$;
+
+-- Badges are checked whenever stats change, cards arrive, or a friendship starts,
+-- so every action that can earn one does, without changing the actions themselves.
+create or replace function game.badges_on_stats() returns trigger language plpgsql set search_path = '' as $$
+begin
+  perform game.award_badges(new.user_id);
+  return null;
+end $$;
+drop trigger if exists badges_stats on game.players;
+create trigger badges_stats after update of stats on game.players
+  for each row when (old.stats is distinct from new.stats) execute function game.badges_on_stats();
+
+create or replace function game.badges_on_cards() returns trigger language plpgsql set search_path = '' as $$
+declare u uuid;
+begin
+  for u in select distinct user_id from nt loop perform game.award_badges(u); end loop;
+  return null;
+end $$;
+drop trigger if exists badges_cards_in on game.copies;
+create trigger badges_cards_in after insert on game.copies
+  referencing new table as nt for each statement execute function game.badges_on_cards();
+drop trigger if exists badges_cards_moved on game.copies;
+create trigger badges_cards_moved after update on game.copies
+  referencing new table as nt for each statement execute function game.badges_on_cards();
+
+create or replace function game.badges_on_friends() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.accepted_at is not null then perform game.award_badges(new.a); perform game.award_badges(new.b); end if;
+  return null;
+end $$;
+drop trigger if exists badges_friends on game.friends;
+create trigger badges_friends after insert or update on game.friends
+  for each row execute function game.badges_on_friends();
+
+-- Everyone playing now is a Gametester, and gets the badges they have already earned.
+update game.players set badges = jsonb_build_object('tester', (extract(epoch from now()) * 1000)::bigint) || badges
+ where not badges ? 'tester';
+select game.award_badges(user_id) from game.players;
+
 -- ---------- coin income ----------
 -- Collection score for one player (the same formula as the game and the leaderboards).
 create or replace function game.player_score(u uuid) returns int language sql stable set search_path = '' as $$
@@ -431,6 +499,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'freeSet', game.free_set(u),
     'incomeAt', (extract(epoch from p.income_at) * 1000)::bigint,
     'friendCode', p.friend_code,
+    'badges', p.badges,
     'friendReqs', (select count(*) from game.friends f where f.b = u and f.accepted_at is null),
     'tradeReqs', (select count(*) from game.trades t where t.b = u),
     'binder', (select jsonb_build_object('cards', to_jsonb(b.cards),
@@ -920,6 +989,7 @@ create or replace function game.friend_card(u uuid) returns jsonb language sql s
     'w', coalesce((p.stats ->> 'w')::int, 0), 'l', coalesce((p.stats ->> 'l')::int, 0),
     'd', coalesce((p.stats ->> 'd')::int, 0), 'packs', coalesce((p.stats ->> 'packs')::int, 0),
     'best', p.stats -> 'best', 'bm', game.bm_level(u), 'rate', (game.income(u) ->> 'rate')::int,
+    'badges', p.badges,
     'since', (extract(epoch from p.created_at) * 1000)::bigint)
   from game.players p where p.user_id = u $$;
 
