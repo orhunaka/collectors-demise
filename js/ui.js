@@ -10,6 +10,7 @@ function toast(m) {
   tt = setTimeout(() => t.classList.remove('on'), 2400);
 }
 function modal(h) {
+  $('#mbox').classList.remove('revealing');
   $('#mbox').innerHTML = `<button class="x" data-a="close" aria-label="Close">✕</button>` + h;
   $('#modal').classList.remove('hide');
 }

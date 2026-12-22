@@ -428,9 +428,13 @@ header .who b {
 
 /* Desktop: the menu becomes a permanent sidebar on the left */
 @media (min-width: 1024px) {
+  /* The content is centred on the whole screen, and only moves right when it would touch the sidebar. */
   body.playing {
     --side: 264px;
-    padding-left: var(--side);
+  }
+  body.playing #game {
+    margin-left: max(var(--side), calc(50vw - 570px));
+    margin-right: auto;
   }
   body.playing #drawer,
   body.playing #drawer.hide {

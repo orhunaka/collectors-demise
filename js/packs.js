@@ -93,6 +93,7 @@ let RV = null;
 function startReveal(k, pulls, gain) {
   const P = PACKS[k];
   RV = { k, pulls, gain, cur: 0, ready: false };
+  $('#mbox').classList.add('revealing');
   $('#mbox').innerHTML =
     `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal rv"><div class="rvh"><h2>${P.n}</h2><span class="pill" id="rvc"></span></div>
   <div class="stack" id="stack">${pulls.map((p, i) => `<div class="sk" data-i="${i}"><div class="skin" style="--i:${pulls.length - 1 - i}"><div class="fi"><div class="fb ${p.c.ri >= 3 ? 'g' + p.c.ri : ''}">CD</div><div class="ff">${cardHTML(p.c, p.g)}${tagHTML(p)}</div></div></div></div>`).join('')}</div>
@@ -218,6 +219,7 @@ function packSummary() {
   const P = PACKS[k],
     nw = pulls.filter(p => p.isNew).length,
     dup = pulls.filter(p => !p.isNew && !p.up).length;
+  $('#mbox').classList.remove('revealing');
   $('#mbox').innerHTML =
     `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal"><h2>${P.n}</h2><p class="mute" style="text-align:center;margin:6px 0 0">Collection score +${fmt(gain)} · ${nw} new · ${dup} duplicate${dup === 1 ? '' : 's'}</p>
   <div class="sumg">${pulls.map((p, i) => `<div class="sumc" style="--i:${i}">${cardHTML(p.c, p.g)}${tagHTML(p)}</div>`).join('')}</div>

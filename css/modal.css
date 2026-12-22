@@ -407,3 +407,14 @@
     opacity: 0;
   }
 }
+
+/* While a pack is being revealed, cards slide in from below and fly off the top.
+   Clip them to the window instead of letting it scroll, and shrink the stack on short screens. */
+.box.revealing {
+  overflow: hidden;
+  overflow: clip;
+}
+.rv .stack {
+  width: min(250px, 62vw, calc((100vh - 330px) * 5 / 7));
+  min-width: 150px;
+}
