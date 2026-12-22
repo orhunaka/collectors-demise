@@ -244,7 +244,7 @@ function incomeHTML() {
   const inc = incomeInfo();
   return `<div class="panel income"><h3>Coin income</h3>
    <div class="irate"><span class="coin"></span><b>${fmt(inc.rate)}</b><span class="mute">coins an hour</span></div>
-   <div class="kv"><span>Every collector</span><span>+${inc.base}</span><span>Cards found (${inc.cards}), 1 each</span><span>+${fmt(inc.cards)}</span><span>Collection score (${fmt(inc.score)}), 1 per ${INCOME.perScore}</span><span>+${fmt(inc.fromScore)}</span><span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div>
+   <div class="kv"><span>Every collector</span><span>+${inc.base}</span><span>Cards found (${inc.cards}), ${INCOME.perCard} each</span><span>+${fmt(inc.fromCards ?? INCOME.perCard * inc.cards)}</span><span>Collection score (${fmt(inc.score)}), 1 per ${INCOME.perScore}</span><span>+${fmt(inc.fromScore)}</span><span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div>
    <p class="mute" style="margin:12px 0 0;font-size:14px">Coins arrive every minute while the game is open. While you're away they keep building for up to ${inc.capH} hours. Find more cards and raise your grades to earn faster.</p></div>`;
 }
 

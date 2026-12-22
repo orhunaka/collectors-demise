@@ -322,7 +322,7 @@ const BOTS = [
     n: 'Pip the Apprentice',
     lvl: 'Rookie',
     fee: 0,
-    rw: { c: 50 },
+    rw: { c: 100 },
     odds: [55, 30, 12, 3, 0, 0],
     gem: 0.03,
     ai: 0,
@@ -333,7 +333,7 @@ const BOTS = [
     n: 'Vexa the Duelist',
     lvl: 'Adept',
     fee: 60,
-    rw: { c: 190 },
+    rw: { c: 300 },
     odds: [22, 32, 30, 12, 3.5, 0.5],
     gem: 0.08,
     ai: 1,
@@ -344,7 +344,7 @@ const BOTS = [
     n: 'Grand Archon Morr',
     lvl: 'Champion',
     fee: 180,
-    rw: { c: 450, premium: 1 },
+    rw: { c: 700, premium: 1 },
     odds: [4, 14, 36, 30, 13, 3],
     gem: 0.18,
     ai: 2,
@@ -355,6 +355,23 @@ const BOTS = [
 
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
+  {
+    v: '1.3',
+    date: '2026-12-22',
+    title: 'More coins',
+    intro: 'Coins now come in much faster, so you can open more packs.',
+    groups: [
+      [
+        'Coins',
+        [
+          'Hourly income roughly doubled: 30 coins, plus 2 for each different card you have found, plus 1 for every 25 collection score.',
+          'Quest rewards are 2.5× bigger, including the quests you already have.',
+          'Duel wins pay more: 100, 300 and 700 coins (plus an Arcane Pack from the Champion).',
+          'New collectors start with 500 coins instead of 300.',
+        ],
+      ],
+    ],
+  },
   {
     v: '1.2',
     date: '2026-12-22',

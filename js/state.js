@@ -71,16 +71,16 @@ function give(rw) {
 // quests
 // Quest rewards are deliberately small: a typical quest pays 20-40% of a Wanderer Pack.
 const QRW = {
-  open: q => ({ c: 12 * q.n }),
-  openp: q => ({ c: 30 * q.n }),
-  rar: q => ({ c: q.x === 3 ? 80 : 35 }),
-  grade: q => ({ c: q.x === 95 ? 120 : q.x === 90 ? 50 : 25 }),
-  sell: q => ({ c: 5 * q.n }),
-  earn: q => ({ c: Math.round(q.n * 0.15) }),
-  elem: q => ({ c: 10 * q.n }),
-  newc: q => ({ c: 20 * q.n }),
-  duel: q => ({ c: 25 * q.n }),
-  ecl: q => ({ c: 20 * q.n }),
+  open: q => ({ c: 30 * q.n }),
+  openp: q => ({ c: 75 * q.n }),
+  rar: q => ({ c: q.x === 3 ? 200 : 90 }),
+  grade: q => ({ c: q.x === 95 ? 300 : q.x === 90 ? 125 : 60 }),
+  sell: q => ({ c: 12 * q.n }),
+  earn: q => ({ c: Math.round(q.n * 0.4) }),
+  elem: q => ({ c: 25 * q.n }),
+  newc: q => ({ c: 50 * q.n }),
+  duel: q => ({ c: 60 * q.n }),
+  ecl: q => ({ c: 50 * q.n }),
 };
 const QT = {
   open: () => {
@@ -163,7 +163,7 @@ function fresh(name) {
   S = {
     v: 2,
     name,
-    coins: 300,
+    coins: 500,
     packs: { basic: 2, premium: 1, elite: 0 },
     cards: {},
     quests: [],

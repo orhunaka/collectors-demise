@@ -22,7 +22,7 @@ create table if not exists game.bots (
 create table if not exists game.players (
   user_id    uuid primary key references auth.users (id) on delete cascade,
   name       text not null,
-  coins      int  not null default 300 check (coins >= 0),
+  coins      int  not null default 500 check (coins >= 0),
   packs      jsonb not null default '{}',
   stats      jsonb not null default '{}',
   claimed    text[] not null default '{}',
@@ -32,6 +32,7 @@ create table if not exists game.players (
   income_at  timestamptz not null default now(),
   created_at timestamptz not null default now());
 alter table game.players add column if not exists income_at timestamptz not null default now();
+alter table game.players alter column coins set default 500;
 
 create table if not exists game.copies (
   id         bigserial primary key,
@@ -81,9 +82,9 @@ on conflict (key) do update set set_idx=excluded.set_idx, tier=excluded.tier, pr
   k=excluded.k, odds=excluded.odds, gem=excluded.gem, guar=excluded.guar;
 
 insert into game.bots values
-  (0,   0, '{"c":50}',              '{55,30,12,3,0,0}',      0.03, 0),
-  (1,  60, '{"c":190}',             '{22,32,30,12,3.5,0.5}', 0.08, 1),
-  (2, 180, '{"c":450,"premium":1}', '{4,14,36,30,13,3}',     0.18, 2)
+  (0,   0, '{"c":100}',             '{55,30,12,3,0,0}',      0.03, 0),
+  (1,  60, '{"c":300}',             '{22,32,30,12,3.5,0.5}', 0.08, 1),
+  (2, 180, '{"c":700,"premium":1}', '{4,14,36,30,13,3}',     0.18, 2)
 on conflict (id) do update set fee=excluded.fee, rw=excluded.rw, odds=excluded.odds, gem=excluded.gem, ai=excluded.ai;
 
 -- ---------- helpers (not callable by players) ----------
@@ -200,31 +201,31 @@ begin
   v_x := null;
   case v_t
     when 'open' then v_n := 2 + floor(random() * 3)::int;
-      v_txt := format('Open %s packs', v_n); v_rw := jsonb_build_object('c', 12 * v_n);
+      v_txt := format('Open %s packs', v_n); v_rw := jsonb_build_object('c', 30 * v_n);
     when 'openp' then v_n := 1 + floor(random() * 2)::int;
       v_txt := format('Open %s pack%s above starter tier', v_n, case when v_n > 1 then 's' else '' end);
-      v_rw := jsonb_build_object('c', 30 * v_n);
+      v_rw := jsonb_build_object('c', 75 * v_n);
     when 'rar' then v_n := 1; v_x := (array['2','2','3'])[1 + floor(random() * 3)::int];
       v_txt := format('Pull a %s or better card', game.rar_name(v_x::int));
-      v_rw := jsonb_build_object('c', case when v_x = '3' then 80 else 35 end);
+      v_rw := jsonb_build_object('c', case when v_x = '3' then 200 else 90 end);
     when 'grade' then v_n := 1; v_x := (array['85','90','95'])[1 + floor(random() * 3)::int];
       v_txt := format('Pull a card graded %s or higher', v_x);
-      v_rw := jsonb_build_object('c', case v_x when '95' then 120 when '90' then 50 else 25 end);
+      v_rw := jsonb_build_object('c', case v_x when '95' then 300 when '90' then 125 else 60 end);
     when 'sell' then v_n := 3 + floor(random() * 6)::int;
-      v_txt := format('Sell %s duplicate cards', v_n); v_rw := jsonb_build_object('c', 5 * v_n);
+      v_txt := format('Sell %s duplicate cards', v_n); v_rw := jsonb_build_object('c', 12 * v_n);
     when 'earn' then v_n := (array[100,200,300])[1 + floor(random() * 3)::int];
-      v_txt := format('Earn %s coins from selling', v_n); v_rw := jsonb_build_object('c', round(v_n * 0.15)::int);
+      v_txt := format('Earn %s coins from selling', v_n); v_rw := jsonb_build_object('c', round(v_n * 0.4)::int);
     when 'elem' then v_n := 2 + floor(random() * 3)::int;
       v_x := (array['ember','tide','grove','storm','stone','void'])[1 + floor(random() * 6)::int];
-      v_txt := format('Pull %s %s cards', v_n, game.el_name(v_x)); v_rw := jsonb_build_object('c', 10 * v_n);
+      v_txt := format('Pull %s %s cards', v_n, game.el_name(v_x)); v_rw := jsonb_build_object('c', 25 * v_n);
     when 'newc' then v_n := 1 + floor(random() * 3)::int;
       v_txt := format('Discover %s new card%s', v_n, case when v_n > 1 then 's' else '' end);
-      v_rw := jsonb_build_object('c', 20 * v_n);
+      v_rw := jsonb_build_object('c', 50 * v_n);
     when 'duel' then v_n := 1 + floor(random() * 3)::int;
       v_txt := format('Win %s duel%s in the arena', v_n, case when v_n > 1 then 's' else '' end);
-      v_rw := jsonb_build_object('c', 25 * v_n);
+      v_rw := jsonb_build_object('c', 60 * v_n);
     else v_t := 'ecl'; v_n := 2 + floor(random() * 3)::int;
-      v_txt := format('Pull %s Eclipse cards', v_n); v_rw := jsonb_build_object('c', 20 * v_n);
+      v_txt := format('Pull %s Eclipse cards', v_n); v_rw := jsonb_build_object('c', 50 * v_n);
   end case;
   insert into game.quests (user_id, slot, t, n, x, p, txt, rw)
   values (u, p_slot, v_t, v_n, v_x, 0, v_txt, v_rw)
@@ -293,11 +294,11 @@ create or replace function game.player_score(u uuid) returns int language sql st
         + coalesce((select sum(150 * game.set_pts(el.set_idx)) from el
                      where el.cnt = (select count(*) from game.cards k2 where k2.set_idx = el.set_idx and k2.element = el.element)), 0))::int $$;
 
--- Coins per hour: 10, plus 1 per different card found, plus 1 per 50 collection score.
+-- Coins per hour: 30, plus 2 per different card found, plus 1 per 25 collection score.
 -- Income builds up for at most 8 hours while the player is away.
 create or replace function game.income(u uuid) returns jsonb language sql stable set search_path = '' as $$
-  select jsonb_build_object('base', 10, 'cards', x.cards, 'score', x.score, 'fromScore', x.score / 50,
-                            'rate', 10 + x.cards + x.score / 50, 'capH', 8)
+  select jsonb_build_object('base', 30, 'cards', x.cards, 'fromCards', 2 * x.cards, 'score', x.score,
+                            'fromScore', x.score / 25, 'rate', 30 + 2 * x.cards + x.score / 25, 'capH', 8)
     from (select (select count(distinct card_id) from game.copies where user_id = u)::int cards,
                  game.player_score(u) score) x $$;
 
@@ -652,7 +653,7 @@ begin
   delete from game.copies where user_id = u;
   delete from game.quests where user_id = u;
   delete from game.duels  where user_id = u;
-  update game.players set coins = 300, packs = game.fresh_packs(), stats = '{}', claimed = '{}', free_at = now(), income_at = now()
+  update game.players set coins = 500, packs = game.fresh_packs(), stats = '{}', claimed = '{}', free_at = now(), income_at = now()
   where user_id = u;
   perform game.fill_quests(u);
   return jsonb_build_object('state', game.state(u));

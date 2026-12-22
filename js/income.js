@@ -1,8 +1,8 @@
-// Coin income: the binder earns coins every hour, based on cards found and collection score.
+// Coin income: the binder earns coins every hour: 30, plus 2 per card found, plus 1 per 25 collection score.
 // When signed in, the server keeps the clock and pays out; offline play uses the same rules locally.
 'use strict';
 
-const INCOME = { base: 10, perScore: 50, capH: 8, tickMs: 60 * 1000 };
+const INCOME = { base: 30, perCard: 2, perScore: 25, capH: 8, tickMs: 60 * 1000 };
 const HOUR = 3600 * 1000;
 
 // Rate and its parts. Online, the server sends these with every state update.
@@ -10,13 +10,15 @@ function incomeInfo() {
   if (ONLINE() && S.income) return S.income;
   const cards = uniq(),
     sc = score(),
+    fromCards = INCOME.perCard * cards,
     fromScore = Math.floor(sc / INCOME.perScore);
   return {
     base: INCOME.base,
     cards,
+    fromCards,
     score: sc,
     fromScore,
-    rate: INCOME.base + cards + fromScore,
+    rate: INCOME.base + fromCards + fromScore,
     capH: INCOME.capH,
   };
 }
