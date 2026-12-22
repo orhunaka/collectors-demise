@@ -293,6 +293,48 @@ begin
   return v_out;
 end $$;
 
+-- ---------- Friends ----------
+-- Every player has a short friend code (collector names are not unique). A request becomes a friendship
+-- once the other player accepts, and each friend adds +5% coin income, for up to 10 friends.
+
+-- 6 characters, no look-alike letters or digits (no 0/O, 1/I/L)
+create or replace function game.new_friend_code() returns text language plpgsql volatile set search_path = '' as $$
+declare v text; a text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+begin
+  loop
+    select string_agg(substr(a, 1 + floor(random() * length(a))::int, 1), '') into v from generate_series(1, 6);
+    exit when not exists (select 1 from game.players where friend_code = v);
+  end loop;
+  return v;
+end $$;
+
+alter table game.players add column if not exists friend_code text;
+update game.players set friend_code = game.new_friend_code() where friend_code is null;
+alter table game.players alter column friend_code set default game.new_friend_code();
+alter table game.players alter column friend_code set not null;
+create unique index if not exists players_friend_code on game.players (friend_code);
+
+-- One row per pair of players. "a" sent the request to "b"; accepted_at is set once b accepts.
+create table if not exists game.friends (
+  id          bigint generated always as identity primary key,
+  a           uuid not null references game.players (user_id) on delete cascade,
+  b           uuid not null references game.players (user_id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  accepted_at timestamptz,
+  check (a <> b));
+create unique index if not exists friends_pair on game.friends (least(a, b), greatest(a, b));
+create index if not exists friends_b on game.friends (b);
+alter table game.friends enable row level security;
+revoke all on game.friends from public;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on game.friends from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on game.friends from authenticated; end if;
+end $$;
+
+create or replace function game.friend_count(u uuid) returns int language sql stable set search_path = '' as $$
+  select count(*)::int from game.friends where (a = u or b = u) and accepted_at is not null $$;
+
+
 -- ---------- coin income ----------
 -- Collection score for one player (the same formula as the game and the leaderboards).
 create or replace function game.player_score(u uuid) returns int language sql stable set search_path = '' as $$
@@ -320,15 +362,17 @@ create or replace function game.bm_reward(p_level int) returns int language sql 
   select 2 * game.bm_size(p_level) + 5 * p_level $$;
 
 -- Coins per hour: 100, plus 5 per different card found, plus 1 per 10 collection score,
--- then +5% for each Bindermaker level above 1.
+-- then +5% for each Bindermaker level above 1 and +5% per friend (up to 10 friends).
 -- Income builds up while the player is away for 8 hours, plus 15 minutes per Bindermaker level above 1.
 create or replace function game.income(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('base', 100, 'cards', x.cards, 'fromCards', 5 * x.cards, 'score', x.score,
                             'fromScore', x.score / 10, 'bmLevel', x.l, 'bmPct', 5 * (x.l - 1),
-                            'rate', floor((100 + 5 * x.cards + x.score / 10) * (1 + 0.05 * (x.l - 1)))::int,
+                            'friends', x.f, 'friendPct', 5 * least(x.f, 10),
+                            'rate', floor((100 + 5 * x.cards + x.score / 10)
+                                          * (1 + 0.05 * (x.l - 1) + 0.05 * least(x.f, 10)))::int,
                             'capH', 8 + 0.25 * (x.l - 1))
     from (select (select count(distinct card_id) from game.copies where user_id = u)::int cards,
-                 game.player_score(u) score, game.bm_level(u) l) x $$;
+                 game.player_score(u) score, game.bm_level(u) l, game.friend_count(u) f) x $$;
 
 -- Adds the coins earned since the last collection. Keeps unspent fractions of a coin for next time.
 create or replace function game.collect_income(u uuid) returns int language plpgsql set search_path = '' as $$
@@ -361,6 +405,8 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'freeAt', (extract(epoch from p.free_at) * 1000)::bigint,
     'freeSet', game.free_set(u),
     'incomeAt', (extract(epoch from p.income_at) * 1000)::bigint,
+    'friendCode', p.friend_code,
+    'friendReqs', (select count(*) from game.friends f where f.b = u and f.accepted_at is null),
     'binder', (select jsonb_build_object('cards', to_jsonb(b.cards),
         'startedAt', (extract(epoch from b.started_at) * 1000)::bigint,
         'readyAt', (extract(epoch from b.ready_at) * 1000)::bigint)
@@ -819,6 +865,106 @@ begin
   perform game.stat_add(u, 'bmCoins', v_reward);
   update game.binders set cards = null, started_at = null, ready_at = now() + interval '2 minutes' where user_id = u;
   return jsonb_build_object('state', game.state(u), 'reward', v_reward, 'level', game.bm_level(u), 'prevLevel', v_lvl);
+end $$;
+
+-- What a friend can see about a player: name, code, score, cards found per set, duel record,
+-- Bindermaker level, best pull and coins an hour. Never the email.
+create or replace function game.friend_card(u uuid) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('name', p.name, 'code', p.friend_code, 'score', game.player_score(u),
+    'sets', (select jsonb_agg(coalesce((select count(distinct c.card_id) from game.copies c
+                join game.cards k on k.id = c.card_id where c.user_id = u and k.set_idx = s), 0) order by s)
+               from generate_series(0, 2) s),
+    'w', coalesce((p.stats ->> 'w')::int, 0), 'l', coalesce((p.stats ->> 'l')::int, 0),
+    'd', coalesce((p.stats ->> 'd')::int, 0), 'packs', coalesce((p.stats ->> 'packs')::int, 0),
+    'best', p.stats -> 'best', 'bm', game.bm_level(u), 'rate', (game.income(u) ->> 'rate')::int,
+    'since', (extract(epoch from p.created_at) * 1000)::bigint)
+  from game.players p where p.user_id = u $$;
+
+create or replace function game.friends_list(u uuid) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object(
+    'code', (select friend_code from game.players where user_id = u),
+    'max', 10, 'limit', 50,
+    'friends', coalesce((select jsonb_agg(game.friend_card(case when f.a = u then f.b else f.a end)
+                  || jsonb_build_object('id', f.id, 'at', (extract(epoch from f.accepted_at) * 1000)::bigint)
+                  order by f.accepted_at)
+                from game.friends f where (f.a = u or f.b = u) and f.accepted_at is not null), '[]'::jsonb),
+    'incoming', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'name', p.name, 'code', p.friend_code,
+                  'score', game.player_score(f.a)) order by f.created_at)
+                from game.friends f join game.players p on p.user_id = f.a
+               where f.b = u and f.accepted_at is null), '[]'::jsonb),
+    'outgoing', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'name', p.name, 'code', p.friend_code)
+                  order by f.created_at)
+                from game.friends f join game.players p on p.user_id = f.b
+               where f.a = u and f.accepted_at is null), '[]'::jsonb)) $$;
+
+create or replace function public.cd_friends() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me();
+begin
+  return jsonb_build_object('friends', game.friends_list(u));
+end $$;
+
+-- Send a request by friend code. If that player already sent you one, you become friends right away.
+create or replace function public.cd_friend_add(p_code text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_code text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+        v_other uuid; f game.friends; v_msg text;
+begin
+  perform game.lock_player(u);
+  select user_id into v_other from game.players where friend_code = v_code;
+  if v_other is null then raise exception 'No collector has the friend code %.', coalesce(nullif(v_code, ''), '(empty)'); end if;
+  if v_other = u then raise exception 'That is your own friend code.'; end if;
+  select * into f from game.friends where least(a, b) = least(u, v_other) and greatest(a, b) = greatest(u, v_other);
+  if found and f.accepted_at is null and f.a = v_other then
+    -- this accepts their request: pay out both players' income at the old rate first
+    perform game.collect_income(u); perform game.collect_income(v_other);
+  end if;
+  if found then
+    if f.accepted_at is not null then raise exception 'You are already friends.'; end if;
+    if f.a = u then raise exception 'You already sent this collector a request.'; end if;
+    if game.friend_count(u) >= 50 then raise exception 'You can have up to 50 friends.'; end if;
+    update game.friends set accepted_at = now() where id = f.id;
+    v_msg := 'accepted';
+  else
+    if game.friend_count(u) >= 50 then raise exception 'You can have up to 50 friends.'; end if;
+    if (select count(*) from game.friends where a = u and accepted_at is null) >= 20 then
+      raise exception 'You have 20 requests waiting. Cancel some before sending more.'; end if;
+    insert into game.friends (a, b) values (u, v_other);
+    v_msg := 'sent';
+  end if;
+  return jsonb_build_object('result', v_msg, 'name', (select name from game.players where user_id = v_other),
+                            'friends', game.friends_list(u), 'state', game.state(u));
+end $$;
+
+-- Accept a request someone sent you.
+create or replace function public.cd_friend_accept(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_other uuid;
+begin
+  perform game.lock_player(u);
+  select a into v_other from game.friends where id = p_id and b = u and accepted_at is null;
+  if v_other is null then raise exception 'That request is no longer waiting.'; end if;
+  if game.friend_count(u) >= 50 then raise exception 'You can have up to 50 friends.'; end if;
+  -- pay out both players' income at the old rate first, so the new bonus only counts from now on
+  perform game.collect_income(u); perform game.collect_income(v_other);
+  update game.friends set accepted_at = now() where id = p_id;
+  return jsonb_build_object('friends', game.friends_list(u), 'state', game.state(u));
+end $$;
+
+-- Decline a request, cancel one you sent, or remove a friend.
+create or replace function public.cd_friend_remove(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); f game.friends;
+begin
+  perform game.lock_player(u);
+  select * into f from game.friends where id = p_id and (a = u or b = u);
+  if found then
+    if f.accepted_at is not null then
+      perform game.collect_income(f.a); perform game.collect_income(f.b);
+    end if;
+    delete from game.friends where id = p_id;
+  end if;
+  return jsonb_build_object('friends', game.friends_list(u), 'state', game.state(u));
 end $$;
 
 -- ---------- permissions ----------

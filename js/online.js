@@ -79,6 +79,13 @@ async function signedIn(user) {
     D = sd && !sd.done ? duelFromServer(sd) : null;
     aMsg('');
     view = fresh ? 'packs' : 'col';
+    // an invite link (?friend=CODE) opens Friends with the code filled in, once
+    const link = FRIEND_LINK && !signedIn.linkUsed ? FRIEND_LINK : '';
+    FR = { data: null, loading: false, err: null, code: link, rm: null };
+    if (link) {
+      signedIn.linkUsed = true;
+      view = 'friends';
+    }
     enter();
     setSync('Stored safely on the server');
     toast(

@@ -518,3 +518,233 @@
 .pbox.s2 svg {
   filter: saturate(0.7) contrast(1.1);
 }
+
+/* Friends */
+.frme {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 22px;
+  margin-bottom: 14px;
+}
+.frcode {
+  font:
+    900 clamp(32px, 6vw, 44px) Cinzel,
+    Georgia,
+    serif;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  margin: 2px 0 12px;
+  user-select: all;
+}
+.fradd {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.fradd input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font:
+    800 20px 'Nunito Sans',
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.fradd input::placeholder {
+  letter-spacing: normal;
+  text-transform: none;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--mute);
+}
+.fradd input:focus {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+}
+.frhelp {
+  font-size: 14px;
+  margin: 10px 0 0;
+}
+.frbonus {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.frbonus .coin {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.frbonus > div:nth-child(2) {
+  flex: 1;
+}
+.frbonus .mute {
+  font-size: 14px;
+}
+.frpips {
+  display: grid;
+  grid-template-columns: repeat(10, 12px);
+  gap: 5px;
+}
+.frpips i {
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.frpips i.on {
+  background: var(--acc);
+  border-color: transparent;
+  box-shadow: 0 0 8px rgba(63, 224, 192, 0.6);
+}
+.frh {
+  font-size: 18px;
+  margin: 18px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.frh .bd {
+  background: var(--bad);
+  color: #fff;
+  border-radius: 99px;
+  font:
+    800 12px/20px 'Nunito Sans',
+    sans-serif;
+  padding: 0 8px;
+}
+.frrow {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+}
+.frrow .prow button {
+  min-height: 38px;
+}
+.frav {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--pan2);
+  border: 1px solid var(--line);
+  font:
+    900 18px Cinzel,
+    Georgia,
+    serif;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+.frgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+}
+.frcard {
+  display: grid;
+  gap: 12px;
+  animation: rise 0.4s both;
+  animation-delay: calc(var(--i) * 40ms);
+}
+.frtop {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 10px;
+}
+.frname {
+  font:
+    900 21px Cinzel,
+    Georgia,
+    serif;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.frtop .mute {
+  font-size: 14px;
+}
+.frc {
+  letter-spacing: 0.08em;
+}
+.frsc {
+  font-weight: 800;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.frbody {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.frbody:not(:has(.frbest)) {
+  grid-template-columns: 1fr;
+}
+.frbn {
+  font:
+    700 16px Cinzel,
+    Georgia,
+    serif;
+  margin-bottom: 8px;
+}
+.frinfo .kv {
+  font-size: 14px;
+}
+.frsets {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.frset {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr) 3.4em;
+  gap: 8px;
+  align-items: center;
+}
+.frset b {
+  text-align: right;
+}
+.frfoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.frrm {
+  min-height: 34px;
+  font-size: 14px;
+}
+.frrm.arm {
+  background: var(--bad);
+  color: #fff;
+  border-color: transparent;
+}
+@media (max-width: 760px) {
+  .frme {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .frbonus {
+    flex-wrap: wrap;
+  }
+  .frpips {
+    width: 100%;
+    gap: 8px;
+  }
+  .frrow {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .frrow > :last-child {
+    grid-column: 1 / -1;
+  }
+}

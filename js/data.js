@@ -356,6 +356,30 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '1.10',
+    date: '2026-12-22',
+    title: 'Friends',
+    intro: 'Add other collectors as friends, see their collections, and earn more coins together.',
+    groups: [
+      [
+        'Friends',
+        [
+          'A new Friends page in the menu. Every collector has a 6-letter friend code to share.',
+          'Add a friend by their code, or send them your invite link. They get a request to accept.',
+          "See each friend's rank, collection score, most valuable pull, progress in every set and duel record.",
+          'The menu shows a red badge when someone sends you a request.',
+        ],
+      ],
+      [
+        'Coin income',
+        [
+          'Every friend adds +5% to your coins an hour, for up to 10 friends (+50%).',
+          'The bonus works both ways: you and your friend both earn more.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '1.9',
     date: '2026-12-22',
     title: 'Settings get their own page',

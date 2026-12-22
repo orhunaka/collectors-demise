@@ -178,6 +178,13 @@ const A = {
   },
   close: () => closeModal(),
   revall: () => skipReveal(),
+  frload: () => loadFriends(),
+  fradd: () => addFriend(),
+  frok: v => acceptFriend(v),
+  frno: v => removeFriend(v, 'decline'),
+  frcancel: v => removeFriend(v, 'cancel'),
+  frrm: v => removeFriend(v, 'friend'),
+  frcopy: v => copyFriend(v),
   testsnd: () => {
     sfx.swipe();
     setTimeout(() => sfx.chime(4), 250);
@@ -303,6 +310,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   if (e.target.dataset?.sw === 'coins') return swSlide(e.target.value);
   if (e.target.dataset?.cf === 'bet') return cfBet(e.target.value);
+  if (e.target.dataset?.fr === 'code') return void (FR.code = e.target.value);
   const k = e.target.dataset?.vol;
   if (!k) return;
   const v = +e.target.value;
@@ -318,6 +326,10 @@ document.addEventListener('change', e => {
   }
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'frcode') {
+    e.preventDefault();
+    return addFriend();
+  }
   if (e.key === 'Escape' && !$('#drawer').classList.contains('hide')) {
     closeMenu();
     $('#mbtn').focus();

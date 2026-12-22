@@ -1,4 +1,5 @@
 // Screens: header, menu, binder, packs, quests, market, profile, settings, leaderboards, updates.
+// Friends lives in js/friends.js.
 'use strict';
 
 // Header and menu
@@ -32,6 +33,11 @@ const MENU = [
     'lb',
     'Leaderboards',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg>',
+  ],
+  [
+    'friends',
+    'Friends',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/></svg>',
   ],
   [
     'updates',
@@ -109,6 +115,7 @@ function header() {
       0,
     ),
     packs: Object.values(S.packs).reduce((a, b) => a + b, 0) + (Date.now() >= S.freeAt ? 1 : 0),
+    friends: ONLINE() ? S.friendReqs || 0 : 0,
   };
   // only redraw the menu when it changed, so its slide-in animation doesn't replay every minute
   const menu = menuHTML(bd);
@@ -254,7 +261,7 @@ function incomeHTML() {
   const inc = incomeInfo();
   return `<div class="panel income"><h3>Coin income</h3>
    <div class="irate"><span class="coin"></span><b>${fmt(inc.rate)}</b><span class="mute">coins an hour</span></div>
-   <div class="kv"><span>Every collector</span><span>+${inc.base}</span><span>Cards found (${inc.cards}), ${INCOME.perCard} each</span><span>+${fmt(inc.fromCards ?? INCOME.perCard * inc.cards)}</span><span>Collection score (${fmt(inc.score)}), 1 per ${INCOME.perScore}</span><span>+${fmt(inc.fromScore)}</span>${inc.bmPct ? `<span>Bindermaker level ${inc.bmLevel}</span><span>+${inc.bmPct}%</span>` : ''}<span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div>
+   <div class="kv"><span>Every collector</span><span>+${inc.base}</span><span>Cards found (${inc.cards}), ${INCOME.perCard} each</span><span>+${fmt(inc.fromCards ?? INCOME.perCard * inc.cards)}</span><span>Collection score (${fmt(inc.score)}), 1 per ${INCOME.perScore}</span><span>+${fmt(inc.fromScore)}</span>${inc.bmPct ? `<span>Bindermaker level ${inc.bmLevel}</span><span>+${inc.bmPct}%</span>` : ''}${inc.friendPct ? `<span>Friends (${inc.friends}), ${FRIENDS.pct}% each up to ${FRIENDS.max}</span><span>+${inc.friendPct}%</span>` : ''}<span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div>
    <p class="mute" style="margin:12px 0 0;font-size:14px">Coins arrive every minute while the game is open. While you're away they keep building for up to ${hrs(+inc.capH)} hours. Find more cards and raise your grades to earn faster.</p></div>`;
 }
 
@@ -401,10 +408,12 @@ function render(anim) {
       profile: vProfile,
       settings: vSettings,
       lb: vLb,
+      friends: vFriends,
       updates: vUpdates,
     }[view] || vCol
   )();
   if (view === 'lb' && anim) setTimeout(() => loadLb(), 0);
+  if (view === 'friends' && anim && FR.data) setTimeout(() => loadFriends(), 0);
   if (anim) {
     v.classList.remove('anim');
     void v.offsetWidth;
