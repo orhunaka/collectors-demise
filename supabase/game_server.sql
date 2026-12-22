@@ -697,6 +697,24 @@ begin
   return jsonb_build_object('state', game.state(u), 'pulls', v_pulls, 'unlocked', v_unl);
 end $$;
 
+-- Open up to 10 packs of one kind at once. Each pack is opened by cd_open_pack itself,
+-- so odds, guarantees, quests, unlocks and badges work exactly as for a single pack.
+create or replace function public.cd_open_packs(p_pack text, p_n int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_n int; i int; r jsonb; v_pulls jsonb := '[]'; v_unl jsonb := '[]';
+begin
+  pl := game.lock_player(u);
+  if p_n is null or p_n < 1 or p_n > 10 then raise exception 'Open between 1 and 10 packs at once.'; end if;
+  v_n := least(p_n, coalesce((pl.packs ->> p_pack)::int, 0));
+  if v_n < 1 then raise exception 'You don''t have that pack.'; end if;
+  for i in 1 .. v_n loop
+    r := public.cd_open_pack(p_pack);
+    v_pulls := v_pulls || (select coalesce(jsonb_agg(x || jsonb_build_object('pack', i)), '[]') from jsonb_array_elements(r -> 'pulls') x);
+    v_unl := v_unl || coalesce(r -> 'unlocked', '[]');
+  end loop;
+  return jsonb_build_object('state', game.state(u), 'pulls', v_pulls, 'opened', v_n, 'unlocked', v_unl);
+end $$;
+
 -- sells the listed copies; the best copy of each card is always kept
 create or replace function public.cd_sell(p_ids bigint[]) returns jsonb
 language plpgsql security definer set search_path = '' as $$

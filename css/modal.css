@@ -418,3 +418,51 @@
   width: min(250px, 62vw, calc((100vh - 330px) * 5 / 7));
   min-width: 150px;
 }
+
+/* Bulk opening */
+.pack .prow:has(.bulk) {
+  gap: 6px;
+}
+.pack .prow:has(.bulk) button {
+  padding: 0 8px;
+  font-size: 15px;
+}
+.pack .prow button.bulk {
+  flex: 0 0 auto;
+  padding: 0 12px;
+}
+.bulkstats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.bulkstats span {
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: var(--pan2);
+  border: 1px solid var(--line);
+  color: var(--mute);
+}
+.bulkstats b {
+  color: var(--ink);
+}
+.bulkstats .new b {
+  color: var(--acc);
+}
+.bulkstats .up b,
+.bulkstats .bsc b {
+  color: var(--gold);
+}
+.bulkg {
+  max-width: 760px;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+}
+@media (max-width: 760px) {
+  .bulkg {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 16px 8px;
+  }
+}
