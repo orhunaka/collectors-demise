@@ -369,6 +369,13 @@ const UPDATES = [
           'If every set you have unlocked is complete, the free pack is a Wanderer Pack.',
         ],
       ],
+      [
+        'Fixes',
+        [
+          'Claiming a reward (or doing anything else) right as your hourly coins arrived could briefly show an older version of the page. Fixed.',
+          'On phones, the menu no longer replays its animation every minute.',
+        ],
+      ],
     ],
   },
   {

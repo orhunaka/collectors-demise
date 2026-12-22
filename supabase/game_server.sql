@@ -354,6 +354,8 @@ end $$;
 
 create or replace function game.state(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object(
+    -- when this copy of the state was made (microseconds), so the game can ignore replies that arrive late
+    'rev', (extract(epoch from clock_timestamp()) * 1000000)::bigint,
     'v', 3, 'name', p.name, 'coins', p.coins, 'packs', p.packs, 'stats', p.stats,
     'claimed', to_jsonb(p.claimed),
     'freeAt', (extract(epoch from p.free_at) * 1000)::bigint,

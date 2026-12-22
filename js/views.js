@@ -110,7 +110,9 @@ function header() {
     ),
     packs: Object.values(S.packs).reduce((a, b) => a + b, 0) + (Date.now() >= S.freeAt ? 1 : 0),
   };
-  $('#dpanel').innerHTML = menuHTML(bd);
+  // only redraw the menu when it changed, so its slide-in animation doesn't replay every minute
+  const menu = menuHTML(bd);
+  if (header.menu !== menu) $('#dpanel').innerHTML = header.menu = menu;
   $('.mdot').classList.toggle('hide', !Object.values(bd).some(Boolean));
 }
 

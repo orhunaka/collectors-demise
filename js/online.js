@@ -114,8 +114,11 @@ function setAuthMode(m) {
 // ---- server actions (online mode): the server decides every change ----
 const ONLINE = () => !!(CLOUD.user && CLOUD.sb);
 let BUSY = false;
+// Server replies can arrive out of order (for example, an income check sent just before a Claim click).
+// Each state carries the moment the server made it; an older one never replaces a newer one.
 function setState(st) {
-  if (!st) return;
+  if (!st) return false;
+  if (S && S.rev && st.rev && st.rev < S.rev) return false;
   S = st;
   S.cards = S.cards || {};
   S.claimed = S.claimed || [];
@@ -126,6 +129,7 @@ function setState(st) {
   );
   S.packs = S.packs || {};
   for (const k in PACKS) S.packs[k] = S.packs[k] || 0;
+  return true;
 }
 const duelFromServer = sd => ({
   b: sd.b,
