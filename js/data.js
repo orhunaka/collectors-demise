@@ -356,6 +356,22 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '1.6',
+    date: '2026-12-22',
+    title: 'Bigger hourly income',
+    intro: 'Your binder now earns far more coins every hour.',
+    groups: [
+      [
+        'Coins',
+        [
+          'Hourly income is now 100 coins, plus 5 for each different card you have found, plus 1 for every 10 collection score.',
+          'That is roughly two and a half times more than before.',
+          'It still keeps building for up to 8 hours while you are away.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '1.5',
     date: '2026-12-22',
     title: 'Coinflip',

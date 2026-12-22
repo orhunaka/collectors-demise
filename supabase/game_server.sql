@@ -297,11 +297,11 @@ create or replace function game.player_score(u uuid) returns int language sql st
         + coalesce((select sum(150 * game.set_pts(el.set_idx)) from el
                      where el.cnt = (select count(*) from game.cards k2 where k2.set_idx = el.set_idx and k2.element = el.element)), 0))::int $$;
 
--- Coins per hour: 30, plus 2 per different card found, plus 1 per 25 collection score.
+-- Coins per hour: 100, plus 5 per different card found, plus 1 per 10 collection score.
 -- Income builds up for at most 8 hours while the player is away.
 create or replace function game.income(u uuid) returns jsonb language sql stable set search_path = '' as $$
-  select jsonb_build_object('base', 30, 'cards', x.cards, 'fromCards', 2 * x.cards, 'score', x.score,
-                            'fromScore', x.score / 25, 'rate', 30 + 2 * x.cards + x.score / 25, 'capH', 8)
+  select jsonb_build_object('base', 100, 'cards', x.cards, 'fromCards', 5 * x.cards, 'score', x.score,
+                            'fromScore', x.score / 10, 'rate', 100 + 5 * x.cards + x.score / 10, 'capH', 8)
     from (select (select count(distinct card_id) from game.copies where user_id = u)::int cards,
                  game.player_score(u) score) x $$;
 
