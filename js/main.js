@@ -197,6 +197,13 @@ const A = {
     render();
   },
   swgo: () => switchGo(),
+  cfside: v => {
+    if (CF.busy) return;
+    CF.side = v;
+    render();
+  },
+  cfquick: v => cfQuick(v),
+  cfgo: () => flipGo(),
   swagain: () => {
     SW.tab = 'switch';
     closeModal();
@@ -296,6 +303,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   if (e.target.dataset?.sw === 'coins') return swSlide(e.target.value);
+  if (e.target.dataset?.cf === 'bet') return cfBet(e.target.value);
   const k = e.target.dataset?.vol;
   if (!k) return;
   const v = +e.target.value;

@@ -356,6 +356,24 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '1.5',
+    date: '2026-12-22',
+    title: 'Coinflip',
+    intro: 'A second minigame joins Duels & Minigames.',
+    groups: [
+      [
+        'Coinflip',
+        [
+          'Pick the Eye or the Skull and bet between 10 and 10,000 coins.',
+          'A fair 50/50 flip: call it right and your bet comes back doubled, call it wrong and it is gone.',
+          "A golden coin in the game's style, tossed and spun end over end.",
+          'Your flips, wins and net coins are tracked on the page.',
+        ],
+      ],
+      ['Fixes', ['Milestone rewards that include a pack (10, 30 and 50 cards) can be claimed again.']],
+    ],
+  },
+  {
     v: '1.4',
     date: '2026-12-22',
     title: 'Card Switcher',

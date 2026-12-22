@@ -725,6 +725,25 @@ begin
     'card', case when v_win then jsonb_build_object('id', v_new, 'g', g) end, 'unlocked', v_unl);
 end $$;
 
+-- ---------- Coinflip minigame ----------
+-- Bet coins on the Eye or the Skull. A fair 50/50 flip: win doubles the bet, lose and it is gone.
+create or replace function public.cd_coinflip(p_bet int, p_side text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_res text; v_win boolean;
+begin
+  pl := game.lock_player(u);
+  if p_side is null or p_side not in ('eye', 'skull') then raise exception 'Pick the Eye or the Skull.'; end if;
+  if p_bet is null or p_bet < 10 or p_bet > 10000 then raise exception 'Bet between 10 and 10,000 coins.'; end if;
+  if pl.coins < p_bet then raise exception 'Not enough coins.'; end if;
+  v_res := case when random() < 0.5 then 'eye' else 'skull' end;
+  v_win := v_res = p_side;
+  update game.players set coins = coins + case when v_win then p_bet else -p_bet end where user_id = u;
+  perform game.stat_add(u, 'cf', 1);
+  if v_win then perform game.stat_add(u, 'cfWon', 1); end if;
+  perform game.stat_add(u, 'cfNet', case when v_win then p_bet else -p_bet end);
+  return jsonb_build_object('state', game.state(u), 'result', v_res, 'win', v_win, 'bet', p_bet);
+end $$;
+
 -- ---------- permissions ----------
 revoke all on all functions in schema game from public;
 do $$

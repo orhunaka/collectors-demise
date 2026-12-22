@@ -162,6 +162,7 @@ function vDuel() {
   <div class="tabs" role="tablist">${[
     ['duels', 'Duels'],
     ['switch', 'Card Switcher'],
+    ['flip', 'Coinflip'],
   ]
     .map(
       ([k, l]) =>
@@ -169,6 +170,7 @@ function vDuel() {
     )
     .join('')}</div>`;
     if (SW.tab === 'switch') return tabs + switcherHTML();
+    if (SW.tab === 'flip') return tabs + flipHTML();
     return `${tabs}
   <div class="panel how"><div><h3>How a duel works</h3><p style="margin:0 0 10px">You're dealt 5 random cards from your binder, and the bot gets 5 of its own. Each round you both play one card, and the higher power wins the round. First to 3 round wins takes the duel. Rarer, better-graded cards hit harder, so a stronger binder wins more.</p>
    <div class="cyc">Element advantage (+8):${ELK.map(k => `<span style="--c1:${EL[k].c1};--c2:${EL[k].c2}">${EL[k].n}</span>`).join(' → ')} → <span style="--c1:${EL.ember.c1};--c2:${EL.ember.c2}">Ember</span></div></div>

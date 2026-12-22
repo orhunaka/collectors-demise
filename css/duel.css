@@ -486,3 +486,119 @@
     filter: grayscale(1);
   }
 }
+
+/* Coinflip */
+.cfwrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: center;
+}
+.cfstage {
+  position: relative;
+  height: 380px;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 46px;
+  perspective: 900px;
+}
+.cfcoin {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  transform-style: preserve-3d;
+}
+.cfface {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 14px 30px #000a;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.cfface svg,
+.cfside svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cfback {
+  transform: rotateX(180deg);
+}
+.cfshadow {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  width: 180px;
+  height: 26px;
+  margin-left: -90px;
+  border-radius: 50%;
+  background: radial-gradient(#000c, transparent 70%);
+  opacity: 0.6;
+}
+.cfsides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.cfside {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+}
+.cfside svg {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+.cfside.on {
+  background: var(--pan2);
+  outline: 2px solid var(--gold);
+}
+.cfctl input[type='number'] {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: 800 22px 'Nunito Sans';
+}
+.cfquick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cfgo {
+  width: 100%;
+}
+.cfres {
+  min-height: 24px;
+  margin: 12px 0;
+  font-weight: 800;
+  text-align: center;
+}
+.cfres.win {
+  color: var(--gold);
+}
+.cfres.loss {
+  color: var(--bad);
+}
+@media (max-width: 760px) {
+  .cfwrap {
+    grid-template-columns: 1fr;
+  }
+  .cfstage {
+    height: 260px;
+    padding-bottom: 34px;
+  }
+  .cfcoin {
+    width: 180px;
+    height: 180px;
+  }
+}
