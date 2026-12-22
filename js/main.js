@@ -41,17 +41,19 @@ const A = {
   free: async () => {
     if (Date.now() < S.freeAt) return;
     if (ONLINE()) {
-      if (await act('cd_claim_free_pack')) {
+      const res = await act('cd_claim_free_pack');
+      if (res) {
         render();
-        toast('Free Wanderer Pack claimed');
+        toast(`Free ${PACKS[res.pack] ? PACKS[res.pack].n : 'pack'} claimed`);
       }
       return;
     }
-    S.packs.basic++;
+    const k = freePack();
+    S.packs[k]++;
     S.freeAt = Date.now() + FREE_MS;
     save();
     render();
-    toast('Free Wanderer Pack claimed');
+    toast(`Free ${PACKS[k].n} claimed`);
   },
   card: v => detail(+v),
   miss: v => {

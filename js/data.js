@@ -356,6 +356,22 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '1.8',
+    date: '2026-12-22',
+    title: 'Smarter free packs',
+    intro: 'Your free pack now helps with the set you are still working on.',
+    groups: [
+      [
+        'Free packs',
+        [
+          "The free pack every 10 minutes comes from the first set you haven't completed: Genesis, then Eclipse, then Requiem.",
+          'Finish Genesis and your free packs become Dusk Packs from Eclipse. Finish Eclipse too and they become Hollow Packs from Requiem.',
+          'If every set you have unlocked is complete, the free pack is a Wanderer Pack.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '1.7',
     date: '2026-12-22',
     title: 'Binder Maker',

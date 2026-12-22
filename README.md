@@ -2,7 +2,7 @@
 
 A card-collecting game. Play it at https://collectorsdemise.com
 
-Current version: **1.7** (see the Updates page in the game).
+Current version: **1.8** (see the Updates page in the game).
 
 ## Files
 

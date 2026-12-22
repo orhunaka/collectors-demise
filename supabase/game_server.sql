@@ -169,6 +169,12 @@ create or replace function game.uniq_in(u uuid, s int) returns int language sql 
 create or replace function game.unlocked(u uuid, s int) returns boolean language sql stable set search_path = '' as $$
   select s = 0 or game.uniq_in(u, s - 1) >= 15 $$;
 
+-- The free pack comes from the first set the player has not completed (Genesis, then Eclipse, then Requiem),
+-- among the sets they have unlocked. With every unlocked set complete, it is a Genesis pack.
+create or replace function game.free_set(u uuid) returns int language sql stable set search_path = '' as $$
+  select coalesce((select s from generate_series(0, 2) s
+                    where game.unlocked(u, s) and game.uniq_in(u, s) < 50 order by s limit 1), 0) $$;
+
 create or replace function game.stat_add(u uuid, k text, n int) returns void language sql set search_path = '' as $$
   update game.players set stats = jsonb_set(stats, array[k], to_jsonb(coalesce((stats ->> k)::int, 0) + n))
   where user_id = u $$;
@@ -351,6 +357,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'v', 3, 'name', p.name, 'coins', p.coins, 'packs', p.packs, 'stats', p.stats,
     'claimed', to_jsonb(p.claimed),
     'freeAt', (extract(epoch from p.free_at) * 1000)::bigint,
+    'freeSet', game.free_set(u),
     'incomeAt', (extract(epoch from p.income_at) * 1000)::bigint,
     'binder', (select jsonb_build_object('cards', to_jsonb(b.cards),
         'startedAt', (extract(epoch from b.started_at) * 1000)::bigint,
@@ -421,14 +428,16 @@ end $$;
 
 create or replace function public.cd_claim_free_pack() returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players;
+declare u uuid := game.me(); pl game.players; v_set int; v_key text;
 begin
   pl := game.lock_player(u);
   if now() < pl.free_at then raise exception 'Your free pack is not ready yet.'; end if;
+  v_set := game.free_set(u);
+  v_key := case when v_set > 0 then game.set_pre(v_set) || '_' else '' end || 'basic';
   update game.players set free_at = now() + interval '10 minutes',
-    packs = jsonb_set(packs, '{basic}', to_jsonb(coalesce((packs ->> 'basic')::int, 0) + 1))
+    packs = jsonb_set(packs, array[v_key], to_jsonb(coalesce((packs ->> v_key)::int, 0) + 1))
   where user_id = u;
-  return jsonb_build_object('state', game.state(u));
+  return jsonb_build_object('state', game.state(u), 'pack', v_key);
 end $$;
 
 create or replace function public.cd_open_pack(p_pack text) returns jsonb

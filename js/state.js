@@ -18,6 +18,13 @@ const best = id => {
 const uniqIn = si => setCards(si).filter(c => copies(c.id).length).length;
 const uniq = () => CARDS.filter(c => copies(c.id).length).length;
 const unlocked = si => si === 0 || uniqIn(si - 1) >= UNLOCK_AT;
+// The free pack comes from the first unlocked set you haven't completed; Genesis if every one is complete.
+const freeSet = () => {
+  if (ONLINE() && S.freeSet != null) return S.freeSet;
+  const si = SETS.findIndex((_, i) => unlocked(i) && uniqIn(i) < setCards(i).length);
+  return si < 0 ? 0 : si;
+};
+const freePack = () => PK(freeSet(), 'basic');
 const sorted = id => [...copies(id)].sort((a, b) => b.g - a.g);
 function dupes() {
   const o = [];
