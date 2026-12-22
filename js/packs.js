@@ -42,10 +42,13 @@ async function openPack(k) {
     }
     pulls = res.pulls.map(p => ({ c: CARDS[p.id - 1], g: p.g, isNew: p.isNew, up: p.up }));
     if (res.unlocked && res.unlocked.length)
-      setTimeout(
-        () => toast(`${res.unlocked[0]} set unlocked! A free ${PACKS.ecl_basic.n} is waiting.`),
-        1200,
-      );
+      setTimeout(() => {
+        const si = Math.max(
+          1,
+          SETS.findIndex(s => s.n === res.unlocked[0]),
+        );
+        toast(`${res.unlocked[0]} set unlocked! A free ${PACKS[PK(si, 'basic')].n} is waiting.`);
+      }, 1200);
     const gain = score() - before;
     pulls.sort((a, b) => a.c.ri - b.c.ri || a.g - b.g);
     setTimeout(

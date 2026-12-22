@@ -148,3 +148,20 @@
     background-position: -120% 0;
   }
 }
+
+/* Requiem (set 3): black and blood-red frame, desaturated art */
+.card.s2 {
+  background: linear-gradient(165deg, #0b0204, #2a060f 50%, #060103);
+  outline: 1px solid #c4122f66;
+  outline-offset: -6px;
+}
+.s2 .cart {
+  background: radial-gradient(circle at 50% 45%, var(--c1) -95%, #13030a 72%);
+  border-color: #c4122f44;
+}
+.s2 .cart svg {
+  filter: saturate(0.7) contrast(1.1);
+}
+.s2 .cn {
+  color: #f3d7dc;
+}

@@ -42,6 +42,15 @@ const SETS = [
     tiers: ['Dusk', 'Umbral', 'Totality'],
     pel: ['stone', 'storm', 'ember'],
   },
+  {
+    id: 'req',
+    n: 'Requiem',
+    code: 'R',
+    mult: 6.25,
+    pts: 2.25,
+    tiers: ['Hollow', 'Gravesong', 'Last Rites'],
+    pel: ['grove', 'tide', 'void'],
+  },
 ];
 const UNLOCK_AT = 15;
 
@@ -146,6 +155,56 @@ Black Sun Drake|ember|L|Its fire burns dark.
 Moonfall Leviathan|tide|L|It swallowed a moon and kept the glow.
 Comet Behemoth|stone|L|Its arrival is felt before it is seen.
 Totality|void|M|For one moment, everything goes still.`,
+  `Cinder Rat|ember|C|Gnaws the last embers of funeral pyres.
+Pyre Moth|ember|C|Only lands on what is about to burn.
+Smoke Wretch|ember|C|Coughs up ash and old prayers.
+Drowned Eel|tide|C|Still swimming. Still drowned.
+Bog Lantern|tide|C|Lights the way to where you should not go.
+Brine Leech|tide|C|Takes a little more with every tide.
+Thorn Crow|grove|C|Nests in the hedges of forgotten graves.
+Rot Toad|grove|C|Croaks once for every coffin lowered.
+Blight Bloom|grove|C|Its scent is the last thing many remember.
+Static Ghoul|storm|C|Your hair stands up before it appears.
+Hush Bat|storm|C|Flies so quietly the night forgets it.
+Gloom Gnat|storm|C|A swarm that whispers your name.
+Tomb Beetle|stone|C|Polishes the bones it guards.
+Headstone Golem|stone|C|Built from graves no one visits.
+Ossuary Crab|stone|C|Wears a skull for a shell.
+Shade Hound|void|C|Follows footsteps that are no longer there.
+Hollow Doll|void|C|Smiles wider each time you look away.
+Mourning Wisp|void|C|Weeps in rooms where no one is left.
+Candle Widow|ember|U|Keeps a candle lit for every name she outlived.
+Ember Revenant|ember|U|Came back for the warmth and never left.
+Sunken Siren|tide|U|Sings to ships that have already sunk.
+Mire Witch|tide|U|Stirs the bog until something stirs back.
+Briar Warden|grove|U|Lets you in. Never lets you out.
+Carrion Stag|grove|U|Its antlers are hung with funeral bells.
+Thunder Wraith|storm|U|Strikes the same grave twice.
+Raven Herald|storm|U|Arrives one day before bad news.
+Gale Banshee|storm|U|Her scream travels with the wind.
+Crypt Sentinel|stone|U|Has not blinked in four hundred years.
+Gargoyle Sexton|stone|U|Rings the bell at midnight, every midnight.
+Veil Stalker|void|U|Walks the thin places between worlds.
+Pale Mourner|void|U|Weeps black tears that never dry.
+Ashen Lich|ember|R|Burned his heart to keep his mind.
+Cinder Reaper|ember|R|Harvests what the fire left behind.
+Drowned Bride|tide|R|Still waiting at the bottom of the lake.
+Kraken Revenant|tide|R|Rose from the deep with its eyes still closed.
+Rotwood Hag|grove|R|Her garden grows from what she buries.
+Plague Treant|grove|R|Every leaf that falls makes someone cough.
+Storm Harbinger|storm|R|The sky goes quiet before it speaks.
+Bone Colossus|stone|R|Assembled from a thousand forgotten battles.
+Mausoleum Knight|stone|R|Sworn to a king who never woke.
+Whisper Wraith|void|R|Knows the words you never said.
+Pyre Queen|ember|E|Crowned on the night the city burned.
+Maw of the Deep|tide|E|Every shipwreck ends in its mouth.
+Elder Rot|grove|E|The forest's oldest sickness, and its proudest.
+Black Tempest Drake|storm|E|Its wings are torn storm clouds.
+Soul Collector|void|E|Keeps one of every kind.
+Hellforge Wyrm|ember|L|Its breath reforges the dead.
+Drowned King|tide|L|Rules everything the sea has taken.
+Catacomb Titan|stone|L|The city above sleeps on its back.
+Collector's Demise|void|M|Every collection ends with it.`,
 ];
 const CARDS = [];
 RAW.forEach((txt, si) =>
@@ -166,8 +225,8 @@ RAW.forEach((txt, si) =>
         r,
         ri: x,
         fl,
-        atk: Math.round((x + 1) * 3 + s() * 4) * 50 * (si ? 1.5 : 1),
-        hp: Math.round((x + 1) * 3 + s() * 4) * 50 * (si ? 1.5 : 1),
+        atk: Math.round((x + 1) * 3 + s() * 4) * 50 * SETS[si].pts,
+        hp: Math.round((x + 1) * 3 + s() * 4) * 50 * SETS[si].pts,
       });
     }),
 );
@@ -254,6 +313,8 @@ const RANKS = [
   [7000, 'Eclipse Warden'],
   [9500, 'Archon'],
   [12000, 'Living Legend'],
+  [16000, 'Requiem Bearer'],
+  [21000, "Collector's Demise"],
 ];
 
 const BOTS = [
@@ -294,6 +355,25 @@ const BOTS = [
 
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
+  {
+    v: '1.2',
+    date: '2026-12-22',
+    title: 'Requiem',
+    intro: 'A third set rises. Season 1 is now complete with 150 cards.',
+    groups: [
+      [
+        'New set: Requiem',
+        [
+          '50 new cards from graveyards, drowned cities and the spaces between worlds.',
+          'Unlocks after you find 15 Eclipse cards, with a free Hollow Pack waiting.',
+          'Three new packs: Hollow, Gravesong and Last Rites. Each costs 2.5× its Eclipse version.',
+          'Requiem cards are worth the most coins and the most collection score.',
+          'Darker card frames with cracked, blood-red artwork. Can you find the Mythic?',
+        ],
+      ],
+      ['Ranks', ["Two new ranks at the top: Requiem Bearer and Collector's Demise."]],
+    ],
+  },
   {
     v: '1.1',
     date: '2026-12-22',

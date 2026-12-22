@@ -73,7 +73,10 @@ insert into game.packs values
   ('elite',      0,'elite',   750, 3, '{0,0,60,28,10,2}',        0.14, null),
   ('ecl_basic',  1,'basic',   250, 5, '{62,25,9.5,2.8,0.6,0.1}', 0.03, null),
   ('ecl_premium',1,'premium', 750, 5, '{38,32,20,7.5,2,0.5}',    0.06, 2),
-  ('ecl_elite',  1,'elite',  1875, 3, '{0,0,60,28,10,2}',        0.14, null)
+  ('ecl_elite',  1,'elite',  1875, 3, '{0,0,60,28,10,2}',        0.14, null),
+  ('req_basic',  2,'basic',   625, 5, '{62,25,9.5,2.8,0.6,0.1}', 0.03, null),
+  ('req_premium',2,'premium',1875, 5, '{38,32,20,7.5,2,0.5}',    0.06, 2),
+  ('req_elite',  2,'elite',  4688, 3, '{0,0,60,28,10,2}',        0.14, null)
 on conflict (key) do update set set_idx=excluded.set_idx, tier=excluded.tier, price=excluded.price,
   k=excluded.k, odds=excluded.odds, gem=excluded.gem, guar=excluded.guar;
 
@@ -110,8 +113,16 @@ create or replace function game.beats(e text) returns text language sql immutabl
   select case e when 'ember' then 'grove' when 'grove' then 'stone' when 'stone' then 'storm'
                 when 'storm' then 'tide' when 'tide' then 'void' when 'void' then 'ember' end $$;
 
+-- Sets: 0 Genesis, 1 Eclipse, 2 Requiem. Each set costs 2.5x the one before and scores 1.5x more.
 create or replace function game.set_mult(s int) returns numeric language sql immutable set search_path = '' as $$
-  select case s when 1 then 2.5 else 1 end::numeric $$;
+  select case s when 1 then 2.5 when 2 then 6.25 else 1 end::numeric $$;
+create or replace function game.set_pts(s int) returns numeric language sql immutable set search_path = '' as $$
+  select case s when 1 then 1.5 when 2 then 2.25 else 1 end::numeric $$;
+-- Prefix used in pack keys ('ecl_basic') and claimed rewards ('ecl:m10'). Genesis has none.
+create or replace function game.set_pre(s int) returns text language sql immutable set search_path = '' as $$
+  select case s when 1 then 'ecl' when 2 then 'req' else '' end $$;
+create or replace function game.set_name(s int) returns text language sql immutable set search_path = '' as $$
+  select case s when 1 then 'Eclipse' when 2 then 'Requiem' else 'Genesis' end $$;
 
 create or replace function game.gmult(g int) returns numeric language sql immutable set search_path = '' as $$
   select case when g >= 100 then 12 when g >= 95 then 4 when g >= 90 then 2.5 when g >= 80 then 1.6
@@ -249,14 +260,19 @@ create or replace function game.qev(u uuid, typ text, d jsonb) returns void lang
   where q.user_id = u and q.p < q.n $$;
 
 create or replace function game.check_unlocks(u uuid) returns jsonb language plpgsql set search_path = '' as $$
+declare v_set int; v_key text; v_out jsonb := '[]';
 begin
-  if game.unlocked(u, 1) and not exists (select 1 from game.players where user_id = u and 'u1' = any(claimed)) then
-    update game.players set claimed = array_append(claimed, 'u1'),
-      packs = jsonb_set(packs, '{ecl_basic}', to_jsonb(coalesce((packs ->> 'ecl_basic')::int, 0) + 1))
-    where user_id = u;
-    return '["Eclipse"]'::jsonb;
-  end if;
-  return '[]'::jsonb;
+  for v_set in 1..2 loop
+    if game.unlocked(u, v_set) and not exists (
+         select 1 from game.players where user_id = u and ('u' || v_set) = any(claimed)) then
+      v_key := game.set_pre(v_set) || '_basic';
+      update game.players set claimed = array_append(claimed, 'u' || v_set),
+        packs = jsonb_set(packs, array[v_key], to_jsonb(coalesce((packs ->> v_key)::int, 0) + 1))
+      where user_id = u;
+      v_out := v_out || to_jsonb(game.set_name(v_set));
+    end if;
+  end loop;
+  return v_out;
 end $$;
 
 -- ---------- coin income ----------
@@ -268,13 +284,13 @@ create or replace function game.player_score(u uuid) returns int language sql st
      where c.user_id = u group by k.id, k.set_idx, k.element, k.rarity),
   sb as (
     select set_idx,
-           round(sum((array[10,20,40,80,160,400])[rarity + 1] * case set_idx when 1 then 1.5 else 1 end * (0.4 + 0.6 * g / 100.0))) b,
-           sum(case when g = 100 then 50 * case set_idx when 1 then 1.5 else 1 end else 0 end) pr,
+           round(sum((array[10,20,40,80,160,400])[rarity + 1] * game.set_pts(set_idx) * (0.4 + 0.6 * g / 100.0))) b,
+           sum(case when g = 100 then 50 * game.set_pts(set_idx) else 0 end) pr,
            count(*) n
       from per group by set_idx),
   el as (select set_idx, element, count(*) cnt from per group by 1, 2)
-  select (coalesce((select sum(b + pr + case when n = 50 then 1000 * case set_idx when 1 then 1.5 else 1 end else 0 end) from sb), 0)
-        + coalesce((select sum(150 * case el.set_idx when 1 then 1.5 else 1 end) from el
+  select (coalesce((select sum(b + pr + case when n = 50 then 1000 * game.set_pts(set_idx) else 0 end) from sb), 0)
+        + coalesce((select sum(150 * game.set_pts(el.set_idx)) from el
                      where el.cnt = (select count(*) from game.cards k2 where k2.set_idx = el.set_idx and k2.element = el.element)), 0))::int $$;
 
 -- Coins per hour: 10, plus 1 per different card found, plus 1 per 50 collection score.
@@ -326,7 +342,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
   from game.players p where p.user_id = u $$;
 
 create or replace function game.fresh_packs() returns jsonb language sql immutable set search_path = '' as $$
-  select '{"basic":2,"premium":1,"elite":0,"ecl_basic":0,"ecl_premium":0,"ecl_elite":0}'::jsonb $$;
+  select '{"basic":2,"premium":1,"elite":0,"ecl_basic":0,"ecl_premium":0,"ecl_elite":0,"req_basic":0,"req_premium":0,"req_elite":0}'::jsonb $$;
 
 -- ---------- actions players can call ----------
 create or replace function public.cd_get_state() returns jsonb
@@ -479,16 +495,16 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; v_key text; v_base jsonb; v_rw jsonb := '{}'; k text; v text;
 begin
   pl := game.lock_player(u);
-  if p_set not in (0, 1) then raise exception 'That set does not exist.'; end if;
+  if p_set not in (0, 1, 2) then raise exception 'That set does not exist.'; end if;
   v_base := case p_n when 5 then '{"c":50}' when 10 then '{"basic":1}' when 20 then '{"c":150}'
               when 30 then '{"premium":1}' when 40 then '{"c":400}' when 50 then '{"elite":1,"c":750}' end::jsonb;
   if v_base is null then raise exception 'That milestone does not exist.'; end if;
-  v_key := case when p_set = 1 then 'ecl:' else '' end || 'm' || p_n;
+  v_key := case when p_set > 0 then game.set_pre(p_set) || ':' else '' end || 'm' || p_n;
   if v_key = any(pl.claimed) then raise exception 'You already claimed this reward.'; end if;
   if game.uniq_in(u, p_set) < p_n then raise exception 'You have not found enough cards yet.'; end if;
   for k, v in select key, value from jsonb_each_text(v_base) loop
     if k = 'c' then v_rw := v_rw || jsonb_build_object('c', round(v::int * game.set_mult(p_set))::int);
-    else v_rw := v_rw || jsonb_build_object(case when p_set = 1 then 'ecl_' else '' end || k, v::int); end if;
+    else v_rw := v_rw || jsonb_build_object(case when p_set > 0 then game.set_pre(p_set) || '_' else '' end || k, v::int); end if;
   end loop;
   if p_ad then perform game.use_ad(u); v_rw := game.dbl(v_rw); end if;
   update game.players set claimed = array_append(claimed, v_key) where user_id = u;
@@ -501,8 +517,8 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; v_key text; v_rw jsonb; v_missing int;
 begin
   pl := game.lock_player(u);
-  if p_set not in (0, 1) or game.el_name(p_el) is null then raise exception 'That set does not exist.'; end if;
-  v_key := case when p_set = 1 then 'ecl:' else '' end || 'e' || p_el;
+  if p_set not in (0, 1, 2) or game.el_name(p_el) is null then raise exception 'That set does not exist.'; end if;
+  v_key := case when p_set > 0 then game.set_pre(p_set) || ':' else '' end || 'e' || p_el;
   if v_key = any(pl.claimed) then raise exception 'You already claimed this reward.'; end if;
   select count(*) into v_missing from game.cards c
    where c.set_idx = p_set and c.element = p_el
@@ -518,7 +534,7 @@ end $$;
 create or replace function public.cd_duel_start(p_bot int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; b game.bots; v_hand jsonb; v_bh jsonb := '[]'; i int; r int;
-  v_card int; v_unl boolean; v_old game.duels;
+  v_card int; v_old game.duels;
 begin
   pl := game.lock_player(u);
   select * into b from game.bots where id = p_bot;
@@ -532,10 +548,9 @@ begin
   update game.players set coins = coins - b.fee where user_id = u;
   select jsonb_agg(jsonb_build_object('id', h.card_id, 'g', h.grade)) into v_hand
     from (select card_id, grade from game.copies where user_id = u order by random() limit 5) h;
-  v_unl := game.unlocked(u, 1);
   for i in 1 .. 5 loop
     r := game.pick_rarity(b.odds);
-    select c.id into v_card from game.cards c where c.rarity = r and (c.set_idx = 0 or v_unl)
+    select c.id into v_card from game.cards c where c.rarity = r and game.unlocked(u, c.set_idx)
      order by random() limit 1;
     v_bh := v_bh || jsonb_build_object('id', v_card, 'g', game.roll_grade(b.gem));
   end loop;
@@ -672,8 +687,8 @@ begin
     select b.user_id, k.set_idx, k.element, k.rarity, b.g from best b join game.cards k on k.id = b.card_id),
   set_base as (
     select user_id, set_idx,
-           round(sum((array[10,20,40,80,160,400])[rarity + 1] * case set_idx when 1 then 1.5 else 1 end * (0.4 + 0.6 * g / 100.0))) b,
-           sum(case when g = 100 then 50 * case set_idx when 1 then 1.5 else 1 end else 0 end) pr,
+           round(sum((array[10,20,40,80,160,400])[rarity + 1] * game.set_pts(set_idx) * (0.4 + 0.6 * g / 100.0))) b,
+           sum(case when g = 100 then 50 * game.set_pts(set_idx) else 0 end) pr,
            count(*) n
       from per group by 1, 2),
   el as (
@@ -682,8 +697,8 @@ begin
       from per p group by p.user_id, p.set_idx, p.element),
   sc as (
     select pl.user_id, pl.name,
-           (coalesce((select sum(b + pr + case when n = 50 then 1000 * case set_idx when 1 then 1.5 else 1 end else 0 end) from set_base sb where sb.user_id = pl.user_id), 0)
-          + coalesce((select sum(150 * case set_idx when 1 then 1.5 else 1 end) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0))::int score,
+           (coalesce((select sum(b + pr + case when n = 50 then 1000 * game.set_pts(set_idx) else 0 end) from set_base sb where sb.user_id = pl.user_id), 0)
+          + coalesce((select sum(150 * game.set_pts(set_idx)) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0))::int score,
            coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
            coalesce((pl.stats ->> 'w')::int, 0) wins
       from game.players pl),

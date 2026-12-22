@@ -28,6 +28,17 @@ const SYM = [
     stone: 'M50 18L79 35L79 69L50 86L21 69L21 35ZM50 18L50 52L79 69M50 52L21 69',
     void: 'M50 20A32 32 0 1 0 50.1 20ZM50 38A14 14 0 1 1 49.9 38Z',
   },
+  // Requiem: horned flame, weeping eye, crown of thorns, shattered star, skull, empty hood
+  {
+    ember:
+      'M50 22C60 38 69 47 66 64C63 77 57 84 50 84C43 84 37 77 34 64C31 47 40 38 50 22ZM37 40L25 16L45 33ZM63 40L75 16L55 33Z',
+    tide: 'M50 16C60 37 72 50 72 64C72 77 62 86 50 86C38 86 28 77 28 64C28 50 40 37 50 16ZM38 63C43 56 57 56 62 63C57 70 43 70 38 63Z',
+    grove: star(9, 35, 25) + 'M50 38A14 14 0 1 0 50.1 38Z',
+    storm: 'M50 14L57 40L82 32L63 52L76 82L50 66L24 82L37 52L18 32L43 40Z',
+    stone:
+      'M50 18C68 18 78 30 78 46C78 57 71 62 66 64L66 80L34 80L34 64C29 62 22 57 22 46C22 30 32 18 50 18ZM39 38A8 8 0 1 0 39.1 38ZM61 38A8 8 0 1 0 61.1 38ZM50 56L45 64L55 64Z',
+    void: 'M50 14C71 14 81 36 81 58C81 72 75 84 75 84L25 84C25 84 19 72 19 58C19 36 29 14 50 14ZM50 40C41 40 34 49 34 60L66 60C66 49 59 40 50 40Z',
+  },
 ];
 const artCache = {};
 function art(c) {
@@ -43,6 +54,20 @@ function art(c) {
     p += `<circle cx="${(s() * 100).toFixed(1)}" cy="${(s() * 100).toFixed(1)}" r="${(0.5 + s() * 1.6).toFixed(1)}" fill="#fff" opacity="${(0.15 + s() * 0.55).toFixed(2)}"/>`;
   if (c.set === 1)
     p += `<circle cx="50" cy="52" r="38" fill="none" stroke="${E.c1}" stroke-opacity=".45" stroke-width="7"/><circle cx="50" cy="52" r="36" fill="#05030a" opacity=".6"/><circle cx="50" cy="52" r="41" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".6"/>`;
+  if (c.set === 2) {
+    // Requiem: a dark vignette, a broken blood-red ring and cracks creeping in from the edges
+    p += `<circle cx="50" cy="52" r="44" fill="#000" opacity=".45"/><circle cx="50" cy="52" r="40" fill="none" stroke="#c4122f" stroke-opacity=".6" stroke-width="1.4" stroke-dasharray="18 5 3 5" transform="rotate(${(s() * 360).toFixed(0)} 50 52)"/>`;
+    for (let i = 0; i < 3; i++) {
+      const a = s() * Math.PI * 2,
+        x = 50 + Math.cos(a) * 60,
+        y = 52 + Math.sin(a) * 60,
+        mx = 50 + Math.cos(a + 0.25) * 44,
+        my = 52 + Math.sin(a + 0.25) * 44,
+        ex = 50 + Math.cos(a - 0.1) * 34,
+        ey = 52 + Math.sin(a - 0.1) * 34;
+      p += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}L${mx.toFixed(1)} ${my.toFixed(1)}L${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#000" stroke-width="1.3" opacity=".7"/>`;
+    }
+  }
   for (let i = 0; i < c.ri; i++)
     p += `<circle cx="50" cy="52" r="${31 + i * 6}" fill="none" stroke="#fff" stroke-opacity="${(0.3 - i * 0.04).toFixed(2)}" stroke-width=".7"${i % 2 ? ' stroke-dasharray="2 3"' : ''}/>`;
   const v = Math.floor(s() * 4);

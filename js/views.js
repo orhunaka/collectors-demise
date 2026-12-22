@@ -147,7 +147,7 @@ function vCol() {
        ready = !ok && u >= m.n;
      return `<button class="chip ${ok ? 'ok' : ready ? 'ready' : ''}" data-a="ms" data-v="${si}:${m.n}" ${ready ? '' : 'disabled'} title="${rwTxt(msRw(m, si))}">${m.n} cards${ok ? ' ✓' : ready ? ' · Claim' : ''}</button>`;
    }).join('')}</div>
-   <p class="mute" style="margin:12px 0 0;font-size:14px">Score counts every card you own, weighted by rarity and the grade of your best copy. Full element sets and pristine 100s add bonuses.${si ? ' Eclipse cards count 1.5× as much as Genesis cards.' : ''}</p></div>
+   <p class="mute" style="margin:12px 0 0;font-size:14px">Score counts every card you own, weighted by rarity and the grade of your best copy. Full element sets and pristine 100s add bonuses.${si ? ` ${SETS[si].n} cards count ${SETS[si].pts}× as much as Genesis cards.` : ''}</p></div>
   <div class="panel els">${ELK.map(k => {
     const all = setCards(si).filter(c => c.el === k),
       h = all.filter(c => copies(c.id).length).length,
@@ -232,7 +232,11 @@ function vMarket() {
   return `<div class="vh"><h2>Market</h2><span class="mute">Your best copy of each card is always kept.</span></div>
   <div class="panel sum"><div class="big">${d.length}<small> duplicates · ${fmt(tot)} coins</small></div>
   <button data-a="sellcu" ${low.length ? '' : 'disabled'}>Sell Common & Uncommon (${fmt(lt)})</button><button class="gold" data-a="sellall" ${d.length ? '' : 'disabled'}>Sell all duplicates</button></div>
-  <p class="mute" style="font-size:14px;margin:0 0 12px">Price = rarity base × grade × set. Mint 90+ is worth 2.5×, Gem Mint 95+ 4×, a Pristine 100 12×. Eclipse cards sell for ${SETS[1].mult}×. If you pull a better copy, your old best becomes a duplicate.</p>
+  <p class="mute" style="font-size:14px;margin:0 0 12px">Price = rarity base × grade × set. Mint 90+ is worth 2.5×, Gem Mint 95+ 4×, a Pristine 100 12×. ${SETS.slice(
+    1,
+  )
+    .map(st => `${st.n} cards sell for ${st.mult}×`)
+    .join(', ')}. If you pull a better copy, your old best becomes a duplicate.</p>
   <div class="rows">${d.map(({ c, x }, i) => `<div class="row" style="--i:${Math.min(i, 20)}">${thumb(c)}<div><b>${c.name}</b><small>${SETS[c.set].n} · ${RAR[c.ri].n} · Grade ${x.g} ${tier(x.g)}</small></div><span class="v"><span class="coin"></span>${fmt(value(c, x.g))}</span><button data-a="sellc" data-v="${c.id}:${x.u}">Sell</button></div>`).join('') || '<div class="panel mute">No duplicates yet. Open packs and extra copies will show up here.</div>'}</div>`;
 }
 

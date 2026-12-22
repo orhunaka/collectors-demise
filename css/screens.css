@@ -498,3 +498,14 @@
 .inote b {
   color: var(--ink);
 }
+
+/* Requiem pack boxes */
+.pbox.s2 {
+  background: radial-gradient(circle at 50% 40%, var(--c1) -90%, #13030a 72%);
+  box-shadow:
+    inset 0 0 0 2px #c4122f55,
+    inset 0 0 40px #000;
+}
+.pbox.s2 svg {
+  filter: saturate(0.7) contrast(1.1);
+}
