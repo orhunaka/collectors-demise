@@ -178,13 +178,6 @@ const A = {
   },
   close: () => closeModal(),
   revall: () => skipReveal(),
-  settings: () => {
-    closeMenu();
-    view = 'profile';
-    armReset = false;
-    render(true);
-    setTimeout(() => $('#settings')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
-  },
   testsnd: () => {
     sfx.swipe();
     setTimeout(() => sfx.chime(4), 250);

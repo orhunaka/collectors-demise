@@ -356,6 +356,22 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '1.9',
+    date: '2026-12-22',
+    title: 'Settings get their own page',
+    intro: 'Profile is now just your collection. Sound and account options moved to Settings.',
+    groups: [
+      [
+        'Menu',
+        [
+          'Settings has its own page in the menu, with sound, your account and the game version.',
+          'Profile shows your rank, collection score, stats, coin income and grade spread.',
+          "The browser tab and the home screen icon now show the Collector's Demise logo.",
+        ],
+      ],
+    ],
+  },
+  {
     v: '1.8',
     date: '2026-12-22',
     title: 'Smarter free packs',

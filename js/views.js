@@ -1,4 +1,4 @@
-// Screens: header, menu, binder, packs, quests, market, profile, leaderboards, updates.
+// Screens: header, menu, binder, packs, quests, market, profile, settings, leaderboards, updates.
 'use strict';
 
 // Header and menu
@@ -53,7 +53,7 @@ function menuHTML(b) {
       ([v, l, ic], i) =>
         `<button class="mi ${v === view ? 'on' : ''}" style="--i:${i}" data-a="nav" data-v="${v}">${ic}<span>${l}</span>${b[v] ? `<span class="bd">${b[v]}</span>` : ''}</button>`,
     ).join('') +
-    `<div class="dsep"></div><button class="mi" style="--i:${MENU.length}" data-a="settings">${GEAR_ICON}<span>Settings</span></button>` +
+    `<div class="dsep"></div><button class="mi ${view === 'settings' ? 'on' : ''}" style="--i:${MENU.length}" data-a="nav" data-v="settings">${GEAR_ICON}<span>Settings</span></button>` +
     `<div class="dfoot">Collector's Demise <button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></div>`
   );
 }
@@ -282,11 +282,21 @@ function vProfile() {
       return `<div><span>${n}</span><div class="bar"><i style="width:${all.length ? (k / all.length) * 100 : 0}%"></i></div><b>${k}</b></div>`;
     })
     .join('')}</div></div>
-  <div class="panel" id="settings"><h3 style="font-size:18px;margin-bottom:12px">Settings</h3>
-   <label class="vol" for="volm"><span>Music</span><input type="range" id="volm" data-vol="m" min="0" max="100" step="1" value="${Math.round(SND.mv * 100)}"><b id="volm-v">${Math.round(SND.mv * 100)}%</b></label>
-   <label class="vol" for="volf"><span>Sound effects</span><input type="range" id="volf" data-vol="f" min="0" max="100" step="1" value="${Math.round(SND.fv * 100)}"><b id="volf-v">${Math.round(SND.fv * 100)}%</b></label>
+  </div>`;
+}
+
+function vSettings() {
+  const vol = (id, k, label, v) =>
+    `<label class="vol" for="${id}"><span>${label}</span><input type="range" id="${id}" data-vol="${k}" min="0" max="100" step="1" value="${Math.round(v * 100)}"><b id="${id}-v">${Math.round(v * 100)}%</b></label>`;
+  return `<div class="vh"><h2>Settings</h2><span class="mute">Sound and account</span></div>
+  <div class="sgrid">
+  <div class="panel"><h3>Sound</h3>
+   ${vol('volm', 'm', 'Music', SND.mv)}
+   ${vol('volf', 'f', 'Sound effects', SND.fv)}
    <button data-a="testsnd" style="margin-top:6px">Test sound effects</button></div>
-  <div class="panel"><h3 style="font-size:18px;margin-bottom:10px">${CLOUD.user ? 'Account' : 'Player'}</h3>${CLOUD.user ? `<p style="margin-top:0">Signed in as <b>${esc(CLOUD.user.email || '')}</b><br><span class="mute" id="sync">${CLOUD.status || 'Saved to your account'}</span></p>` : '<p class="mute" style="margin-top:0">Progress saves in this browser under your collector name.</p>'}<div class="prow">${CLOUD.user ? '<button data-a="logout">Log out</button>' : '<button data-a="switch">Switch collector</button>'}<button data-a="reset" style="${armReset ? 'background:var(--bad);color:#fff' : ''}">${armReset ? 'Tap again to wipe' : 'Reset progress'}</button></div><p class="mute" style="font-size:13px;margin:12px 0 0"><a href="privacy.html" style="color:inherit">Privacy policy</a> · Contact: hello@collectorsdemise.com</p></div></div>`;
+  <div class="panel"><h3>${CLOUD.user ? 'Account' : 'Player'}</h3>${CLOUD.user ? `<p style="margin-top:0">Signed in as <b>${esc(CLOUD.user.email || '')}</b> (${esc(S.name)})<br><span class="mute" id="sync">${CLOUD.status || 'Saved to your account'}</span></p>` : `<p class="mute" style="margin-top:0">Playing as <b>${esc(S.name)}</b>. Progress saves in this browser under your collector name.</p>`}<div class="prow">${CLOUD.user ? '<button data-a="logout">Log out</button>' : '<button data-a="switch">Switch collector</button>'}<button data-a="reset" style="${armReset ? 'background:var(--bad);color:#fff' : ''}">${armReset ? 'Tap again to wipe' : 'Reset progress'}</button></div></div>
+  <div class="panel"><h3>About</h3><div class="kv"><span>Version</span><span><button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></span></div><p class="mute" style="font-size:14px;margin:12px 0 0"><a href="privacy.html" style="color:inherit">Privacy policy</a> · Contact: hello@collectorsdemise.com</p></div>
+  </div>`;
 }
 
 // ---- leaderboards ----
@@ -389,6 +399,7 @@ function render(anim) {
       quests: vQuests,
       market: vMarket,
       profile: vProfile,
+      settings: vSettings,
       lb: vLb,
       updates: vUpdates,
     }[view] || vCol
