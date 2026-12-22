@@ -165,15 +165,18 @@ create or replace function game.stat_add(u uuid, k text, n int) returns void lan
   update game.players set stats = jsonb_set(stats, array[k], to_jsonb(coalesce((stats ->> k)::int, 0) + n))
   where user_id = u $$;
 
+-- Adds a reward: {"c": coins, "<pack key>": count, ...}. Variables are prefixed so they never clash
+-- with column names (game.packs has a column called k).
 create or replace function game.give(u uuid, rw jsonb) returns void language plpgsql set search_path = '' as $$
-declare k text; v text;
+declare v_key text; v_val text;
 begin
-  for k, v in select key, value from jsonb_each_text(rw) loop
-    if k = 'c' then
-      update game.players set coins = coins + v::int where user_id = u;
-    elsif exists (select 1 from game.packs where key = k) then
-      update game.players set packs = jsonb_set(packs, array[k], to_jsonb(coalesce((packs ->> k)::int, 0) + v::int))
-      where user_id = u;
+  for v_key, v_val in select e.key, e.value from jsonb_each_text(rw) e loop
+    if v_key = 'c' then
+      update game.players set coins = coins + v_val::int where user_id = u;
+    elsif exists (select 1 from game.packs p where p.key = v_key) then
+      update game.players
+         set packs = jsonb_set(packs, array[v_key], to_jsonb(coalesce((packs ->> v_key)::int, 0) + v_val::int))
+       where user_id = u;
     end if;
   end loop;
 end $$;
