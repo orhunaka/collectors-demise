@@ -88,6 +88,7 @@ select{background:var(--pan2);border:1px solid var(--line);border-radius:12px;mi
     </form>
     <div class="err" id="serr"></div>
     <button id="cont" class="hide" data-a="cont"></button>
+    <p class="mute" style="font-size:13px;margin-top:22px"><a href="privacy.html" style="color:inherit">Privacy policy</a> · <a href="mailto:hello@collectorsdemise.com" style="color:inherit">hello@collectorsdemise.com</a></p>
     <div id="auth" class="hide">
       <div class="atabs" role="tablist"><button type="button" class="on" data-a="atab" data-v="login" id="tab-login">Log in</button><button type="button" data-a="atab" data-v="reg" id="tab-reg">Register</button></div>
       <form id="af">
@@ -701,6 +702,24 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+
 const adsLeft=()=>S.adsLeft!=null?S.adsLeft:S.ads&&S.ads.day===today()?Math.max(0,AD_CAP-S.ads.n):AD_CAP;
 const dbl=rw=>Object.fromEntries(Object.entries(rw).map(([k,v])=>[k,v*2]));
 function duck(on){if(!music.on||!SND.ctx)return;music.g.gain.setTargetAtTime(on?.12:.8,SND.ctx.currentTime,.3)}
+// ---- Google H5 Games Ads (AdSense) ----
+// client: your AdSense publisher ID (ca-pub-...). enabled: switch on only after Google approves
+// H5 Games Ads for this site. Add ?adtest=1 to the address to see Google's test ads while setting up.
+const ADS_CFG=Object.assign({client:'',enabled:false},window.AETHER_ADS||{});
+const ADS_TEST=/[?&]adtest=1/.test(location.search);
+function loadGoogleAds(){if(!ADS_CFG.client||!(ADS_CFG.enabled||ADS_TEST)||window.aetherAds)return;
+  const sc=document.createElement('script');sc.async=true;sc.crossOrigin='anonymous';
+  sc.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+encodeURIComponent(ADS_CFG.client);
+  if(ADS_TEST)sc.setAttribute('data-adbreak-test','on');
+  document.head.appendChild(sc);
+  window.adsbygoogle=window.adsbygoogle||[];window.adBreak=window.adConfig=function(o){window.adsbygoogle.push(o)};
+  window.adConfig({preloadAdBreaks:'on',sound:'on'});
+  window.aetherAds={showRewarded:()=>new Promise(res=>{let done=false,viewed=false;const fin=v=>{if(!done){done=true;res(v)}};
+    window.adBreak({type:'reward',name:'double_reward',
+      beforeAd(){duck(true)},afterAd(){duck(false)},
+      beforeReward(showAdFn){showAdFn()},
+      adDismissed(){fin(false)},adViewed(){viewed=true;fin(true)},
+      adBreakDone(info){if(!done){if(!viewed&&info&&info.breakStatus!=='dismissed')toast('No ad is available right now. Try again in a little while.');fin(viewed)}}})})}}
 function watchAd(){return new Promise(res=>{if(adsLeft()<=0){toast('No more ads today. Come back tomorrow.');return res(false)}
   const done=ok=>{if(ok&&!ONLINE()){if(!S.ads||S.ads.day!==today())S.ads={day:today(),n:0};S.ads.n++;save()}res(ok)};
   const ext=window.aetherAds;if(ext&&typeof ext.showRewarded==='function'){duck(true);Promise.resolve(ext.showRewarded()).then(ok=>{duck(false);done(!!ok)},()=>{duck(false);done(false)});return}
@@ -841,7 +860,7 @@ function vProfile(){const sc=score(),rk=rank(sc),st=S.stats,b=st.best,all=CARDS.
    <label class="vol" for="volm"><span>Music</span><input type="range" id="volm" data-vol="m" min="0" max="100" step="1" value="${Math.round(SND.mv*100)}"><b id="volm-v">${Math.round(SND.mv*100)}%</b></label>
    <label class="vol" for="volf"><span>Sound effects</span><input type="range" id="volf" data-vol="f" min="0" max="100" step="1" value="${Math.round(SND.fv*100)}"><b id="volf-v">${Math.round(SND.fv*100)}%</b></label>
    <button data-a="testsnd" style="margin-top:6px">Test sound effects</button></div>
-  <div class="panel"><h3 style="font-size:18px;margin-bottom:10px">${CLOUD.user?'Account':'Player'}</h3>${CLOUD.user?`<p style="margin-top:0">Signed in as <b>${esc(CLOUD.user.email||'')}</b><br><span class="mute" id="sync">${CLOUD.status||'Saved to your account'}</span></p>`:'<p class="mute" style="margin-top:0">Progress saves in this browser under your collector name.</p>'}<div class="prow">${CLOUD.user?'<button data-a="logout">Log out</button>':'<button data-a="switch">Switch collector</button>'}<button data-a="reset" style="${armReset?'background:var(--bad);color:#fff':''}">${armReset?'Tap again to wipe':'Reset progress'}</button></div></div></div>`}
+  <div class="panel"><h3 style="font-size:18px;margin-bottom:10px">${CLOUD.user?'Account':'Player'}</h3>${CLOUD.user?`<p style="margin-top:0">Signed in as <b>${esc(CLOUD.user.email||'')}</b><br><span class="mute" id="sync">${CLOUD.status||'Saved to your account'}</span></p>`:'<p class="mute" style="margin-top:0">Progress saves in this browser under your collector name.</p>'}<div class="prow">${CLOUD.user?'<button data-a="logout">Log out</button>':'<button data-a="switch">Switch collector</button>'}<button data-a="reset" style="${armReset?'background:var(--bad);color:#fff':''}">${armReset?'Tap again to wipe':'Reset progress'}</button></div><p class="mute" style="font-size:13px;margin:12px 0 0"><a href="privacy.html" style="color:inherit">Privacy policy</a> · Contact: hello@collectorsdemise.com</p></div></div>`}
 
 // duel
 const avatar=(b,i)=>`<svg class="av" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="38" fill="${b.col}" opacity=".16"/><path d="M16 68C16 40 27 20 40 20S64 40 64 68Z" fill="#241a35" stroke="${b.col}" stroke-width="2.5"/><path d="M28 50Q40 30 52 50Q40 58 28 50Z" fill="#0b0712"/><circle cx="35" cy="47" r="3" fill="${b.col}"/><circle cx="45" cy="47" r="3" fill="${b.col}"/>${i===2?`<path d="M27 22L31 8L40 16L49 8L53 22Z" fill="${b.col}"/>`:''}${i===1?`<path d="M20 36L60 28" stroke="${b.col}" stroke-width="3" stroke-linecap="round"/>`:''}</svg>`;
@@ -976,6 +995,7 @@ setInterval(()=>{if(!S||view!=='packs'||!$('#modal').classList.contains('hide'))
 const hot=window.claude?.hot;
 if(!CLOUD.on)hot?.snapshot?.(()=>S?{S,view,D}:{});
 const boot=d=>{if(d&&d.S){S=d.S;view=d.view||'col';D=d.D||null;if(D){D.busy=false;if(D.cur)D.cur.shown=true;D.dealt=true}enter()}else showStart()};
+loadGoogleAds();
 if(CLOUD.on){showStart();cloudInit()}else hot?.ready?hot.ready(boot):boot(hot?.data??{});
 }
 </script>
