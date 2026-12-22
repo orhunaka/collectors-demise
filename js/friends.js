@@ -21,18 +21,23 @@ const FRIEND_LINK = (() => {
 })();
 const friendLink = code => `${location.origin}${location.pathname}?friend=${code}`;
 
+// Loads the list in the background. The page is only redrawn when something changed.
 async function loadFriends() {
   if (!ONLINE()) return render();
+  if (FR.loading) return;
+  const had = FR.data ? JSON.stringify(FR.data) : null;
   FR.loading = true;
   FR.err = null;
-  if (view === 'friends') render();
+  busyBtn('#view .vh [data-a=frload]', true);
   try {
     FR.data = (await srv('cd_friends')).friends;
   } catch (e) {
     FR.err = authErrText(e);
   }
   FR.loading = false;
-  if (view === 'friends') render();
+  if (view !== 'friends' || FR.tr) return;
+  if (FR.err || JSON.stringify(FR.data) !== had) render(had ? false : 'data');
+  else busyBtn('#view .vh [data-a=frload]', false);
 }
 
 // Runs a friends action on the server and shows the new list.

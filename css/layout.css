@@ -171,6 +171,8 @@ header .brand {
   align-items: center;
   gap: 4px;
   text-align: center;
+}
+.listin .pod {
   animation: rise 0.5s both;
   animation-delay: calc(var(--i) * 90ms);
 }
@@ -194,6 +196,8 @@ header .brand {
   border: 1px solid var(--line);
   border-bottom: 0;
   transform-origin: bottom;
+}
+.listin .pod i {
   animation: podg 0.7s 0.25s both;
 }
 @keyframes podg {
@@ -239,6 +243,8 @@ header .brand {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px 14px;
+}
+.listin .lrow {
   animation: rise 0.4s both;
   animation-delay: calc(var(--i) * 20ms);
 }

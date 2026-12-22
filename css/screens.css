@@ -705,6 +705,8 @@
 .frcard {
   display: grid;
   gap: 12px;
+}
+.listin .frcard {
   animation: rise 0.4s both;
   animation-delay: calc(var(--i) * 40ms);
 }
@@ -823,6 +825,8 @@
   display: grid;
   gap: 10px;
   border-color: rgba(255, 207, 74, 0.45);
+}
+.listin .troffer {
   animation: rise 0.4s both;
   animation-delay: calc(var(--i) * 40ms);
 }

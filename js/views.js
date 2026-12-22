@@ -313,24 +313,37 @@ const LBK = [
   ['cards', 'Cards found'],
   ['wins', 'Duel wins'],
 ];
+// Shows "Loading…" on a page's Refresh button without redrawing the page
+function busyBtn(sel, on) {
+  const b = $(sel);
+  if (!b) return;
+  b.disabled = on;
+  b.textContent = on ? 'Loading…' : 'Refresh';
+}
+// Loads the rankings in the background. The page is only redrawn when something changed,
+// so the rows don't slide in again on every refresh.
 async function loadLb(kind) {
+  const switched = !!kind && kind !== LB.kind;
   if (kind) LB.kind = kind;
-  if (!ONLINE()) {
-    render();
-    return;
-  }
+  if (!ONLINE()) return render();
+  const seq = (loadLb.seq = (loadLb.seq || 0) + 1);
+  const had = LB.data && LB.data.kind === LB.kind ? JSON.stringify(LB.data) : null;
   LB.loading = true;
   LB.err = null;
-  render();
+  if (switched) render();
+  else busyBtn('#view .vh [data-a=lbk]', true);
   try {
     const { data, error } = await CLOUD.sb.rpc('cd_leaderboard', { p_kind: LB.kind });
     if (error) throw error;
-    LB.data = data;
+    if (seq === loadLb.seq) LB.data = data;
   } catch (e) {
     LB.err = authErrText(e);
   }
+  if (seq !== loadLb.seq) return; // a newer load (another tab) took over
   LB.loading = false;
-  if (view === 'lb') render();
+  if (view !== 'lb') return;
+  if (LB.err || JSON.stringify(LB.data) !== had) render(had ? false : 'data');
+  else busyBtn('#view .vh [data-a=lbk]', false);
 }
 function vLb() {
   const val = r =>
@@ -416,16 +429,19 @@ function render(anim) {
       updates: vUpdates,
     }[view] || vCol
   )();
-  if (view === 'lb' && anim) setTimeout(() => loadLb(), 0);
-  if (view === 'friends' && anim && FR.data) setTimeout(() => loadFriends(), 0);
+  // opening these pages refreshes them in the background ('data' redraws after a load don't)
+  if (view === 'lb' && anim === true) setTimeout(() => loadLb(), 0);
+  if (view === 'friends' && anim === true && FR.data) setTimeout(() => loadFriends(), 0);
+  // Opening a page slides it in ('anim'); data that arrives afterwards only slides in its rows ('listin').
+  // Plain redraws (a coin tick, a refresh with no changes) don't animate at all.
+  v.classList.remove('anim', 'listin');
   if (anim) {
-    v.classList.remove('anim');
     void v.offsetWidth;
-    v.classList.add('anim');
+    v.classList.add(...(anim === true ? ['anim', 'listin'] : ['listin']));
     clearTimeout(render.t);
-    render.t = setTimeout(() => v.classList.remove('anim'), 1600);
+    render.t = setTimeout(() => v.classList.remove('anim', 'listin'), 1600);
   }
-  if (view === 'col' && anim) {
+  if (view === 'col' && anim === true) {
     const c = $('.cu');
     c && countUp(c, +c.dataset.to, 150, 800);
   }

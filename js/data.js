@@ -356,6 +356,22 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '2.0.1',
+    date: '2026-12-22',
+    title: 'Smoother pages',
+    intro: 'Leaderboards and Friends now load once.',
+    groups: [
+      [
+        'Fixes',
+        [
+          'Opening Leaderboards or Friends no longer draws the page two or three times while it loads.',
+          'Refreshing these pages only redraws them when something changed. While loading, just the Refresh button shows it.',
+          'Rankings, friends and trade offers no longer replay their slide-in animation every minute when your hourly coins arrive.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '2.0',
     date: '2026-12-22',
     title: 'Friends & Trading',
