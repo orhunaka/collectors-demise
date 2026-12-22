@@ -211,7 +211,7 @@ begin
   select array_agg(k) into v_keys
     from unnest(array['open','openp','rar','grade','sell','earn','elem','newc','duel','ecl']) k
    where not (k = any(v_act))
-     and (k <> 'newc' or 100 - v_total >= 3)
+     and (k <> 'newc' or (select count(*) from game.cards) - v_total >= 3)
      and (k <> 'ecl' or game.unlocked(u, 1));
   if v_keys is null then v_keys := array['open','sell','duel']; end if;
   v_t := v_keys[1 + floor(random() * array_length(v_keys, 1))::int];
