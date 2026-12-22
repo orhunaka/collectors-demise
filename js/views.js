@@ -197,7 +197,7 @@ function vPacks() {
     st = SETS[si];
   return `<div class="vh"><h2>Pack Shop</h2><span class="mute">Each new set costs ${SETS[1].mult}× the one before it.</span></div>
   <div class="panel free" id="free">${freeHTML()}</div>
-  <p class="inote"><span class="coin"></span>Your binder earns <b>${fmt(incomeInfo().rate)} coins an hour</b>, even while you're away (up to ${INCOME.capH} hours). <button class="lnk" data-a="nav" data-v="profile">How it works</button></p>
+  <p class="inote"><span class="coin"></span>Your binder earns <b>${fmt(incomeInfo().rate)} coins an hour</b>, even while you're away (up to ${hrs(+incomeInfo().capH)} hours). <button class="lnk" data-a="nav" data-v="profile">How it works</button></p>
   ${setTabs(si, 'pset')}
   ${
     !unlocked(si)
@@ -244,8 +244,8 @@ function incomeHTML() {
   const inc = incomeInfo();
   return `<div class="panel income"><h3>Coin income</h3>
    <div class="irate"><span class="coin"></span><b>${fmt(inc.rate)}</b><span class="mute">coins an hour</span></div>
-   <div class="kv"><span>Every collector</span><span>+${inc.base}</span><span>Cards found (${inc.cards}), ${INCOME.perCard} each</span><span>+${fmt(inc.fromCards ?? INCOME.perCard * inc.cards)}</span><span>Collection score (${fmt(inc.score)}), 1 per ${INCOME.perScore}</span><span>+${fmt(inc.fromScore)}</span><span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div>
-   <p class="mute" style="margin:12px 0 0;font-size:14px">Coins arrive every minute while the game is open. While you're away they keep building for up to ${inc.capH} hours. Find more cards and raise your grades to earn faster.</p></div>`;
+   <div class="kv"><span>Every collector</span><span>+${inc.base}</span><span>Cards found (${inc.cards}), ${INCOME.perCard} each</span><span>+${fmt(inc.fromCards ?? INCOME.perCard * inc.cards)}</span><span>Collection score (${fmt(inc.score)}), 1 per ${INCOME.perScore}</span><span>+${fmt(inc.fromScore)}</span>${inc.bmPct ? `<span>Bindermaker level ${inc.bmLevel}</span><span>+${inc.bmPct}%</span>` : ''}<span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div>
+   <p class="mute" style="margin:12px 0 0;font-size:14px">Coins arrive every minute while the game is open. While you're away they keep building for up to ${hrs(+inc.capH)} hours. Find more cards and raise your grades to earn faster.</p></div>`;
 }
 
 function vProfile() {

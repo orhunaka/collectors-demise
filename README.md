@@ -2,7 +2,7 @@
 
 A card-collecting game. Play it at https://collectorsdemise.com
 
-Current version: **1.6** (see the Updates page in the game).
+Current version: **1.7** (see the Updates page in the game).
 
 ## Files
 
@@ -17,7 +17,7 @@ css/
   layout.css        Header, menu (drawer on phones, sidebar on desktop), panels
   start.css         Start screen and login/register forms
   screens.css       Binder, packs, quests, market, profile, leaderboards, updates
-  duel.css          Duels & Minigames, Card Switcher, Coinflip
+  duel.css          Duels & Minigames: Card Switcher, Coinflip, Binder Maker
   modal.css         Modal window, card details, pack reveal
 
 js/                 Loaded in this order (see the bottom of index.html)
@@ -34,6 +34,7 @@ js/                 Loaded in this order (see the bottom of index.html)
   duel.js           Duels & Minigames page, bot duels
   switcher.js       Card Switcher minigame
   coinflip.js       Coinflip minigame
+  bindermaker.js    Binder Maker minigame and Bindermaker level
   views.js          Every screen, the header and the menu
   main.js           Actions, events and start-up
 

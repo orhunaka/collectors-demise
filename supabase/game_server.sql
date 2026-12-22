@@ -63,7 +63,15 @@ alter table game.bots    enable row level security;
 alter table game.players enable row level security;
 alter table game.copies  enable row level security;
 alter table game.quests  enable row level security;
+-- Binder Maker: the binder a player is arranging right now, and when the next one is ready
+create table if not exists game.binders (
+  user_id    uuid primary key references game.players (user_id) on delete cascade,
+  cards      int[],
+  started_at timestamptz,
+  ready_at   timestamptz not null default now());
+
 alter table game.duels   enable row level security;
+alter table game.binders enable row level security;
 revoke all on all tables in schema game from public;
 revoke all on all sequences in schema game from public;
 
@@ -297,22 +305,34 @@ create or replace function game.player_score(u uuid) returns int language sql st
         + coalesce((select sum(150 * game.set_pts(el.set_idx)) from el
                      where el.cnt = (select count(*) from game.cards k2 where k2.set_idx = el.set_idx and k2.element = el.element)), 0))::int $$;
 
--- Coins per hour: 100, plus 5 per different card found, plus 1 per 10 collection score.
--- Income builds up for at most 8 hours while the player is away.
+-- Bindermaker level: 1 + binders made, up to 20. Levels 1-9 arrange 10 cards, 10-20 arrange 20.
+create or replace function game.bm_level(u uuid) returns int language sql stable set search_path = '' as $$
+  select least(20, 1 + coalesce((select (stats ->> 'bm')::int from game.players where user_id = u), 0)) $$;
+create or replace function game.bm_size(p_level int) returns int language sql immutable set search_path = '' as $$
+  select case when p_level >= 10 then 20 else 10 end $$;
+create or replace function game.bm_reward(p_level int) returns int language sql immutable set search_path = '' as $$
+  select 2 * game.bm_size(p_level) + 5 * p_level $$;
+
+-- Coins per hour: 100, plus 5 per different card found, plus 1 per 10 collection score,
+-- then +5% for each Bindermaker level above 1.
+-- Income builds up while the player is away for 8 hours, plus 15 minutes per Bindermaker level above 1.
 create or replace function game.income(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('base', 100, 'cards', x.cards, 'fromCards', 5 * x.cards, 'score', x.score,
-                            'fromScore', x.score / 10, 'rate', 100 + 5 * x.cards + x.score / 10, 'capH', 8)
+                            'fromScore', x.score / 10, 'bmLevel', x.l, 'bmPct', 5 * (x.l - 1),
+                            'rate', floor((100 + 5 * x.cards + x.score / 10) * (1 + 0.05 * (x.l - 1)))::int,
+                            'capH', 8 + 0.25 * (x.l - 1))
     from (select (select count(distinct card_id) from game.copies where user_id = u)::int cards,
-                 game.player_score(u) score) x $$;
+                 game.player_score(u) score, game.bm_level(u) l) x $$;
 
 -- Adds the coins earned since the last collection. Keeps unspent fractions of a coin for next time.
 create or replace function game.collect_income(u uuid) returns int language plpgsql set search_path = '' as $$
-declare pl game.players; v_rate int; v_from timestamptz; v_got int;
+declare pl game.players; v_inc jsonb; v_rate int; v_from timestamptz; v_got int;
 begin
   select * into pl from game.players where user_id = u for update;
   if not found then return 0; end if;
-  v_rate := (game.income(u) ->> 'rate')::int;
-  v_from := greatest(pl.income_at, now() - interval '8 hours');
+  v_inc := game.income(u);
+  v_rate := (v_inc ->> 'rate')::int;
+  v_from := greatest(pl.income_at, now() - make_interval(secs => (v_inc ->> 'capH')::numeric * 3600));
   v_got := floor(v_rate * extract(epoch from (now() - v_from)) / 3600.0);
   if v_got <= 0 then
     if v_from <> pl.income_at then update game.players set income_at = v_from where user_id = u; end if;
@@ -332,6 +352,10 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'claimed', to_jsonb(p.claimed),
     'freeAt', (extract(epoch from p.free_at) * 1000)::bigint,
     'incomeAt', (extract(epoch from p.income_at) * 1000)::bigint,
+    'binder', (select jsonb_build_object('cards', to_jsonb(b.cards),
+        'startedAt', (extract(epoch from b.started_at) * 1000)::bigint,
+        'readyAt', (extract(epoch from b.ready_at) * 1000)::bigint)
+        from game.binders b where b.user_id = u),
     'income', game.income(u),
     'adsLeft', case when p.ads_day = current_date then greatest(0, 10 - p.ads_n) else 10 end,
     'cards', coalesce((select jsonb_object_agg(z.card_id::text, z.arr) from (
@@ -656,6 +680,7 @@ begin
   delete from game.copies where user_id = u;
   delete from game.quests where user_id = u;
   delete from game.duels  where user_id = u;
+  delete from game.binders where user_id = u;
   update game.players set coins = 500, packs = game.fresh_packs(), stats = '{}', claimed = '{}', free_at = now(), income_at = now()
   where user_id = u;
   perform game.fill_quests(u);
@@ -742,6 +767,47 @@ begin
   if v_win then perform game.stat_add(u, 'cfWon', 1); end if;
   perform game.stat_add(u, 'cfNet', case when v_win then p_bet else -p_bet end);
   return jsonb_build_object('state', game.state(u), 'result', v_res, 'win', v_win, 'bet', p_bet);
+end $$;
+
+-- ---------- Binder Maker minigame ----------
+-- Start (or resume) a binder: random cards from the sets this player has unlocked, shuffled.
+create or replace function public.cd_binder_start() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; b game.binders; v_n int; v_cards int[];
+begin
+  pl := game.lock_player(u);
+  select * into b from game.binders where user_id = u;
+  if found and b.cards is not null then return jsonb_build_object('state', game.state(u)); end if;
+  if found and b.ready_at > now() then
+    raise exception 'Your next binder is ready in % seconds.', ceil(extract(epoch from (b.ready_at - now())))::int; end if;
+  v_n := game.bm_size(game.bm_level(u));
+  select array_agg(z.id order by random()) into v_cards
+    from (select k.id from game.cards k where game.unlocked(u, k.set_idx) order by random() limit v_n) z;
+  insert into game.binders (user_id, cards, started_at, ready_at) values (u, v_cards, now(), now())
+  on conflict (user_id) do update set cards = excluded.cards, started_at = excluded.started_at;
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+-- Finish a binder: the cards must be in order (set, then card number), and not faster than 1 second a card.
+create or replace function public.cd_binder_finish(p_order int[]) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; b game.binders; v_sorted int[]; v_n int; v_lvl int; v_reward int;
+begin
+  pl := game.lock_player(u);
+  select * into b from game.binders where user_id = u for update;
+  if not found or b.cards is null then raise exception 'Start a binder first.'; end if;
+  v_n := array_length(b.cards, 1);
+  select array_agg(c order by c) into v_sorted from unnest(b.cards) c;
+  if p_order is null or p_order <> v_sorted then raise exception 'Those cards are not in order yet.'; end if;
+  if now() - b.started_at < make_interval(secs => v_n) then raise exception 'That was too fast. Take your time.'; end if;
+  v_lvl := game.bm_level(u);
+  v_reward := game.bm_reward(v_lvl);
+  perform game.collect_income(u); -- pay income earned so far at the old rate, before the level rises
+  update game.players set coins = coins + v_reward where user_id = u;
+  perform game.stat_add(u, 'bm', 1);
+  perform game.stat_add(u, 'bmCoins', v_reward);
+  update game.binders set cards = null, started_at = null, ready_at = now() + interval '2 minutes' where user_id = u;
+  return jsonb_build_object('state', game.state(u), 'reward', v_reward, 'level', game.bm_level(u), 'prevLevel', v_lvl);
 end $$;
 
 -- ---------- permissions ----------

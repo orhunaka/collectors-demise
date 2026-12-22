@@ -204,6 +204,10 @@ const A = {
   },
   cfquick: v => cfQuick(v),
   cfgo: () => flipGo(),
+  bmstart: () => bmStart(),
+  bmin: v => bmIn(v),
+  bmout: v => bmOut(v),
+  bmfinish: () => bmFinish(),
   swagain: () => {
     SW.tab = 'switch';
     closeModal();

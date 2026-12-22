@@ -1,9 +1,16 @@
-// Coin income: the binder earns coins every hour: 100, plus 5 per card found, plus 1 per 10 collection score.
+// Coin income: the binder earns coins every hour: 100, plus 5 per card found, plus 1 per 10 collection score,
+// then +5% per Bindermaker level above 1. While away it builds for 8 hours plus 15 minutes per level above 1.
 // When signed in, the server keeps the clock and pays out; offline play uses the same rules locally.
 'use strict';
 
 const INCOME = { base: 100, perCard: 5, perScore: 10, capH: 8, tickMs: 60 * 1000 };
 const HOUR = 3600 * 1000;
+// "12.75" hours reads as "12¾"
+const hrs = h => {
+  const w = Math.floor(h),
+    f = h - w;
+  return w + (f === 0.25 ? '¼' : f === 0.5 ? '½' : f === 0.75 ? '¾' : '');
+};
 
 // Rate and its parts. Online, the server sends these with every state update.
 function incomeInfo() {
@@ -11,27 +18,30 @@ function incomeInfo() {
   const cards = uniq(),
     sc = score(),
     fromCards = INCOME.perCard * cards,
-    fromScore = Math.floor(sc / INCOME.perScore);
+    fromScore = Math.floor(sc / INCOME.perScore),
+    l = bmLevel();
   return {
     base: INCOME.base,
     cards,
     fromCards,
     score: sc,
     fromScore,
-    rate: INCOME.base + fromCards + fromScore,
-    capH: INCOME.capH,
+    bmLevel: l,
+    bmPct: 5 * (l - 1),
+    rate: Math.floor((INCOME.base + fromCards + fromScore) * (1 + 0.05 * (l - 1))),
+    capH: INCOME.capH + 0.25 * (l - 1),
   };
 }
 
-// Offline payout. Keeps any fraction of a coin for next time, and caps time away at 8 hours.
+// Offline payout. Keeps any fraction of a coin for next time, and caps time away (8 hours and up).
 function collectLocal() {
   const now = Date.now(),
-    rate = incomeInfo().rate;
+    { rate, capH } = incomeInfo();
   if (!S.incomeAt) {
     S.incomeAt = now;
     return 0;
   }
-  const from = Math.min(now, Math.max(S.incomeAt, now - INCOME.capH * HOUR));
+  const from = Math.min(now, Math.max(S.incomeAt, now - capH * HOUR));
   const got = Math.floor((rate * (now - from)) / HOUR);
   S.incomeAt = got > 0 ? Math.min(now, from + (got * HOUR) / rate) : from;
   if (got > 0) {

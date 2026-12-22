@@ -356,6 +356,31 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '1.7',
+    date: '2026-12-22',
+    title: 'Binder Maker',
+    intro: 'A third minigame joins Duels & Minigames, and it makes your binder earn more.',
+    groups: [
+      [
+        'Binder Maker',
+        [
+          'File shuffled cards into a binder in order: by set, then by card number.',
+          'Cards come only from the sets you have unlocked.',
+          'Each finished binder pays coins and raises your Bindermaker level, up to level 20.',
+          'Levels 1 to 9 arrange 10 cards. From level 10, binders hold 20 cards and pay more.',
+          'A fresh binder is ready every 2 minutes.',
+        ],
+      ],
+      [
+        'Income bonus',
+        [
+          'Each Bindermaker level above 1 adds 5% to your hourly coin income.',
+          'Each level also lets income keep building 15 minutes longer while you are away, up to 12¾ hours at level 20.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '1.6',
     date: '2026-12-22',
     title: 'Bigger hourly income',
