@@ -15,7 +15,8 @@ const FIFTY = {
 };
 // seenH / seenD: how many cards of each hand are already on the table (only new ones are dealt in).
 // back: whether the dealer's face-down card is on the table. anim: true while cards are still being dealt.
-let GF = { bet: 500, busy: false, seenH: 0, seenD: 0, back: false, anim: false, timers: [] };
+// act: the player just dealt, hit or stood (only then are cards dealt in). live: a hand was played this visit.
+let GF = { bet: 500, busy: false, seenH: 0, seenD: 0, back: false, anim: false, timers: [], act: false, live: false };
 const DEAL_GAP = 0.42; // seconds between cards
 
 const gfValue = x => Math.ceil(x.g / 5) + 3 * CARDS[x.id - 1].ri;
@@ -134,7 +135,10 @@ async function gfStand() {
   gfAfter();
 }
 function gfAfter() {
+  GF.act = true;
+  GF.live = true;
   render();
+  GF.act = false;
 }
 function gfBetInput(v) {
   GF.bet = Math.floor(+v || 0);
@@ -238,11 +242,8 @@ function gfRun(plan) {
 }
 
 function fiftyHTML() {
-  const ex = CARDS.find(c => c.name === 'Moonroot Elder') || CARDS.find(c => c.ri === 2);
-  const exX = { id: ex.id, g: 90 };
   const how = `<div class="panel swhow"><h3>Grim Fifty</h3><p style="margin:0">Get closer to <b>50</b> than the dealer without going over. Your hand is dealt from <b>your own binder</b>, and the dealer draws until it has 40 or more. A win pays 2×, exactly 50 pays 2.5×, and a tie gives your bet back.</p>
   <div class="gfhow"><div><b>Card points</b> = grade ÷ 5 (rounded up) + rarity bonus</div>
-  <div class="gfex"><span class="mute">Example: ${ex.name} (${cno(ex)}), grade 90</span><span>${gfBreak(exX)} <b class="gfgold">= ${gfValue(exX)}</b></span></div>
   <div class="gfrar">${RAR.map((r, i) => `<span class="r${r.k}"><b>${r.n}</b> ${RBONUS[i]}</span>`).join('')}</div></div></div>`;
   const owned = gfOwned();
   if (owned < FIFTY.minCards)
@@ -250,8 +251,16 @@ function fiftyHTML() {
       how +
       `<div class="panel" style="text-align:center"><p class="mute" style="margin:0">You need at least ${FIFTY.minCards} different cards to play. You have ${owned}. Open some packs first.</p></div>`
     );
-  const f = gfView(),
-    playing = f && !f.done;
+  let f = gfView();
+  // a hand that finished before this visit isn't replayed: start with an empty table
+  if (f && f.done && !GF.live) f = null;
+  const playing = f && !f.done;
+  if (f && !GF.act) {
+    // shown as it is (page load, coin tick, switching tabs): nothing is dealt in again
+    GF.seenH = f.hand.length;
+    GF.seenD = f.dealer.length;
+    GF.back = playing;
+  }
   let table;
   if (f) {
     const plan = gfPlan(f),
