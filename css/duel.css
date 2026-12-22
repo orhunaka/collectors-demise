@@ -808,14 +808,99 @@
   width: 92px;
   flex: none;
 }
+.gftable {
+  position: relative;
+  padding-right: 84px;
+}
+/* cards fly out of the deck in the corner, one at a time */
 .gfnew {
-  animation: gfdeal 0.45s both;
-  animation-delay: calc(var(--i) * 120ms);
+  animation: gfdeal 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.1) both;
+  animation-delay: var(--d, 0s);
 }
 @keyframes gfdeal {
   from {
     opacity: 0;
-    transform: translateY(-30px) rotate(-6deg) scale(0.9);
+    transform: translate(260px, -120px) rotate(18deg) scale(0.7);
+  }
+  40% {
+    opacity: 1;
+  }
+}
+.gfdeck {
+  position: absolute;
+  top: -6px;
+  right: 0;
+  width: 70px;
+  height: 98px;
+  pointer-events: none;
+}
+.gfdeck .gfback {
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 6px 14px #0009;
+}
+.gfdeck .gfback:nth-child(2) {
+  transform: translate(-3px, 3px) rotate(-3deg);
+}
+.gfdeck .gfback:nth-child(3) {
+  transform: translate(-6px, 6px) rotate(-6deg);
+}
+.gfdeck .gfback div {
+  font-size: 20px;
+}
+/* the dealer's hidden card turns over */
+.gfflip {
+  perspective: 600px;
+}
+.gfflip .gfin {
+  position: relative;
+  aspect-ratio: 5/7;
+  transform-style: preserve-3d;
+  animation: gfturn 0.55s ease-in-out both;
+  animation-delay: var(--f, 0s);
+}
+.gfflip .gffront,
+.gfflip .gfface {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.gfflip .gfface {
+  transform: rotateY(180deg);
+}
+@keyframes gfturn {
+  from {
+    transform: rotateY(0);
+  }
+  to {
+    transform: rotateY(180deg);
+  }
+}
+.gfsum {
+  white-space: nowrap;
+}
+.gfsum small {
+  font-size: 0.55em;
+  color: var(--mute);
+  margin-left: 2px;
+}
+.gfsum.tick {
+  animation: gftick 0.35s ease-out;
+}
+@keyframes gftick {
+  40% {
+    transform: scale(1.25);
+  }
+}
+/* the result waits for the last card */
+.gfres.gfwait {
+  animation: gfshow 0.45s both;
+  animation-delay: var(--d, 0s);
+}
+@keyframes gfshow {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
   }
 }
 .gfv {
@@ -924,6 +1009,13 @@
   .gfc {
     width: 66px;
   }
+  .gfdeck {
+    width: 50px;
+    height: 70px;
+  }
+  .gftable {
+    padding-right: 58px;
+  }
   .gfhand {
     gap: 8px;
   }
@@ -934,7 +1026,12 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gfnew {
+  .gfnew,
+  .gfres.gfwait,
+  .gfsum.tick {
     animation: none;
+  }
+  .gfflip .gfin {
+    animation-duration: 0.01s;
   }
 }
