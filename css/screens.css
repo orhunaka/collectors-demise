@@ -163,6 +163,24 @@
   flex-direction: column;
   gap: 12px;
 }
+/* line the cards up: picture, description, odds and buttons share rows across the shop */
+@supports (grid-template-rows: subgrid) {
+  .pack {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: 12px;
+    align-content: start;
+  }
+}
+.pack .prow {
+  margin-top: auto;
+  align-self: end;
+}
+.pack .prow button {
+  white-space: nowrap;
+  padding: 0 10px;
+}
 .pbox {
   aspect-ratio: 4/3;
   border-radius: 16px;
@@ -173,13 +191,19 @@
   display: flex;
   align-items: flex-end;
   padding: 14px;
+}
+/* only the artwork floats; the box, name and "owned" label stay put */
+.pack .pbox svg {
   animation: bob 4s ease-in-out infinite;
 }
-.pack:nth-child(2) .pbox {
+.pack:nth-child(2) .pbox svg {
   animation-delay: -1.3s;
 }
-.pack:nth-child(3) .pbox {
+.pack:nth-child(3) .pbox svg {
   animation-delay: -2.6s;
+}
+.stage .pbox svg {
+  animation: bob 4s ease-in-out infinite;
 }
 .pbox.s1 {
   background: radial-gradient(circle at 50% 40%, var(--c1) -60%, #07050f 75%);
@@ -209,9 +233,10 @@
 }
 .pbox svg {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  /* a little bigger than the box, so the floating artwork never shows its edge */
+  inset: -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
 }
 .pbox h3 {
   position: relative;
@@ -232,6 +257,7 @@
 .odds {
   display: flex;
   flex-wrap: wrap;
+  align-content: start;
   gap: 4px 12px;
   font-size: 13px;
   color: var(--mute);
@@ -1121,9 +1147,9 @@ button.trmini::after {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: shine 5s linear infinite;
+  animation: bdshine 5s linear infinite;
 }
-@keyframes shine {
+@keyframes bdshine {
   to {
     background-position: -200% 0;
   }
