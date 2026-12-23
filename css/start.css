@@ -7,7 +7,7 @@
   gap: 32px;
   max-width: 1140px;
   margin: auto;
-  padding: 40px 20px;
+  padding: calc(40px + env(safe-area-inset-top)) 20px calc(40px + env(safe-area-inset-bottom));
 }
 #start h1 {
   font-size: clamp(40px, 6.4vw, 70px);
