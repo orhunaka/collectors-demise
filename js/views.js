@@ -363,7 +363,7 @@ function vSettings() {
 // ---- leaderboards ----
 let LB = { data: {}, loading: false, err: null };
 const LBK = [
-  ['asc', 'Ascension'],
+  ['asc', 'Ascension Legacy'],
   ['score', 'Collection score'],
   ['cards', 'Cards found'],
   ['wins', 'Duel wins'],
@@ -402,7 +402,7 @@ async function loadLb() {
 function vLb() {
   const val = (kind, r) =>
     kind === 'asc'
-      ? `✦ ${r.asc || 0}`
+      ? `★ ${fmt(r.legacy || 0)} Legacy`
       : kind === 'cards'
         ? `${fmt(r.cards)} cards`
         : kind === 'wins'
@@ -444,7 +444,7 @@ function vLb() {
   return (
     head +
     `<div class="lbgrid">${LBK.map(board).join('')}</div>` +
-    `<p class="mute" style="font-size:13px;margin-top:16px">The top 3 collectors are shown on each board, by name only. The Ascension board ranks by Ascension level, then by collection score. Collection score counts every card you own by rarity and the grade of your best copy, plus set bonuses. Each Ascension level adds 10% to it, and every Ascension banks 20% of your score forever as Legacy.</p>`
+    `<p class="mute" style="font-size:13px;margin-top:16px">The top 3 collectors are shown on each board, by name only. The Ascension Legacy board ranks by the score banked forever through Ascension. Collection score counts every card you own by rarity and the grade of your best copy, plus set bonuses. Each Ascension level adds 10% to it, and every Ascension banks 20% of your score forever as Legacy.</p>`
   );
 }
 

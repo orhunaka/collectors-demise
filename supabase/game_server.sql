@@ -1778,19 +1778,19 @@ begin
           + coalesce((select sum(150 * game.set_pts(set_idx)) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0)
           + game.perf_bonus(pl.badges)) * (1 + 0.1 * pl.asc_level)) + pl.legacy)::int score,
            coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
-           coalesce((pl.stats ->> 'w')::int, 0) wins, pl.asc_level ascn
+           coalesce((pl.stats ->> 'w')::int, 0) wins, pl.asc_level ascn, pl.legacy lgc
       from game.players pl),
   ranked as (
-    select sc.*, rank() over (order by case v_kind when 'cards' then cards when 'wins' then wins when 'asc' then ascn else score end desc,
-                                case when v_kind = 'asc' then score end desc nulls last) rk
+    select sc.*, rank() over (order by case v_kind when 'cards' then cards when 'wins' then wins when 'asc' then lgc else score end desc,
+                                case when v_kind = 'asc' then ascn end desc nulls last) rk
       from sc)
   select jsonb_build_object(
     'kind', v_kind,
     'total', (select count(*) from sc),
     'top', coalesce((select jsonb_agg(jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards,
-              'wins', wins, 'asc', ascn, 'me', user_id = u) order by rk, name)
+              'wins', wins, 'asc', ascn, 'legacy', lgc, 'me', user_id = u) order by rk, name)
             from (select * from ranked order by rk, name limit 3) t), '[]'::jsonb),
-    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'wins', wins, 'asc', ascn)
+    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'wins', wins, 'asc', ascn, 'legacy', lgc)
              from ranked where user_id = u))
   into v;
   return v;
