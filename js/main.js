@@ -214,6 +214,12 @@ const A = {
   ascgo: () => ascGo(),
   chatroom: v => chatOpen(v),
   delaccask: () => deleteAccountModal(),
+  chatmenu: v => chatMenu(v),
+  chatreport: v => chatReport(v),
+  chatblock: v => chatBlock(v),
+  blocked: () => blockedModal(),
+  unblock: v => unblock(v),
+  wfilter: (v, el) => setFilter(el.checked),
   delacc: () => deleteAccount(),
   retryonline: () => {
     if (navigator.onLine) {

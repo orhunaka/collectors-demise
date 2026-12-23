@@ -22,7 +22,7 @@ const crURL = p =>
 
 // A design shown as a card: name, image, and "~" for rarity and grade
 function creatorCardHTML(d, img) {
-  return `<div class="card ccard"><div class="ctop"><span class="cn">${esc(d.name || 'Your card')}</span><span class="cno">C</span></div><div class="cart">${img || d.path ? `<img src="${img || crURL(d.path)}" alt="" loading="lazy">` : '<div class="cempty">Your image</div>'}</div><div class="cbot"><span class="crr">~</span><span class="cg">~</span></div></div>`;
+  return `<div class="card ccard"><div class="ctop"><span class="cn">${esc(clean(d.name || 'Your card'))}</span><span class="cno">C</span></div><div class="cart">${img || d.path ? `<img src="${img || crURL(d.path)}" alt="" loading="lazy">` : '<div class="cempty">Your image</div>'}</div><div class="cbot"><span class="crr">~</span><span class="cg">~</span></div></div>`;
 }
 
 async function loadCreators() {

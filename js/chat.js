@@ -125,7 +125,7 @@ function chatLogHTML() {
   return list
     .map(
       m =>
-        `<div class="msg ${m.me ? 'mine' : ''}"><div class="mhead"><b>${esc(m.name)}</b>${m.asc ? ` <span class="ascmk">✦${m.asc}</span>` : ''}<span class="mute">${chatTime(m.at)}</span>${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${esc(m.body)}</div></div>`,
+        `<div class="msg ${m.me ? 'mine' : ''} ${m.hidden ? 'hiddenmsg' : ''}"><div class="mhead"><b>${esc(clean(m.name))}</b>${m.asc ? ` <span class="ascmk">✦${m.asc}</span>` : ''}<span class="mute">${chatTime(m.at)}${m.hidden ? ' · hidden by reports' : ''}</span>${m.me ? '' : `<button class="mdel" data-a="chatmenu" data-v="${m.id}" title="Report or block" aria-label="Report or block">⋯</button>`}${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${esc(clean(m.body))}</div></div>`,
     )
     .join('');
 }
@@ -136,7 +136,7 @@ function chatRoomsHTML() {
   return `<button class="croom ${CHAT.room ? '' : 'on'}" data-a="chatroom" data-v=""><span class="crdot glob"></span>Everyone</button>${fr
     .map(
       f =>
-        `<button class="croom ${CHAT.room === f.code ? 'on' : ''}" data-a="chatroom" data-v="${f.code}"><span class="crdot"></span>${esc(f.name)}${un[f.code] ? `<span class="crbd">${un[f.code]}</span>` : ''}</button>`,
+        `<button class="croom ${CHAT.room === f.code ? 'on' : ''}" data-a="chatroom" data-v="${f.code}"><span class="crdot"></span>${esc(clean(f.name))}${un[f.code] ? `<span class="crbd">${un[f.code]}</span>` : ''}</button>`,
     )
     .join('')}${fr.length ? '' : '<span class="mute crhint">Add friends to chat privately.</span>'}`;
 }
@@ -172,7 +172,8 @@ function vChat() {
       <div class="chatlog" id="chatlog">${chatLogHTML()}</div>
       <div class="chatbar"><input id="chatin" type="text" maxlength="300" autocomplete="off" placeholder="${CHAT.room ? 'Message your friend…' : 'Message everyone…'}" value="${esc(CHAT.draft[chatKey()] || '')}" aria-label="Message"><button class="gold" data-a="chatsend">Send</button></div>
     </div>
-  </div>`;
+  </div>
+  <p class="mute chatnote">Be kind. Tap ⋯ on a message to report it or block its writer. Chat follows the <a href="terms.html" target="_blank" rel="noopener">Terms of Use</a>.</p>`;
 }
 
 // Keep the message being typed when the page redraws

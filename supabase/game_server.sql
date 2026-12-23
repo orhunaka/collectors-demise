@@ -625,6 +625,27 @@ create table if not exists game.chat_reads (
   primary key (user_id, room));
 alter table game.chat enable row level security;
 alter table game.chat_reads enable row level security;
+-- reporting and blocking (App Store rule for apps where players talk to each other)
+alter table game.chat add column if not exists hidden boolean not null default false;  -- 3 reports hide a message
+create table if not exists game.chat_reports (
+  chat_id    bigint not null references game.chat (id) on delete cascade,
+  user_id    uuid not null references game.players (user_id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (chat_id, user_id));
+create table if not exists game.blocks (
+  user_id    uuid not null references game.players (user_id) on delete cascade,
+  blocked    uuid not null references game.players (user_id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, blocked),
+  check (user_id <> blocked));
+alter table game.chat_reports enable row level security;
+alter table game.blocks enable row level security;
+create or replace function game.blocked(u uuid, o uuid) returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from game.blocks where user_id = u and blocked = o) $$;
+-- what a player may see of a message: not hidden by reports, not reported by them, not from someone they blocked
+create or replace function game.chat_visible(c game.chat, u uuid) returns boolean language sql stable set search_path = '' as $$
+  select c.user_id = u or (not c.hidden and not game.blocked(u, c.user_id)
+         and not exists (select 1 from game.chat_reports r where r.chat_id = c.id and r.user_id = u)) $$;
 create or replace function game.dm_room(x uuid, y uuid) returns text language sql immutable set search_path = '' as $$
   select 'dm:' || least(x::text, y::text) || ':' || greatest(x::text, y::text) $$;
 -- unread private messages per friend code, e.g. {"K7Q2PX": 3}
@@ -634,7 +655,7 @@ create or replace function game.chat_unread(u uuid) returns jsonb language sql s
            where (f.a = u or f.b = u) and f.accepted_at is not null) fr
     cross join lateral (
       select count(*) n from game.chat c
-       where c.room = game.dm_room(u, fr.o) and c.user_id <> u
+       where c.room = game.dm_room(u, fr.o) and c.user_id <> u and game.chat_visible(c, u)
          and c.id > coalesce((select r.last_id from game.chat_reads r where r.user_id = u and r.room = c.room), 0)) x
     join game.players p on p.user_id = fr.o
    where x.n > 0 $$;
@@ -1510,7 +1531,8 @@ begin
     'submitted', exists (select 1 from game.designs where user_id = u and week = v_week),
     'designs', coalesce((select jsonb_agg(game.design_json(d, u) order by
                    (select count(*) from game.design_votes v where v.design_id = d.id) desc, d.created_at)
-                 from game.designs d where d.week = v_week and (not d.hidden or d.user_id = u)), '[]'::jsonb),
+                 from game.designs d where d.week = v_week and (not d.hidden or d.user_id = u)
+                  and not game.blocked(u, d.user_id)), '[]'::jsonb),
     'winner', (select game.design_json(d, u) from game.designs d where d.id = v_win),
     'won', exists (select 1 from game.creator_cards where user_id = u and design_id = v_win),
     'owned', coalesce((select jsonb_agg(game.design_json(d, u) || jsonb_build_object('at', (extract(epoch from c.at) * 1000)::bigint) order by c.at desc)
@@ -1771,11 +1793,12 @@ begin
   if coalesce(trim(p_to), '') = '' then return 'global'; end if;
   select user_id into o from game.players where friend_code = upper(trim(p_to));
   if o is null or not game.are_friends(u, o) then raise exception 'You can only message your friends.'; end if;
+  if game.blocked(u, o) or game.blocked(o, u) then raise exception 'You can''t message this player.'; end if;
   return game.dm_room(u, o);
 end $$;
 
 create or replace function game.chat_json(c game.chat, u uuid) returns jsonb language sql stable set search_path = '' as $$
-  select jsonb_build_object('id', c.id, 'name', p.name, 'asc', p.asc_level, 'me', c.user_id = u, 'body', c.body,
+  select jsonb_build_object('id', c.id, 'name', p.name, 'asc', p.asc_level, 'me', c.user_id = u, 'body', c.body, 'hidden', c.hidden,
                             'at', (extract(epoch from c.created_at) * 1000)::bigint)
     from game.players p where p.user_id = c.user_id $$;
 
@@ -1787,6 +1810,7 @@ begin
   v_room := game.chat_room(u, p_to);
   select coalesce(jsonb_agg(game.chat_json(m, u) order by m.id), '[]'::jsonb), max(m.id) into v, v_max
     from (select * from game.chat c where c.room = v_room and c.id > coalesce(p_after, 0)
+             and (game.chat_visible(c, u) or game.is_admin(u))
            order by c.id desc limit 60) m;
   if v_max is not null then
     insert into game.chat_reads (user_id, room, last_id) values (u, v_room, v_max)
@@ -1812,6 +1836,45 @@ begin
   insert into game.chat_reads (user_id, room, last_id) values (u, v_room, c.id)
   on conflict (user_id, room) do update set last_id = greatest(game.chat_reads.last_id, excluded.last_id);
   return jsonb_build_object('msg', game.chat_json(c, u));
+end $$;
+
+-- Report a message: it disappears for the reporter at once, and for everyone after 3 reports
+create or replace function public.cd_chat_report(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); c game.chat;
+begin
+  select * into c from game.chat where id = p_id;
+  if not found or (c.room <> 'global' and c.room not like '%' || u::text || '%') then raise exception 'Message not found.'; end if;
+  if c.user_id = u then raise exception 'You can''t report your own message.'; end if;
+  insert into game.chat_reports (chat_id, user_id) values (p_id, u) on conflict do nothing;
+  if (select count(*) from game.chat_reports where chat_id = p_id) >= 3 then
+    update game.chat set hidden = true where id = p_id; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Block the writer of a message: their messages and designs disappear for you, and private messages stop both ways
+create or replace function public.cd_chat_block(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); c game.chat;
+begin
+  select * into c from game.chat where id = p_id;
+  if not found or (c.room <> 'global' and c.room not like '%' || u::text || '%') then raise exception 'Message not found.'; end if;
+  if c.user_id = u then raise exception 'You can''t block yourself.'; end if;
+  insert into game.blocks (user_id, blocked) values (u, c.user_id) on conflict do nothing;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.cd_blocks() returns jsonb
+language sql security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('code', p.friend_code, 'name', p.name) order by b.created_at desc), '[]'::jsonb)
+    from game.blocks b join game.players p on p.user_id = b.blocked where b.user_id = game.me() $$;
+
+create or replace function public.cd_unblock(p_code text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me();
+begin
+  delete from game.blocks where user_id = u and blocked = (select user_id from game.players where friend_code = upper(trim(p_code)));
+  return public.cd_blocks();
 end $$;
 
 -- Admins can remove any message
@@ -1865,3 +1928,14 @@ revoke all on function game.dm_room(uuid, uuid) from public;
 revoke all on function game.chat_unread(uuid) from public;
 revoke all on function game.chat_room(uuid, text) from public;
 revoke all on function game.chat_json(game.chat, uuid) from public;
+
+revoke all on function public.cd_chat_report(bigint) from public, anon;
+revoke all on function public.cd_chat_block(bigint) from public, anon;
+revoke all on function public.cd_blocks() from public, anon;
+revoke all on function public.cd_unblock(text) from public, anon;
+grant execute on function public.cd_chat_report(bigint) to authenticated;
+grant execute on function public.cd_chat_block(bigint) to authenticated;
+grant execute on function public.cd_blocks() to authenticated;
+grant execute on function public.cd_unblock(text) to authenticated;
+revoke all on function game.blocked(uuid, uuid) from public;
+revoke all on function game.chat_visible(game.chat, uuid) from public;

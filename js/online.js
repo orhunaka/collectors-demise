@@ -116,6 +116,7 @@ function setAuthMode(m) {
   $('#tab-login').classList.toggle('on', m === 'login');
   $('#tab-reg').classList.toggle('on', m === 'reg');
   $('#aname').classList.toggle('hide', m !== 'reg');
+  $('#agree').classList.toggle('hide', m !== 'reg');
   $('#asub').textContent = m === 'reg' ? 'Create account' : 'Log in';
   $('#apass').setAttribute('autocomplete', m === 'reg' ? 'new-password' : 'current-password');
   $('#apass').placeholder = m === 'reg' ? 'Password (8+ characters)' : 'Password';

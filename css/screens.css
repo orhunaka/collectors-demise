@@ -2166,3 +2166,26 @@ button.danger {
   margin: 10px 0 6px;
   font-size: 24px;
 }
+
+/* Chat: report / block */
+.cmenu {
+  display: grid;
+  gap: 8px;
+}
+.msg.hiddenmsg {
+  opacity: 0.55;
+  border-style: dashed;
+}
+.chatnote {
+  font-size: 13px;
+  margin: 10px 2px 0;
+}
+.chatnote a,
+.agree a {
+  color: inherit;
+}
+.agree {
+  font-size: 12.5px;
+  line-height: 1.4;
+  margin: 2px 0 4px;
+}

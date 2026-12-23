@@ -32,13 +32,14 @@
     </form>
     <div class="err" id="serr"></div>
     <button id="cont" class="hide" data-a="cont"></button>
-    <p class="mute" style="font-size:13px;margin-top:22px"><a href="privacy.html" style="color:inherit">Privacy policy</a> · <a href="mailto:hello@collectorsdemise.com" style="color:inherit">hello@collectorsdemise.com</a></p>
+    <p class="mute" style="font-size:13px;margin-top:22px"><a href="terms.html" style="color:inherit">Terms of Use</a> · <a href="privacy.html" style="color:inherit">Privacy policy</a> · <a href="mailto:hello@collectorsdemise.com" style="color:inherit">hello@collectorsdemise.com</a></p>
     <div id="auth" class="hide">
       <div class="atabs" role="tablist"><button type="button" class="on" data-a="atab" data-v="login" id="tab-login">Log in</button><button type="button" data-a="atab" data-v="reg" id="tab-reg">Register</button></div>
       <form id="af">
         <input id="aname" class="regonly hide" maxlength="16" placeholder="Collector name" autocomplete="nickname" aria-label="Collector name">
         <input id="aemail" type="email" placeholder="Email" autocomplete="email" aria-label="Email" required>
         <input id="apass" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" minlength="8" required>
+        <p class="regonly hide mute agree" id="agree">By creating an account you agree to the <a href="terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. No tolerance for abusive or objectionable content.</p>
         <button class="pri" type="submit" id="asub">Log in</button>
       </form>
       <button type="button" class="link" data-a="forgot" id="forgot">Forgot password?</button>

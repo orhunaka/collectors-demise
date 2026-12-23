@@ -116,3 +116,155 @@ async function deleteAccount() {
   setAuthMode('login');
   aMsg('', 'Your account and all of its data have been deleted.');
 }
+
+// ---- offensive-word filter ----
+// On by default in the iOS app (App Store rule for apps where players post and chat), off on the website.
+// It only changes what you see; it can be switched in Settings.
+const FILTER = {
+  on: (() => {
+    try {
+      const v = localStorage.getItem('cd-filter');
+      return v ? v === 'on' : IN_APP();
+    } catch (e) {
+      return IN_APP();
+    }
+  })(),
+};
+// Word starts that are always offensive, and short words that are only offensive on their own
+// (so ordinary words that merely begin the same way are left alone).
+const BAD_STEMS = [
+  'fuck',
+  'motherf',
+  'shit',
+  'bullshit',
+  'bitch',
+  'cunt',
+  'asshole',
+  'dickhead',
+  'bastard',
+  'whore',
+  'slut',
+  'nigg',
+  'faggot',
+  'retard',
+  'pussy',
+  'cock',
+  'wank',
+  'twat',
+  'jerkoff',
+  'orospu',
+  'siktir',
+  'sikerim',
+  'sikeyim',
+  'sikik',
+  'yarrak',
+  'yarak',
+  'amına',
+  'amina',
+  'amcık',
+  'amcik',
+  'pezevenk',
+  'kahpe',
+  'ibne',
+  'gavat',
+  'kaltak',
+  'yavşak',
+  'yavsak',
+  'şerefsiz',
+  'serefsiz',
+  'puşt',
+  'pust',
+];
+const BAD_WORDS = [
+  'fag',
+  'dick',
+  'ass',
+  'piç',
+  'göt',
+  'amk',
+  'aq',
+  'oç',
+  'sik',
+  'mk',
+  'mq',
+  'sg',
+  'stfu',
+  'wtf',
+];
+const BAD_RE = new RegExp(
+  `(^|[^\\p{L}])((?:${BAD_STEMS.join('|')})\\p{L}*|(?:${BAD_WORDS.join('|')})(?![\\p{L}]))`,
+  'giu',
+);
+const clean = t =>
+  FILTER.on
+    ? String(t).replace(BAD_RE, (m, pre, w) => pre + w[0] + '•'.repeat(Math.max(1, w.length - 1)))
+    : String(t);
+function setFilter(on) {
+  FILTER.on = on;
+  try {
+    localStorage.setItem('cd-filter', on ? 'on' : 'off');
+  } catch (e) {}
+  render();
+}
+
+// ---- report / block in chat ----
+function chatMenu(id) {
+  const m = (CHAT.msgs[chatKey()] || []).find(x => x.id === +id);
+  if (!m) return;
+  modal(`<div class="delacc"><h2>${esc(clean(m.name))}</h2><p class="mute" style="margin-top:0">"${esc(clean(m.body)).slice(0, 140)}"</p>
+  <div class="cmenu"><button data-a="chatreport" data-v="${m.id}">Report message</button><button class="danger" data-a="chatblock" data-v="${m.id}">Block ${esc(clean(m.name))}</button><button data-a="close">Cancel</button></div>
+  <p class="mute" style="font-size:13px;margin:12px 0 0">Reported messages disappear for you right away and are reviewed. Blocking hides all of this player's messages and designs from you, and stops private messages between you.</p></div>`);
+}
+function chatReset() {
+  CHAT.msgs = {};
+  CHAT.last = {};
+}
+async function chatReport(id) {
+  try {
+    await srv('cd_chat_report', { p_id: +id });
+    closeModal();
+    const k = chatKey();
+    CHAT.msgs[k] = (CHAT.msgs[k] || []).filter(m => m.id !== +id);
+    chatPaint();
+    toast('Thanks. The message was reported and hidden for you.');
+  } catch (e) {
+    toast(authErrText(e));
+  }
+}
+async function chatBlock(id) {
+  try {
+    await srv('cd_chat_block', { p_id: +id });
+    closeModal();
+    chatReset();
+    chatFetch();
+    if (typeof CR !== 'undefined') CR.data = null;
+    toast('Player blocked. You can unblock them in Settings.');
+  } catch (e) {
+    toast(authErrText(e));
+  }
+}
+async function blockedModal() {
+  let list = [];
+  try {
+    list = await srv('cd_blocks');
+  } catch (e) {
+    return toast(authErrText(e));
+  }
+  modal(
+    `<div class="delacc"><h2>Blocked players</h2>${
+      list.length
+        ? `<div class="rows">${list.map(b => `<div class="row"><div><b>${esc(b.name)}</b></div><button data-a="unblock" data-v="${b.code}">Unblock</button></div>`).join('')}</div>`
+        : '<p class="mute">You haven\'t blocked anyone.</p>'
+    }<div class="prow" style="margin-top:14px"><button data-a="close">Close</button></div></div>`,
+  );
+}
+async function unblock(code) {
+  try {
+    await srv('cd_unblock', { p_code: code });
+    chatReset();
+    if (typeof CR !== 'undefined') CR.data = null;
+    blockedModal();
+  } catch (e) {
+    toast(authErrText(e));
+  }
+}
