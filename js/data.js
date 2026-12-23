@@ -204,7 +204,7 @@ Soul Collector|void|E|Keeps one of every kind.
 Hellforge Wyrm|ember|L|Its breath reforges the dead.
 Drowned King|tide|L|Rules everything the sea has taken.
 Catacomb Titan|stone|L|The city above sleeps on its back.
-Collector's Demise|void|M|Every collection ends with it.`,
+Requiem Sovereign|void|M|Every requiem is sung in its name.`,
 ];
 const CARDS = [];
 RAW.forEach((txt, si) =>
