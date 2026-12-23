@@ -1946,3 +1946,146 @@ button.trmini::after {
   font-size: 13px;
   line-height: 1.35;
 }
+
+/* Chat */
+.chatwrap {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.chatrooms {
+  display: grid;
+  gap: 6px;
+}
+.croom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.croom.on {
+  border-color: #b8a4ff;
+  background: rgba(184, 164, 255, 0.14);
+}
+.croom .crbd {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #ff3b5c;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+.crdot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #7d6f97;
+}
+.crdot.glob {
+  background: #3ddc84;
+}
+.crhint {
+  font-size: 13px;
+  padding: 4px 6px;
+}
+.chatbox {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: min(68vh, 640px);
+  height: min(68dvh, 640px);
+  padding: 0;
+  overflow: hidden;
+}
+.chatlog {
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overscroll-behavior: contain;
+}
+.chatempty {
+  margin: auto;
+  text-align: center;
+}
+.msg {
+  max-width: 82%;
+  align-self: flex-start;
+  padding: 9px 13px;
+  border-radius: 16px 16px 16px 4px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+}
+.msg.mine {
+  align-self: flex-end;
+  border-radius: 16px 16px 4px 16px;
+  background: rgba(184, 164, 255, 0.16);
+  border-color: rgba(184, 164, 255, 0.35);
+}
+.mhead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+.mhead .mute {
+  font-size: 12px;
+}
+.mbody {
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mdel {
+  margin-left: auto;
+  padding: 0 7px;
+  min-height: 0;
+  line-height: 1.4;
+  font-size: 14px;
+  border-radius: 8px;
+}
+.chatbar {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.15);
+}
+.chatbar input {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 700px) {
+  .chatwrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chatrooms {
+    display: flex;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 2px;
+  }
+  .croom {
+    flex: none;
+    max-width: 180px;
+  }
+  .chatbox {
+    height: calc(100vh - 250px);
+    height: calc(100dvh - 250px);
+    min-height: 320px;
+  }
+}

@@ -212,6 +212,9 @@ const A = {
     render();
   },
   ascgo: () => ascGo(),
+  chatroom: v => chatOpen(v),
+  chatsend: () => chatSend(),
+  chatdel: v => chatDelete(v),
   upsel: v => upPick(v),
   uppg: v => {
     UP.pg = +v;
@@ -323,6 +326,7 @@ const A = {
   logout: async () => {
     try {
       presenceLeave();
+      chatLeave();
       await CLOUD.sb.auth.signOut();
     } catch (e) {}
     CLOUD.user = null;

@@ -607,6 +607,38 @@ begin
   return v_got;
 end $$;
 
+-- ---------- chat (tables; the chat functions are in the chat section further down) ----------
+-- room is 'global' for the public room, or 'dm:<uuid>:<uuid>' (lower id first) for two friends.
+create table if not exists game.chat (
+  id         bigint generated always as identity primary key,
+  room       text not null,
+  user_id    uuid not null references game.players (user_id) on delete cascade,
+  body       text not null check (char_length(body) between 1 and 300),
+  created_at timestamptz not null default now());
+create index if not exists chat_room on game.chat (room, id desc);
+create index if not exists chat_user on game.chat (user_id, created_at desc);
+-- the last message each player has seen in each room, for unread counts
+create table if not exists game.chat_reads (
+  user_id uuid not null references game.players (user_id) on delete cascade,
+  room    text not null,
+  last_id bigint not null default 0,
+  primary key (user_id, room));
+alter table game.chat enable row level security;
+alter table game.chat_reads enable row level security;
+create or replace function game.dm_room(x uuid, y uuid) returns text language sql immutable set search_path = '' as $$
+  select 'dm:' || least(x::text, y::text) || ':' || greatest(x::text, y::text) $$;
+-- unread private messages per friend code, e.g. {"K7Q2PX": 3}
+create or replace function game.chat_unread(u uuid) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_object_agg(p.friend_code, x.n), '{}'::jsonb)
+    from (select case when f.a = u then f.b else f.a end o from game.friends f
+           where (f.a = u or f.b = u) and f.accepted_at is not null) fr
+    cross join lateral (
+      select count(*) n from game.chat c
+       where c.room = game.dm_room(u, fr.o) and c.user_id <> u
+         and c.id > coalesce((select r.last_id from game.chat_reads r where r.user_id = u and r.room = c.room), 0)) x
+    join game.players p on p.user_id = fr.o
+   where x.n > 0 $$;
+
 create or replace function game.state(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object(
     -- when this copy of the state was made (microseconds), so the game can ignore replies that arrive late
@@ -619,6 +651,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'friendCode', p.friend_code,
     'badges', p.badges,
     'asc', p.asc_level, 'perks', p.perks, 'ascOffer', game.asc_offer(u),
+    'chatUnread', game.chat_unread(u),
     'friendReqs', (select count(*) from game.friends f where f.b = u and f.accepted_at is null),
     'tradeReqs', (select count(*) from game.trades t where t.b = u),
     'binder', (select jsonb_build_object('cards', to_jsonb(b.cards),
@@ -1730,6 +1763,67 @@ do $$ begin
   if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_leaderboard(text) to authenticated; end if;
 end $$;
 
+-- ---------- chat ----------
+-- p_to: empty for the public room, or a friend's code for a private chat with them.
+create or replace function game.chat_room(u uuid, p_to text) returns text language plpgsql stable set search_path = '' as $$
+declare o uuid;
+begin
+  if coalesce(trim(p_to), '') = '' then return 'global'; end if;
+  select user_id into o from game.players where friend_code = upper(trim(p_to));
+  if o is null or not game.are_friends(u, o) then raise exception 'You can only message your friends.'; end if;
+  return game.dm_room(u, o);
+end $$;
+
+create or replace function game.chat_json(c game.chat, u uuid) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', c.id, 'name', p.name, 'asc', p.asc_level, 'me', c.user_id = u, 'body', c.body,
+                            'at', (extract(epoch from c.created_at) * 1000)::bigint)
+    from game.players p where p.user_id = c.user_id $$;
+
+-- Messages of a room: the last 60, or only the ones after p_after. Marks them as read.
+create or replace function public.cd_chat_get(p_to text default '', p_after bigint default 0) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_room text; v jsonb; v_max bigint;
+begin
+  v_room := game.chat_room(u, p_to);
+  select coalesce(jsonb_agg(game.chat_json(m, u) order by m.id), '[]'::jsonb), max(m.id) into v, v_max
+    from (select * from game.chat c where c.room = v_room and c.id > coalesce(p_after, 0)
+           order by c.id desc limit 60) m;
+  if v_max is not null then
+    insert into game.chat_reads (user_id, room, last_id) values (u, v_room, v_max)
+    on conflict (user_id, room) do update set last_id = greatest(game.chat_reads.last_id, excluded.last_id);
+  end if;
+  return jsonb_build_object('msgs', v, 'admin', game.is_admin(u), 'unread', game.chat_unread(u));
+end $$;
+
+create or replace function public.cd_chat_send(p_to text, p_body text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_room text; v_body text := trim(coalesce(p_body, '')); c game.chat;
+begin
+  perform game.lock_player(u);
+  v_room := game.chat_room(u, p_to);
+  if v_body = '' then raise exception 'Write a message first.'; end if;
+  if char_length(v_body) > 300 then raise exception 'Messages can be up to 300 characters.'; end if;
+  -- flood guard: at most 5 messages in 10 seconds and 30 in a minute
+  if (select count(*) from game.chat where user_id = u and created_at > now() - interval '10 seconds') >= 5
+     or (select count(*) from game.chat where user_id = u and created_at > now() - interval '1 minute') >= 30 then
+    raise exception 'You are sending messages too fast. Wait a moment.';
+  end if;
+  insert into game.chat (room, user_id, body) values (v_room, u, v_body) returning * into c;
+  insert into game.chat_reads (user_id, room, last_id) values (u, v_room, c.id)
+  on conflict (user_id, room) do update set last_id = greatest(game.chat_reads.last_id, excluded.last_id);
+  return jsonb_build_object('msg', game.chat_json(c, u));
+end $$;
+
+-- Admins can remove any message
+create or replace function public.cd_chat_delete(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me();
+begin
+  if not game.is_admin(u) then raise exception 'Only admins can delete messages.'; end if;
+  delete from game.chat where id = p_id;
+  return jsonb_build_object('ok', true);
+end $$;
+
 -- ---------- Gametester badge during early access ----------
 -- Every new player gets the Gametester badge while the game is in early access.
 -- At full launch, make game.tester_open() return false: new players stop getting it, everyone keeps theirs.
@@ -1745,3 +1839,14 @@ drop trigger if exists give_tester on game.players;
 create trigger give_tester before insert on game.players for each row execute function game.give_tester();
 revoke all on function game.tester_open() from public;
 revoke all on function game.give_tester() from public;
+
+revoke all on function public.cd_chat_get(text, bigint) from public, anon;
+revoke all on function public.cd_chat_send(text, text) from public, anon;
+revoke all on function public.cd_chat_delete(bigint) from public, anon;
+grant execute on function public.cd_chat_get(text, bigint) to authenticated;
+grant execute on function public.cd_chat_send(text, text) to authenticated;
+grant execute on function public.cd_chat_delete(bigint) to authenticated;
+revoke all on function game.dm_room(uuid, uuid) from public;
+revoke all on function game.chat_unread(uuid) from public;
+revoke all on function game.chat_room(uuid, text) from public;
+revoke all on function game.chat_json(game.chat, uuid) from public;

@@ -55,6 +55,11 @@ const MENU = [
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/></svg>',
   ],
   [
+    'chat',
+    'Chat',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>',
+  ],
+  [
     'updates',
     'Updates',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/></svg>',
@@ -132,6 +137,7 @@ function header() {
     packs: Object.values(S.packs).reduce((a, b) => a + b, 0) + (Date.now() >= S.freeAt ? 1 : 0),
     friends: ONLINE() ? (S.friendReqs || 0) + (S.tradeReqs || 0) : 0,
     asc: ascReady() && ascOffer().length ? '✦' : 0,
+    chat: ONLINE() ? chatUnread() : 0,
   };
   // only redraw the menu when it changed, so its slide-in animation doesn't replay every minute
   const menu = menuHTML(bd);
@@ -455,6 +461,10 @@ function render(anim) {
   if (!S) return;
   header();
   const v = $('#view');
+  // keep the cursor where it was if a redraw happens while typing (chat, friend code…)
+  const fe = document.activeElement,
+    fid = fe && fe.id && v.contains(fe) ? fe.id : null,
+    fsel = fid && fe.selectionStart != null ? [fe.selectionStart, fe.selectionEnd] : null;
   v.innerHTML = (
     {
       col: vCol,
@@ -468,6 +478,7 @@ function render(anim) {
       settings: vSettings,
       lb: vLb,
       friends: vFriends,
+      chat: vChat,
       create: vCreate,
       updates: vUpdates,
     }[view] || vCol
@@ -490,6 +501,13 @@ function render(anim) {
     c && countUp(c, +c.dataset.to, 150, 800);
   }
   if (D && view === 'duel') D.dealt = true;
+  if (fid) {
+    const ne = document.getElementById(fid);
+    if (ne) {
+      ne.focus({ preventScroll: true });
+      if (fsel) ne.setSelectionRange(fsel[0], fsel[1]);
+    }
+  }
 }
 
 function detail(id) {

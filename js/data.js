@@ -356,6 +356,23 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '4.1',
+    date: '2026-12-23',
+    title: 'Chat',
+    intro: 'Talk to other collectors without leaving the game.',
+    groups: [
+      [
+        'Chat',
+        [
+          'A new Chat page in the menu, with a public room for every player.',
+          'Private chats with each of your friends. Pick a friend from the list to start one.',
+          'New messages appear live, and unread private messages show as a count on the menu.',
+          'Ascended players show their ✦ level next to their name.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '4.0',
     date: '2026-12-23',
     title: 'Ascension',

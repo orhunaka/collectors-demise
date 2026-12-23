@@ -1,0 +1,191 @@
+// Chat: a public room for every player plus private chats between friends.
+// Messages are stored on the server (cd_chat_get / cd_chat_send). New messages arrive live: the sender
+// broadcasts a small "something new" ping on a shared Realtime channel, and anyone it concerns fetches it.
+// The ping holds no text, so private messages are only ever read through the server, which checks friendship.
+'use strict';
+
+// room: '' for the public room, or a friend's code. msgs/last are kept per room key.
+let CHAT = {
+  room: '',
+  msgs: {},
+  last: {},
+  loading: false,
+  admin: false,
+  draft: {},
+  sending: false,
+  ch: null,
+};
+const chatKey = () => CHAT.room || 'global';
+const chatUnread = () => Object.values((S && S.chatUnread) || {}).reduce((a, b) => a + b, 0);
+
+function chatJoin() {
+  if (!CLOUD.sb || !CLOUD.user || CHAT.ch) return;
+  CHAT.ch = CLOUD.sb.channel('chat-pings', { config: { broadcast: { self: false } } });
+  CHAT.ch.on('broadcast', { event: 'msg' }, ({ payload }) => chatPing(payload || {})).subscribe();
+}
+function chatLeave() {
+  if (CHAT.ch && CLOUD.sb) CLOUD.sb.removeChannel(CHAT.ch).catch(() => {});
+  CHAT = { room: '', msgs: {}, last: {}, loading: false, admin: false, draft: {}, sending: false, ch: null };
+}
+
+function chatPing(p) {
+  if (!S) return;
+  const here = view === 'chat' && !document.hidden;
+  if (p.room === 'global') {
+    if (here && !CHAT.room) chatFetch();
+    return;
+  }
+  if (!p.to || p.to !== S.friendCode) return;
+  if (here && CHAT.room === p.from) return chatFetch();
+  S.chatUnread = S.chatUnread || {};
+  S.chatUnread[p.from] = (S.chatUnread[p.from] || 0) + 1;
+  if (view === 'chat') chatPaint();
+  else render();
+}
+
+async function chatFetch() {
+  if (!ONLINE() || CHAT.loading) return;
+  const key = chatKey(),
+    room = CHAT.room;
+  CHAT.loading = true;
+  try {
+    const res = await srv('cd_chat_get', { p_to: room, p_after: CHAT.last[key] || 0 });
+    const list = (CHAT.msgs[key] || []).concat(res.msgs || []).slice(-200);
+    CHAT.msgs[key] = list;
+    if (list.length) CHAT.last[key] = list[list.length - 1].id;
+    CHAT.admin = !!res.admin;
+    if (res.unread) S.chatUnread = res.unread;
+  } catch (e) {
+    CHAT.msgs[key] = CHAT.msgs[key] || [];
+    if (room) toast(authErrText(e));
+  }
+  CHAT.loading = false;
+  chatPaint();
+}
+
+async function chatSend() {
+  const box = $('#chatin');
+  const body = ((box && box.value) || '').trim();
+  if (!body || CHAT.sending) return;
+  CHAT.sending = true;
+  const key = chatKey(),
+    room = CHAT.room;
+  try {
+    const res = await srv('cd_chat_send', { p_to: room, p_body: body });
+    CHAT.draft[key] = '';
+    if (box) box.value = '';
+    // pull it (and anything sent meanwhile) in order, then tell the others
+    await chatFetch();
+    if (res.msg && CHAT.ch)
+      CHAT.ch
+        .send({
+          type: 'broadcast',
+          event: 'msg',
+          payload: room ? { to: room, from: S.friendCode } : { room: 'global' },
+        })
+        .catch(() => {});
+  } catch (e) {
+    toast(authErrText(e));
+  }
+  CHAT.sending = false;
+  $('#chatin')?.focus();
+}
+
+async function chatDelete(id) {
+  try {
+    await srv('cd_chat_delete', { p_id: +id });
+    const key = chatKey();
+    CHAT.msgs[key] = (CHAT.msgs[key] || []).filter(m => m.id !== +id);
+    chatPaint();
+  } catch (e) {
+    toast(authErrText(e));
+  }
+}
+
+function chatOpen(code) {
+  CHAT.room = code || '';
+  if (S.chatUnread && code) delete S.chatUnread[code];
+  render();
+  chatFetch();
+}
+
+const chatTime = at => {
+  const d = new Date(at),
+    t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString()
+    ? t
+    : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${t}`;
+};
+
+function chatLogHTML() {
+  const list = CHAT.msgs[chatKey()];
+  if (!list) return '<div class="chatempty mute">Loading messages…</div>';
+  if (!list.length)
+    return `<div class="chatempty mute">${CHAT.room ? 'No messages yet. Say hello!' : 'No messages yet. Be the first to say something!'}</div>`;
+  return list
+    .map(
+      m =>
+        `<div class="msg ${m.me ? 'mine' : ''}"><div class="mhead"><b>${esc(m.name)}</b>${m.asc ? ` <span class="ascmk">✦${m.asc}</span>` : ''}<span class="mute">${chatTime(m.at)}</span>${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${esc(m.body)}</div></div>`,
+    )
+    .join('');
+}
+
+function chatRoomsHTML() {
+  const fr = (FR.data && FR.data.friends) || [],
+    un = (S && S.chatUnread) || {};
+  return `<button class="croom ${CHAT.room ? '' : 'on'}" data-a="chatroom" data-v=""><span class="crdot glob"></span>Everyone</button>${fr
+    .map(
+      f =>
+        `<button class="croom ${CHAT.room === f.code ? 'on' : ''}" data-a="chatroom" data-v="${f.code}"><span class="crdot"></span>${esc(f.name)}${un[f.code] ? `<span class="crbd">${un[f.code]}</span>` : ''}</button>`,
+    )
+    .join('')}${fr.length ? '' : '<span class="mute crhint">Add friends to chat privately.</span>'}`;
+}
+
+// Update the chat in place, so typing isn't interrupted
+function chatPaint() {
+  if (view !== 'chat') return;
+  const log = $('#chatlog'),
+    rooms = $('#chatrooms');
+  if (!log) return;
+  const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  log.innerHTML = chatLogHTML();
+  if (rooms) rooms.innerHTML = chatRoomsHTML();
+  if (atEnd || !chatPaint.seen || chatPaint.seen !== chatKey()) log.scrollTop = log.scrollHeight;
+  chatPaint.seen = chatKey();
+}
+
+function vChat() {
+  if (!ONLINE())
+    return `<div class="vh"><h2>Chat</h2></div><div class="panel mute">Sign in to chat with other players.</div>`;
+  if (!FR.data && !FR.loading) setTimeout(() => loadFriends(), 0);
+  if (!CHAT.msgs[chatKey()] && !CHAT.loading) setTimeout(() => chatFetch(), 0);
+  setTimeout(() => {
+    const log = $('#chatlog');
+    if (log) log.scrollTop = log.scrollHeight;
+    chatPaint.seen = chatKey();
+  }, 0);
+  const fr = CHAT.room && FR.data && FR.data.friends.find(f => f.code === CHAT.room);
+  return `<div class="vh"><h2>Chat</h2><span class="mute">${CHAT.room ? `Private chat with ${esc(fr ? fr.name : 'a friend')}` : 'A public room for all players'}</span></div>
+  <div class="chatwrap">
+    <div class="chatrooms" id="chatrooms">${chatRoomsHTML()}</div>
+    <div class="panel chatbox">
+      <div class="chatlog" id="chatlog">${chatLogHTML()}</div>
+      <div class="chatbar"><input id="chatin" type="text" maxlength="300" autocomplete="off" placeholder="${CHAT.room ? 'Message your friend…' : 'Message everyone…'}" value="${esc(CHAT.draft[chatKey()] || '')}" aria-label="Message"><button class="gold" data-a="chatsend">Send</button></div>
+    </div>
+  </div>`;
+}
+
+// Keep the message being typed when the page redraws
+document.addEventListener('input', e => {
+  if (e.target.id === 'chatin') CHAT.draft[chatKey()] = e.target.value;
+});
+document.addEventListener('keydown', e => {
+  if (e.target.id === 'chatin' && e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    chatSend();
+  }
+});
+// A safety net in case a live ping was missed
+setInterval(() => {
+  if (view === 'chat' && ONLINE() && !document.hidden) chatFetch();
+}, 20000);

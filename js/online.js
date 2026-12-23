@@ -89,6 +89,8 @@ async function signedIn(user) {
     }
     enter();
     presenceJoin();
+    chatLeave();
+    chatJoin();
     setSync('Stored safely on the server');
     toast(
       fresh
