@@ -567,3 +567,7 @@ header .who b {
     padding: 6px 10px;
   }
 }
+/* Name and rank live on the Profile page; the header keeps only the three counters */
+header .who {
+  display: none !important;
+}
