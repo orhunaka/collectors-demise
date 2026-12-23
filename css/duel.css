@@ -1691,3 +1691,27 @@ button.dgslot.pc:not(:disabled):hover .card {
 .dgc.no small {
   opacity: 0.5;
 }
+.dgtrack i.guard {
+  position: relative;
+  border-color: rgba(255, 77, 109, 0.45);
+}
+.dgtrack i.guard::after {
+  content: '⚔';
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  font-size: 11px;
+  line-height: 1;
+  padding: 2px;
+  border-radius: 50%;
+  background: #2a1520;
+}
+.dgamb {
+  text-align: center;
+  font-size: 18px;
+  margin: 0 0 10px;
+  color: #ffb347;
+}
+.dgamb.guard {
+  color: #ff7a8a;
+}

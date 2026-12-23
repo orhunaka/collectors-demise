@@ -699,11 +699,12 @@ create or replace function game.dg_sum(a jsonb, b jsonb) returns jsonb language 
   select coalesce(jsonb_object_agg(k, v), '{}') from (
     select k, sum(v::int) v from (select key k, value v from jsonb_each_text(a)
                                   union all select key, value from jsonb_each_text(b)) x group by k) y $$;
--- Floors 1-9: always a monster path, plus one or two other kinds
+-- Floors 1-9: always a monster path, plus one or two other kinds. Floors 3, 6 and 9 are guard floors: monsters only.
 create or replace function game.dg_map() returns jsonb language plpgsql volatile set search_path = '' as $$
 declare v jsonb := '[]'; f int; o text[];
 begin
   for f in 1 .. 9 loop
+    if f % 3 = 0 then v := v || jsonb_build_array(jsonb_build_array('m')); continue; end if;
     select array_agg(k order by random()) into o from (
       select k from unnest(array['t','s','e']) k order by random() limit 1 + floor(random() * 2)::int) x;
     o := array['m'] || o;
@@ -1990,6 +1991,12 @@ begin
   elsif k = 't' then
     v_rw := jsonb_build_object('c', round((30 + 10 * d.floor) * game.dg_mult(d.tier))::int);
     if random() < 0.15 then v_rw := v_rw || jsonb_build_object((array['basic','premium','elite'])[least(d.tier, 2) + 1], 1); end if;
+    -- 30% of treasure is guarded: beat the monsters first, and the treasure comes with the win
+    if random() < 0.3 then
+      update game.dungeon set phase = 'fight', foes = game.dg_foes(d.floor, d.tier),
+             info = jsonb_build_object('node', 'm', 'ambush', true, 'trw', v_rw) where user_id = u;
+      return jsonb_build_object('state', game.state(u));
+    end if;
     perform game.give(u, v_rw);
     update game.dungeon set phase = 'rest', loot = game.dg_sum(loot, v_rw), info = jsonb_build_object('node', 't', 'rw', v_rw)
      where user_id = u;
@@ -2142,6 +2149,7 @@ begin
       perform game.stat_add(u, 'dgc' || least(d.tier, 2), 1);
     else
       v_rw := jsonb_build_object('c', round((15 + 6 * d.floor) * game.dg_mult(d.tier))::int);
+      if d.info ? 'trw' then v_rw := game.dg_sum(v_rw, d.info -> 'trw'); end if;
       perform game.give(u, v_rw);
       update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, loot = game.dg_sum(loot, v_rw),
              phase = 'rest', info = d.info || jsonb_build_object('rw', v_rw) where user_id = u;

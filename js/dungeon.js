@@ -54,7 +54,7 @@ const DG_RULE = {
 };
 const PATH = {
   m: ['⚔️', 'Monsters', 'Fight for coins'],
-  t: ['💰', 'Treasure', 'Coins, maybe a pack'],
+  t: ['💰', 'Treasure', 'Coins, maybe a pack. Sometimes guarded'],
   s: ['✨', 'Shrine', 'A blessing for this run'],
   e: ['❓', 'Event', 'A choice with a risk'],
 };
@@ -90,7 +90,9 @@ const dgDepthLocal = run => (S.dgo.best = Math.max(S.dgo.best, run.tier * 10 + r
 const alive = p => p.filter(x => x.hp > 0).length;
 function dgMap() {
   const m = [];
-  for (let f = 1; f <= 9; f++) m.push(shuffle(['m', ...shuffle(['t', 's', 'e']).slice(0, ri(1, 2))]));
+  // floors 3, 6 and 9 are guard floors: monsters only
+  for (let f = 1; f <= 9; f++)
+    m.push(f % 3 ? shuffle(['m', ...shuffle(['t', 's', 'e']).slice(0, ri(1, 2))]) : ['m']);
   return m;
 }
 function dgFoes(f, t) {
@@ -157,6 +159,15 @@ const LOCAL = {
     else if (k === 't') {
       const rw = { c: Math.round((30 + 10 * r.floor) * dgMult(r.tier)) };
       if (R() < 0.15) rw[['basic', 'premium', 'elite'][Math.min(r.tier, 2)]] = 1;
+      // 30% of treasure is guarded: the treasure comes with the win
+      if (R() < 0.3) {
+        Object.assign(r, {
+          phase: 'fight',
+          foes: dgFoes(r.floor, r.tier),
+          info: { node: 'm', ambush: true, trw: rw },
+        });
+        return;
+      }
       give(rw);
       addLoot(r, rw);
       Object.assign(r, { phase: 'rest', info: { node: 't', rw } });
@@ -299,6 +310,8 @@ const LOCAL = {
         dgStat('dgc' + Math.min(r.tier, 2));
       } else {
         const rw = { c: Math.round((15 + 6 * r.floor) * dgMult(r.tier)) };
+        const t = r.info && r.info.trw;
+        if (t) for (const k in t) rw[k] = (rw[k] || 0) + t[k];
         give(rw);
         addLoot(r, rw);
         Object.assign(r, { phase: 'rest', info: { ...r.info, rw } });
@@ -573,7 +586,7 @@ function runHTML(G, r) {
       r.buff ? `All cards +${r.buff}` : '',
       ...Object.entries(r.ebuf || {}).map(([k, v]) => `${EL[k].n} +${v}`),
     ].filter(Boolean);
-  const track = `<div class="dgtrack">${Array.from({ length: 10 }, (_, i) => `<i class="${i + 1 < r.floor || (i + 1 === r.floor && r.out === 'clear') ? 'done' : i + 1 === r.floor ? 'cur' : ''} ${i === 9 ? 'boss' : ''}">${i === 9 ? '☠' : i + 1}</i>`).join('')}</div>`;
+  const track = `<div class="dgtrack">${Array.from({ length: 10 }, (_, i) => `<i class="${i + 1 < r.floor || (i + 1 === r.floor && r.out === 'clear') ? 'done' : i + 1 === r.floor ? 'cur' : ''} ${i === 9 ? 'boss' : ''} ${i < 9 && r.map[i].length === 1 ? 'guard' : ''}" ${i < 9 && r.map[i].length === 1 ? 'title="Guard floor: monsters only"' : ''}>${i === 9 ? '☠' : i + 1}</i>`).join('')}</div>`;
   const head = `<div class="vh"><h2>${T} · floor ${r.floor}</h2><button data-a="dgleave" class="${DGU.leave ? 'arm' : ''}">${r.out ? 'Back to the Dungeon' : DGU.leave ? 'Tap again to leave' : 'Leave run'}</button></div>${track}
   <div class="dgbar"><span>💰 ${lootTxt(r.loot)}</span><span>☠ ${r.kills} defeated</span>${bufs.length ? `<span>✨ ${bufs.join(' · ')}</span>` : ''}</div>`;
   let body = '';
@@ -596,7 +609,7 @@ function runHTML(G, r) {
           `<div class="foe ${i === 0 ? 'front' : ''} ${f.boss ? 'boss' : ''}" style="--c1:${EL[f.el].c1};--c2:${EL[f.el].c2}">${foeArt(f.el, f.boss)}<b>${foeName(f)}</b><small>${EL[f.el].n} · ⚔ ${f.p}+</small>${hpPips(f.hp, f.mx)}${f.boss ? `<small class="rule">${DG_RULE[f.rule](f.el)}</small>` : ''}${i === 0 ? '<span class="fr">Next</span>' : ''}</div>`,
       )
       .join('')}</div>`;
-    body = `<div class="panel">${r.floor === 10 ? `<h3 style="margin:0 0 10px;font-size:18px">${BOSS_N[boss.el]}</h3>` : ''}${foes}${c ? clashHTML(r, c) : `<p class="mute dghint">Tap a card in your party to attack ${foeName(r.foes[0])}. ▲ element advantage · ▼ it has the advantage over you.</p>`}</div>`;
+    body = `<div class="panel">${r.floor === 10 ? `<h3 style="margin:0 0 10px;font-size:18px">${BOSS_N[boss.el]}</h3>` : r.info && r.info.ambush ? '<h3 class="dgamb">Ambush! The treasure is guarded.</h3>' : r.map[r.floor - 1].length === 1 ? '<h3 class="dgamb guard">Guard floor: there is no way around them.</h3>' : ''}${foes}${c ? clashHTML(r, c) : `<p class="mute dghint">Tap a card in your party to attack ${foeName(r.foes[0])}. ▲ element advantage · ▼ it has the advantage over you.</p>`}</div>`;
   } else if (r.phase === 'event') {
     const i = r.info,
       txt = {
@@ -644,7 +657,10 @@ function clashHTML(r, c, small) {
 
 function restTxt(r) {
   const i = r.info || {};
-  if (i.node === 'm') return `<h3>⚔️ Monsters defeated</h3><p>You earned ${rwTxt(i.rw || {})}.</p>`;
+  if (i.node === 'm')
+    return i.ambush
+      ? `<h3>💰 Guards defeated</h3><p>The treasure is yours: ${rwTxt(i.rw || {})}.</p>`
+      : `<h3>⚔️ Monsters defeated</h3><p>You earned ${rwTxt(i.rw || {})}.</p>`;
   if (i.node === 't') return `<h3>💰 Treasure</h3><p>You found ${rwTxt(i.rw || {})}.</p>`;
   if (i.node === 's')
     return `<h3>✨ Shrine</h3><p>${i.kind === 'heal' ? 'Your living cards are healed to full.' : i.kind === 'might' ? 'Every card gains +3 power for this run.' : `${EL[i.el].n} cards gain +8 power for this run.`}</p>`;
