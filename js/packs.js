@@ -16,6 +16,8 @@ function roll(gem) {
   const a = (R() + R() + R()) / 3;
   return Math.round(18 + 74 * a);
 }
+// Fine Grain: +2 grade per level on pulled cards, up to 99 (a 100 stays 100)
+const grain = g => (g >= 100 ? g : Math.min(99, g + 2 * perkLv('grain')));
 function packArt(k) {
   const P = PACKS[k],
     ti = TIERS.indexOf(P.tier);
@@ -77,10 +79,10 @@ function openLocal(k) {
   S.packs[k]--;
   const pool = r => CARDS.filter(c => c.set === P.set && c.ri === r);
   for (let i = 0; i < P.k; i++) {
-    let r = pickR(P.odds);
+    let r = pickR(luckOdds(P.odds));
     if (P.guar && i === P.k - 1 && r < P.guar && !pulls.some(p => p.c.ri >= P.guar)) r = P.guar;
     const c = pick(pool(r)),
-      g = roll(P.gem),
+      g = grain(roll(P.gem * (1 + 0.25 * perkLv('gem')))),
       pb = best(c.id);
     (S.cards[c.id] = S.cards[c.id] || []).push({ u: ++S.uid, g });
     const p = { c, g, isNew: pb == null, up: pb != null && g > pb };

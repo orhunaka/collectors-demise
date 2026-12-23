@@ -356,6 +356,43 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '4.0',
+    date: '2026-12-23',
+    title: 'Ascension',
+    intro: 'Finished every set? Start over, stronger. Give up your collection for a perk that lasts forever.',
+    groups: [
+      [
+        'Ascension',
+        [
+          'A new page in the menu. Once you own every card of Genesis, Eclipse and Requiem, you can ascend.',
+          'Ascending clears your cards and packs and resets your coins. The hunt starts again from the first pack.',
+          'You keep your badges, friends, stats, creator cards and every perk you have earned.',
+          'Each Ascension offers three perks to choose from. The offer is fixed until you ascend, so it cannot be re-rolled.',
+        ],
+      ],
+      [
+        'Perks',
+        [
+          'Golden Touch: more coins every hour.',
+          "Fortune's Favor: Rare and better cards turn up more often.",
+          'Fine Grain: every card you pull comes out with a higher grade.',
+          'Gem Hunter: a better chance of gem grades in packs.',
+          'Forge Mastery: a higher success chance in the Grade Forge.',
+          'Market Sense: duplicates sell for more.',
+          'Head Start: begin each Ascension with extra coins and Elite packs.',
+          'Perks stack. Pick the same one again to raise its level, up to its maximum.',
+        ],
+      ],
+      [
+        'Also new',
+        [
+          'Ascended badge, with its own holographic spotlight on your profile.',
+          'Your Ascension level shows as ✦ next to your name on the leaderboards and on friend cards.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '3.1',
     date: '2026-12-23',
     title: 'Grade Forge',

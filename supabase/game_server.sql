@@ -369,6 +369,30 @@ create or replace function game.friend_count(u uuid) returns int language sql st
 --   friend  made a friend · trade  completed a trade · upg  used the Grade Forge
 alter table game.players add column if not exists badges jsonb not null default '{}';
 
+-- Ascension level and perks (rules in the Ascension section below)
+alter table game.players add column if not exists asc_level int not null default 0;
+alter table game.players add column if not exists perks jsonb not null default '{}';
+
+create or replace function game.perk_max(k text) returns int language sql immutable set search_path = '' as $$
+  select case k when 'gold' then 4 when 'gem' then 4 when 'luck' then 5 when 'grain' then 5
+                when 'forge' then 5 when 'sense' then 5 when 'head' then 5 else 0 end $$;
+create or replace function game.perk(u uuid, k text) returns int language sql stable set search_path = '' as $$
+  select coalesce((select (perks ->> k)::int from game.players where user_id = u), 0) $$;
+-- The three perks offered for the next Ascension. Fixed for each level, so they can't be re-rolled.
+create or replace function game.asc_offer(u uuid) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(k order by h), '[]'::jsonb) from (
+    select k, md5(u::text || ':' || p.asc_level || ':' || k) h
+      from game.players p, unnest(array['gold','luck','grain','gem','forge','sense','head']) k
+     where p.user_id = u and coalesce((p.perks ->> k)::int, 0) < game.perk_max(k)
+     order by h limit 3) x $$;
+create or replace function game.asc_ready(u uuid) returns boolean language sql stable set search_path = '' as $$
+  select bool_and(game.uniq_in(u, s) >= (select count(*) from game.cards where set_idx = s)) from generate_series(0, 2) s $$;
+-- Pack odds with Fortune's Favor: Rare and better weigh 20% more per level
+create or replace function game.luck_odds(odds float8[], l int) returns float8[] language sql immutable set search_path = '' as $$
+  select array_agg(case when i >= 3 then o * (1 + 0.2 * l) else o end order by i)
+    from unnest(odds) with ordinality t(o, i) $$;
+
+
 create or replace function game.award_badges(u uuid) returns void language plpgsql set search_path = '' as $$
 declare pl game.players; v_new jsonb := '{}'; v_now jsonb := to_jsonb((extract(epoch from now()) * 1000)::bigint);
         k text; s int;
@@ -393,6 +417,7 @@ begin
       ('switch', coalesce((pl.stats ->> 'sw')::int, 0)), ('flip', coalesce((pl.stats ->> 'cf')::int, 0)),
       ('bm', coalesce((pl.stats ->> 'bm')::int, 0)), ('gf', coalesce((pl.stats ->> 'gf')::int, 0)),
       ('trade', coalesce((pl.stats ->> 'tr')::int, 0)), ('upg', coalesce((pl.stats ->> 'up')::int, 0)),
+      ('asc', coalesce((pl.stats ->> 'asc')::int, 0)),
       ('friend', game.friend_count(u))) x(k, n)
     where x.n > 0 and not pl.badges ? x.k loop
     v_new := v_new || jsonb_build_object(k, v_now);
@@ -550,12 +575,13 @@ create or replace function game.bm_reward(p_level int) returns int language sql 
 create or replace function game.income(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('base', 1000, 'cards', x.cards, 'fromCards', 50 * x.cards, 'score', x.score,
                             'fromScore', x.score, 'bmLevel', x.l, 'bmPct', 5 * (x.l - 1),
-                            'friends', x.f, 'friendPct', 10 * least(x.f, 10),
+                            'friends', x.f, 'friendPct', 10 * least(x.f, 10), 'ascPct', 25 * x.g,
                             'rate', floor((1000 + 50 * x.cards + x.score)
-                                          * (1 + 0.05 * (x.l - 1) + 0.10 * least(x.f, 10)))::int,
+                                          * (1 + 0.05 * (x.l - 1) + 0.10 * least(x.f, 10) + 0.25 * x.g))::int,
                             'capH', 8 + 0.25 * (x.l - 1))
     from (select (select count(distinct card_id) from game.copies where user_id = u)::int cards,
-                 game.player_score(u) score, game.bm_level(u) l, game.friend_count(u) f) x $$;
+                 game.player_score(u) score, game.bm_level(u) l, game.friend_count(u) f,
+                 game.perk(u, 'gold') g) x $$;
 
 -- Adds the coins earned since the last collection. Keeps unspent fractions of a coin for next time.
 create or replace function game.collect_income(u uuid) returns int language plpgsql set search_path = '' as $$
@@ -590,6 +616,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'incomeAt', (extract(epoch from p.income_at) * 1000)::bigint,
     'friendCode', p.friend_code,
     'badges', p.badges,
+    'asc', p.asc_level, 'perks', p.perks, 'ascOffer', game.asc_offer(u),
     'friendReqs', (select count(*) from game.friends f where f.b = u and f.accepted_at is null),
     'tradeReqs', (select count(*) from game.trades t where t.b = u),
     'binder', (select jsonb_build_object('cards', to_jsonb(b.cards),
@@ -687,12 +714,13 @@ begin
   update game.players set packs = jsonb_set(packs, array[p_pack], to_jsonb((packs ->> p_pack)::int - 1))
   where user_id = u;
   for i in 1 .. pk.k loop
-    r := game.pick_rarity(pk.odds);
+    r := game.pick_rarity(game.luck_odds(pk.odds, game.perk(u, 'luck')));
     if pk.guar is not null and i = pk.k and r < pk.guar and not v_guar then r := pk.guar; end if;
     if pk.guar is not null and r >= pk.guar then v_guar := true; end if;
     select c.id, c.element into v_card, v_el from game.cards c
      where c.set_idx = pk.set_idx and c.rarity = r order by random() limit 1;
-    g := game.roll_grade(pk.gem);
+    g := game.roll_grade(pk.gem * (1 + 0.25 * game.perk(u, 'gem')));
+    if g < 100 then g := least(99, g + 2 * game.perk(u, 'grain')); end if;
     select max(grade) into v_prev from game.copies where user_id = u and card_id = v_card;
     v_new := v_prev is null; v_up := v_prev is not null and g > v_prev;
     insert into game.copies (user_id, card_id, grade) values (u, v_card, g);
@@ -758,7 +786,7 @@ begin
   sel as (
     select c.id, c.card_id, c.grade from game.copies c
      where c.user_id = u and c.id = any(p_ids) and c.id not in (select id from best))
-  select coalesce(sum(game.value(card_id, grade)), 0)::int, count(*)::int, array_agg(id)
+  select round(coalesce(sum(game.value(card_id, grade)), 0) * (1 + 0.2 * game.perk(u, 'sense')))::int, count(*)::int, array_agg(id)
     into v_total, v_cnt, v_ids from sel;
   if v_cnt = 0 then raise exception 'There is nothing to sell. Your best copy of each card is always kept.'; end if;
   delete from game.copies where id = any(v_ids) and user_id = u;
@@ -1109,7 +1137,7 @@ create or replace function game.trade_json(t game.trades, u uuid) returns jsonb 
 -- What a friend can see about a player: name, code, score, cards found per set, duel record,
 -- Bindermaker level, best pull and coins an hour. Never the email.
 create or replace function game.friend_card(u uuid) returns jsonb language sql stable set search_path = '' as $$
-  select jsonb_build_object('name', p.name, 'code', p.friend_code, 'score', game.player_score(u),
+  select jsonb_build_object('name', p.name, 'code', p.friend_code, 'score', game.player_score(u), 'asc', p.asc_level,
     'sets', (select jsonb_agg(coalesce((select count(distinct c.card_id) from game.copies c
                 join game.cards k on k.id = c.card_id where c.user_id = u and k.set_idx = s), 0) order by s)
                from generate_series(0, 2) s),
@@ -1561,6 +1589,42 @@ begin
   return jsonb_build_object('won', v_ok, 'chance', round(v_chance * 100, 1), 'state', game.state(u)) || jsonb_build_object('creators', public.cd_creators());
 end $$;
 
+-- ---------- Ascension ----------
+-- With every card of all three sets owned, a player can ascend: their cards and packs are cleared and coins
+-- reset, and they pick one permanent perk out of three offered. Perks stack, up to each one's maximum level.
+--   gold   Golden Touch     +25% hourly coins per level (max 4)
+--   luck   Fortune's Favor  Rare and better cards turn up 20% more often per level (max 5)
+--   grain  Fine Grain       +2 grade on every card pulled from a pack, up to 99 (max 5)
+--   gem    Gem Hunter       +25% gem grade chance per level (max 4)
+--   forge  Forge Mastery    +4% Grade Forge success chance per level (max 5)
+--   sense  Market Sense     duplicates sell for 20% more per level (max 5)
+--   head   Head Start       each Ascension starts with 20,000 more coins and 1 more Elite pack per level (max 5)
+create or replace function public.cd_ascend(p_perk text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_head int;
+begin
+  pl := game.lock_player(u);
+  if not game.asc_ready(u) then raise exception 'Collect every card of all three sets to ascend.'; end if;
+  if not game.asc_offer(u) ? p_perk then raise exception 'That perk is not on offer.'; end if;
+  update game.players set perks = jsonb_set(perks, array[p_perk], to_jsonb(coalesce((perks ->> p_perk)::int, 0) + 1)),
+                          asc_level = asc_level + 1
+   where user_id = u;
+  v_head := game.perk(u, 'head');
+  -- the fresh start: cards, packs, open trades and games in progress go; badges, friends, stats and perks stay
+  delete from game.trades where a = u or b = u;
+  delete from game.fifty where user_id = u;
+  delete from game.duels where user_id = u;
+  delete from game.binders where user_id = u;
+  delete from game.copies where user_id = u;
+  update game.players
+     set coins = 500 + 20000 * v_head,
+         packs = jsonb_set(game.fresh_packs(), '{elite}', to_jsonb(v_head)),
+         claimed = '{}', free_at = now(), income_at = now()
+   where user_id = u;
+  perform game.stat_add(u, 'asc', 1);
+  return jsonb_build_object('state', game.state(u), 'perk', p_perk);
+end $$;
+
 -- ---------- grade upgrading (Grade Forge) ----------
 -- Upgrade the best copy of a card: costs coins plus one duplicate of the same card (the lowest-grade one).
 -- Success raises the grade; a miss can also lower it. The game shows the same odds (js/upgrade.js).
@@ -1584,7 +1648,7 @@ begin
   if pl.coins < v_cost then raise exception 'You need % coins for this upgrade.', v_cost; end if;
   delete from game.copies where id = d.id;
   update game.players set coins = coins - v_cost where user_id = u;
-  if random() < game.up_chance(b.grade) then
+  if random() < game.up_chance(b.grade) + 0.04 * game.perk(u, 'forge') then
     v_n := case when b.grade < 80 then 1 + floor(random() * 3) when b.grade < 90 then 1 + floor(random() * 2) else 1 end;
     v_g := least(100, b.grade + v_n); v_out := 'up';
   elsif random() < 0.4 then
@@ -1642,7 +1706,7 @@ begin
           + coalesce((select sum(150 * game.set_pts(set_idx)) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0)
           + game.perf_bonus(pl.badges))::int score,
            coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
-           coalesce((pl.stats ->> 'w')::int, 0) wins
+           coalesce((pl.stats ->> 'w')::int, 0) wins, pl.asc_level ascn
       from game.players pl),
   ranked as (
     select sc.*, rank() over (order by case v_kind when 'cards' then cards when 'wins' then wins else score end desc) rk
@@ -1651,9 +1715,9 @@ begin
     'kind', v_kind,
     'total', (select count(*) from sc),
     'top', coalesce((select jsonb_agg(jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards,
-              'wins', wins, 'me', user_id = u) order by rk, name)
+              'wins', wins, 'asc', ascn, 'me', user_id = u) order by rk, name)
             from (select * from ranked order by rk, name limit 3) t), '[]'::jsonb),
-    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'wins', wins)
+    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'wins', wins, 'asc', ascn)
              from ranked where user_id = u))
   into v;
   return v;

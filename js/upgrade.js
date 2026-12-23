@@ -5,6 +5,8 @@
 
 const UPG = { dropOnMiss: 0.4, minCost: 25, costPct: 0.4 };
 const upChance = g => (g >= 99 ? 0.1 : g >= 95 ? 0.2 : g >= 90 ? 0.3 : g >= 80 ? 0.45 : g >= 70 ? 0.6 : 0.75);
+// with Forge Mastery: +4% per level
+const upOdds = g => Math.min(1, upChance(g) + 0.04 * perkLv('forge'));
 const upGain = g => (g < 80 ? '+1 to +3' : g < 90 ? '+1 or +2' : '+1');
 const upLoss = g => (g < 90 ? '1 or 2' : '1');
 const upCost = (c, g) => Math.max(UPG.minCost, Math.round(value(c, g) * UPG.costPct));
@@ -27,7 +29,7 @@ function upLocal(c) {
   S.coins -= cost;
   let to = from,
     out = 'same';
-  if (Math.random() < upChance(from)) {
+  if (Math.random() < upOdds(from)) {
     const n =
       from < 80 ? 1 + Math.floor(Math.random() * 3) : from < 90 ? 1 + Math.floor(Math.random() * 2) : 1;
     to = Math.min(100, from + n);
@@ -82,7 +84,7 @@ function upPanel(c) {
   const g = best(c.id),
     dup = copies(c.id).length - 1,
     cost = upCost(c, g),
-    pc = Math.round(upChance(g) * 100),
+    pc = Math.round(upOdds(g) * 100),
     last = UP.last && UP.last.id === c.id ? UP.last : null,
     maxed = g >= 100;
   const res = last
@@ -124,7 +126,7 @@ function vForge() {
       .slice(pg.from, pg.to)
       .map((x, i) => {
         const g = best(x.id);
-        return `<div class="row ${x.id === UP.sel ? 'on' : ''}" style="--i:${Math.min(i, 20)}">${thumb(x)}<div><b>${x.name}</b><small>${RAR[x.ri].n} · Grade ${g} · ${copies(x.id).length - 1} dup · ${Math.round(upChance(g) * 100)}%</small></div><span class="v"><span class="coin"></span>${fmt(upCost(x, g))}</span><button data-a="upsel" data-v="${x.id}">${x.id === UP.sel ? 'Selected' : 'Select'}</button></div>`;
+        return `<div class="row ${x.id === UP.sel ? 'on' : ''}" style="--i:${Math.min(i, 20)}">${thumb(x)}<div><b>${x.name}</b><small>${RAR[x.ri].n} · Grade ${g} · ${copies(x.id).length - 1} dup · ${Math.round(upOdds(g) * 100)}%</small></div><span class="v"><span class="coin"></span>${fmt(upCost(x, g))}</span><button data-a="upsel" data-v="${x.id}">${x.id === UP.sel ? 'Selected' : 'Select'}</button></div>`;
       })
       .join('') ||
     '<div class="panel mute">No cards to upgrade yet. You need a duplicate of a card whose best copy is under 100.</div>'

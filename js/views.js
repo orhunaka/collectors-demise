@@ -35,6 +35,11 @@ const MENU = [
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11l5-3v4l-4 2v2H8v-2c-2 0-4-1-4-3z"/><path d="M9 15l-1 5M15 15l1 5M6 20h12"/></svg>',
   ],
   [
+    'asc',
+    'Ascension',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l3 6-3 3-3-3z"/><path d="M5 14l7 7 7-7"/><path d="M8 11l-3 3M16 11l3 3"/></svg>',
+  ],
+  [
     'lb',
     'Leaderboards',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg>',
@@ -126,6 +131,7 @@ function header() {
     ),
     packs: Object.values(S.packs).reduce((a, b) => a + b, 0) + (Date.now() >= S.freeAt ? 1 : 0),
     friends: ONLINE() ? (S.friendReqs || 0) + (S.tradeReqs || 0) : 0,
+    asc: ascReady() && ascOffer().length ? '✦' : 0,
   };
   // only redraw the menu when it changed, so its slide-in animation doesn't replay every minute
   const menu = menuHTML(bd);
@@ -233,7 +239,13 @@ function vPacks() {
           const k = PK(si, t),
             P = PACKS[k];
           return `<div class="panel pack">${pbox(k, `<span class="own">${S.packs[k]} owned</span>`)}
-  <div>${P.d}${si ? ` <b style="color:#d7dcff">${st.n} set.</b>` : ''}</div><div class="odds">${P.odds.map((o, i) => (o ? `<span class="r${RAR[i].k}"><b>${RAR[i].n}</b> ${o}%</span>` : '')).join('')}<span>Gem grade chance ${Math.round(P.gem * 100)}%</span></div>
+  <div>${P.d}${si ? ` <b style="color:#d7dcff">${st.n} set.</b>` : ''}</div><div class="odds">${luckOdds(
+    P.odds,
+  )
+    .map((o, i) =>
+      o ? `<span class="r${RAR[i].k}"><b>${RAR[i].n}</b> ${+o.toFixed(o < 1 ? 2 : 1)}%</span>` : '',
+    )
+    .join('')}<span>Gem grade chance ${+(P.gem * (1 + 0.25 * perkLv('gem')) * 100).toFixed(1)}%</span></div>
   <div class="prow pbtns"><button class="pri" data-a="open" data-v="${k}" ${S.packs[k] ? '' : 'disabled'}>Open</button><button class="gold" data-a="buy" data-v="${k}" ${S.coins >= P.price ? '' : 'disabled'}>Buy · ${fmt(P.price)} <span class="coin"></span></button><button class="gold b10" data-a="buyopen" data-v="${k}" ${S.coins >= P.price * 10 ? '' : 'disabled'}>Buy 10 &amp; Open · ${fmt(P.price * 10)} <span class="coin"></span></button></div></div>`;
         }).join('')}</div>`
   }`;
@@ -253,9 +265,9 @@ function vQuests() {
 
 function vMarket() {
   const d = dupes(),
-    tot = d.reduce((s, x) => s + value(x.c, x.x.g), 0),
+    tot = d.reduce((s, x) => s + sellValue(x.c, x.x.g), 0),
     low = d.filter(x => x.c.ri <= 1),
-    lt = low.reduce((s, x) => s + value(x.c, x.x.g), 0),
+    lt = low.reduce((s, x) => s + sellValue(x.c, x.x.g), 0),
     pg = mkPage(d.length);
   return `<div class="vh"><h2>Market</h2><span class="mute">Your best copy of each card is always kept.</span></div>
   <div class="panel sum"><div class="big">${d.length}<small> duplicates · ${fmt(tot)} coins</small></div>
@@ -270,7 +282,7 @@ function vMarket() {
       .slice(pg.from, pg.to)
       .map(
         ({ c, x }, i) =>
-          `<div class="row" style="--i:${Math.min(i, 20)}">${thumb(c)}<div><b>${c.name}</b><small>${SETS[c.set].n} · ${RAR[c.ri].n} · Grade ${x.g} ${tier(x.g)}</small></div><span class="v"><span class="coin"></span>${fmt(value(c, x.g))}</span><button data-a="sellc" data-v="${c.id}:${x.u}">Sell</button></div>`,
+          `<div class="row" style="--i:${Math.min(i, 20)}">${thumb(c)}<div><b>${c.name}</b><small>${SETS[c.set].n} · ${RAR[c.ri].n} · Grade ${x.g} ${tier(x.g)}</small></div><span class="v"><span class="coin"></span>${fmt(sellValue(c, x.g))}</span><button data-a="sellc" data-v="${c.id}:${x.u}">Sell</button></div>`,
       )
       .join('') ||
     '<div class="panel mute">No duplicates yet. Open packs and extra copies will show up here.</div>'
@@ -294,7 +306,7 @@ function incomeHTML() {
   const inc = incomeInfo();
   return `<div class="panel income"><h3>Coin income</h3>
    <div class="irate"><span class="coin"></span><b>${fmt(inc.rate)}</b><span class="mute">coins an hour</span></div>
-   <div class="kv"><span>Every collector</span><span>+${fmt(inc.base)}</span><span>Cards found (${inc.cards}), ${INCOME.perCard} each</span><span>+${fmt(inc.fromCards ?? INCOME.perCard * inc.cards)}</span><span>Collection score (${fmt(inc.score)}), ${INCOME.perScore === 1 ? '1 per point' : `1 per ${INCOME.perScore}`}</span><span>+${fmt(inc.fromScore)}</span>${inc.bmPct ? `<span>Bindermaker level ${inc.bmLevel}</span><span>+${inc.bmPct}%</span>` : ''}${inc.friendPct ? `<span>Friends (${inc.friends}), ${FRIENDS.pct}% each up to ${FRIENDS.max}</span><span>+${inc.friendPct}%</span>` : ''}<span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div>
+   <div class="kv"><span>Every collector</span><span>+${fmt(inc.base)}</span><span>Cards found (${inc.cards}), ${INCOME.perCard} each</span><span>+${fmt(inc.fromCards ?? INCOME.perCard * inc.cards)}</span><span>Collection score (${fmt(inc.score)}), ${INCOME.perScore === 1 ? '1 per point' : `1 per ${INCOME.perScore}`}</span><span>+${fmt(inc.fromScore)}</span>${inc.bmPct ? `<span>Bindermaker level ${inc.bmLevel}</span><span>+${inc.bmPct}%</span>` : ''}${inc.friendPct ? `<span>Friends (${inc.friends}), ${FRIENDS.pct}% each up to ${FRIENDS.max}</span><span>+${inc.friendPct}%</span>` : ''}${inc.ascPct ? `<span>Golden Touch (Ascension perk)</span><span>+${inc.ascPct}%</span>` : ''}<span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div>
    <p class="mute" style="margin:12px 0 0;font-size:14px">Coins arrive every minute while the game is open. While you're away they keep building for up to ${hrs(+inc.capH)} hours. Find more cards and raise your grades to earn faster.</p></div>`;
 }
 
@@ -313,7 +325,7 @@ function vProfile() {
      return `<span>${s.n}: cards (rarity × best grade)</span><span>${fmt(p.base)}</span><span>${s.n}: pristine, element and full-set bonuses</span><span>${fmt(p.pr + p.sets + p.full)}</span>${p.perf ? `<span>${s.n}: ${BADGE['perf' + si][1]} badge</span><span>${fmt(p.perf)}</span>` : ''}`;
    }).join('')}<span style="font-weight:800">Total</span><span>${fmt(sc)}</span></div></div>
   <div class="panel">${b ? `<div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:14px"><div>${cardHTML(CARDS[b.id - 1], b.g)}</div><div><div class="mute">Most valuable pull</div><b style="font-family:Cinzel,serif;font-size:20px">${CARDS[b.id - 1].name}</b><div>${RAR[CARDS[b.id - 1].ri].n} · ${tier(b.g)}</div></div></div>` : ''}
-   <div class="kv"><span>Cards discovered</span><span>${uniq()} / ${CARDS.length}</span><span>Packs opened</span><span>${fmt(st.packs)}</span><span>Cards pulled</span><span>${fmt(st.pulled)}</span><span>Duplicates sold</span><span>${fmt(st.sold)}</span><span>Coins from sales</span><span>${fmt(st.earned)}</span><span>Duel record (W–L–D)</span><span>${st.w}–${st.l}–${st.d}</span><span>Binder value (best copies)</span><span>${fmt(cv)}</span></div></div>
+   <div class="kv">${ascLevel() ? `<span>Ascension</span><span>✦ ${ascLevel()}</span>` : ''}<span>Cards discovered</span><span>${uniq()} / ${CARDS.length}</span><span>Packs opened</span><span>${fmt(st.packs)}</span><span>Cards pulled</span><span>${fmt(st.pulled)}</span><span>Duplicates sold</span><span>${fmt(st.sold)}</span><span>Coins from sales</span><span>${fmt(st.earned)}</span><span>Duel record (W–L–D)</span><span>${st.w}–${st.l}–${st.d}</span><span>Binder value (best copies)</span><span>${fmt(cv)}</span></div></div>
   ${badgesHTML()}
   ${incomeHTML()}
   <div class="panel"><h3 style="font-size:18px;margin-bottom:10px">Grade spread of every copy</h3><div class="dist">${tierList
@@ -406,12 +418,12 @@ function vLb() {
     .map(i => {
       const r = pod[i],
         pl = Math.min(r.rank, 3);
-      return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b>${esc(r.name)}${r.me ? ' (you)' : ''}</b><span>${val(r)}</span><i style="height:${hs[i]}px"></i></div>`;
+      return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b>${esc(r.name)}${r.asc ? ` <span class="ascmk">✦${r.asc}</span>` : ''}${r.me ? ' (you)' : ''}</b><span>${val(r)}</span><i style="height:${hs[i]}px"></i></div>`;
     })
     .join('')}</div>`;
   const mine =
     d.me && !top.some(x => x.me)
-      ? `<p class="mute" style="margin:14px 0 6px;font-size:14px">Your position</p><div class="lrow me"><span class="lrk">#${d.me.rank}</span><b>${esc(d.me.name)} (you)</b><span class="lv">${val(d.me)}</span></div>`
+      ? `<p class="mute" style="margin:14px 0 6px;font-size:14px">Your position</p><div class="lrow me"><span class="lrk">#${d.me.rank}</span><b>${esc(d.me.name)}${d.me.asc ? ` <span class="ascmk">✦${d.me.asc}</span>` : ''} (you)</b><span class="lv">${val(d.me)}</span></div>`
       : '';
   return (
     head +
@@ -451,6 +463,7 @@ function render(anim) {
       quests: vQuests,
       market: vMarket,
       forge: vForge,
+      asc: vAscend,
       profile: vProfile,
       settings: vSettings,
       lb: vLb,
@@ -486,7 +499,7 @@ function detail(id) {
     b = cs[0];
   modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g)}</div></div><div><span class="mute">${SETS[c.set].n} ${cno(c)} · ${E.n} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
   <div class="slab"><span>Grade ${b.g}</span><span>${tier(b.g)}</span></div>
-  ${cs.length > 1 && b.g < 100 ? `<button class="upbtn" data-a="upfrom" data-v="${id}">Upgrade in the Grade Forge · ${Math.round(upChance(b.g) * 100)}%</button>` : ''}
+  ${cs.length > 1 && b.g < 100 ? `<button class="upbtn" data-a="upfrom" data-v="${id}">Upgrade in the Grade Forge · ${Math.round(upOdds(b.g) * 100)}%</button>` : ''}
   <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span><span>Duel power</span><span>${RP[c.ri] + Math.round(b.g / 10)} + surge</span><span>Beats in duels</span><span>${EL[BEATS[c.el]].n}</span><span>Score contribution</span><span>${fmt(RAR[c.ri].pts * SETS[c.set].pts * (0.4 + (0.6 * b.g) / 100))}</span></div>
   <p class="flv">${c.fl}</p><b>Your copies (${cs.length})</b>
   <div class="cps">${cs.map((x, i) => `<div class="cp"><span>Grade <b>${x.g}</b> · ${tier(x.g)}</span>${i === 0 ? '<span class="chip" style="min-height:30px">Kept in binder</span>' : `<button data-a="sellc" data-v="${id}:${x.u}">Sell · ${fmt(value(c, x.g))}</button>`}</div>`).join('')}</div></div></div>`);
@@ -509,7 +522,7 @@ async function sell(list) {
   let coins = 0;
   for (const { c, x } of list) {
     S.cards[c.id] = copies(c.id).filter(y => y.u !== x.u);
-    coins += value(c, x.g);
+    coins += sellValue(c, x.g);
   }
   S.coins += coins;
   S.stats.sold += list.length;

@@ -206,6 +206,12 @@ const A = {
   trsend: () => sendTrade(),
   trok: v => acceptTrade(v),
   trno: v => friendAct('cd_trade_remove', { p_id: +v }, () => 'Trade offer closed'),
+  ascpick: v => {
+    ASC.pick = v;
+    ASC.armed = false;
+    render();
+  },
+  ascgo: () => ascGo(),
   upsel: v => upPick(v),
   uppg: v => {
     UP.pg = +v;

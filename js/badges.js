@@ -15,19 +15,21 @@ const BADGE_ICONS = {
   wcreator:
     '<path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   perf: '<path d="M6 3h12l3 5-9 13L3 8z"/><path d="M3 8h18M9 3l3 5 3-5M12 8v13M7.5 8L12 21l4.5-13"/>',
+  asc: '<path d="M12 3l3 6-3 3-3-3z"/><path d="M5 14l7 7 7-7"/><path d="M8 11l-3 3M16 11l3 3"/>',
   upg: '<path d="M4 10h11l5-3v4l-4 2v2H8v-2c-2 0-4-1-4-3z"/><path d="M9 15l-1 5M15 15l1 5M6 20h12"/>',
   trade: '<path d="M3 9l4-4 4 4M7 5v10M21 15l-4 4-4-4M17 19V9"/>',
 };
 // Score bonus for each perfect-set badge, times the set's weight (the server uses the same number)
 const PERF_BONUS = 5000;
 // Holographic badges, shown in the spotlight at the top of the panel
-const SPECIAL = ['tester', 'perf0', 'perf1', 'perf2'];
+const SPECIAL = ['tester', 'asc', 'perf0', 'perf1', 'perf2'];
 // [id, name, how it's earned, color, icon]
 const BADGES = [
   ['tester', 'Gametester', "Played Collector's Demise in its early days. Thank you!", '#ffcf4a', 'tester'],
   ['set0', 'Genesis Complete', 'Collected every Genesis card', '#3fe0c0', 'set'],
   ['set1', 'Eclipse Complete', 'Collected every Eclipse card', '#c9d2ff', 'set'],
   ['set2', 'Requiem Complete', 'Collected every Requiem card', '#ff3b5c', 'set'],
+  ['asc', 'Ascended', 'Gave up a full collection to ascend', '#b8a4ff', 'asc'],
   ['perf0', 'Genesis Absolute', 'Every Genesis card at Pristine 100', '#3fe0c0', 'perf'],
   ['perf1', 'Total Eclipse', 'Every Eclipse card at Pristine 100', '#c9d2ff', 'perf'],
   ['perf2', 'Requiem Eternal', 'Every Requiem card at Pristine 100', '#ff3b5c', 'perf'],
@@ -79,7 +81,7 @@ function badgesHTML() {
     .filter(b => SPECIAL.includes(b[0]))
     .map(
       b =>
-        `<div class="bdtester ${b[0]}">${badgeIcon(b[0], 'l')}<div><div class="bdname">${b[1]}</div><div class="mute">${b[2]}</div><small class="mute">${b[0] === 'tester' ? 'Only players from the early version have this badge.' : perfNote(b)}</small></div></div>`,
+        `<div class="bdtester ${b[0]}">${badgeIcon(b[0], 'l')}<div><div class="bdname">${b[1]}</div><div class="mute">${b[2]}</div><small class="mute">${b[0] === 'tester' ? 'Only players from the early version have this badge.' : b[0] === 'asc' ? `Ascension level ${ascLevel()}. The mark of a collector who started over.` : perfNote(b)}</small></div></div>`,
     )
     .join('');
   const item = (b, on) =>
@@ -119,6 +121,7 @@ function awardLocal() {
     bm: (st.bm || 0) > 0,
     gf: (st.gf || 0) > 0,
     upg: (st.up || 0) > 0,
+    asc: (st.asc || 0) > 0,
   };
   SETS.forEach((_, si) => {
     earned['set' + si] = uniqIn(si) >= setCards(si).length;

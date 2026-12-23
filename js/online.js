@@ -131,6 +131,7 @@ function setState(st) {
   if (S) newBadges(S.badges, st.badges);
   S = st;
   S.badges = S.badges || {};
+  S.perks = S.perks || {};
   S.cards = S.cards || {};
   S.claimed = S.claimed || [];
   S.quests = S.quests || [];

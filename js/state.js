@@ -196,6 +196,8 @@ function migrate() {
   for (const k in PACKS) S.packs[k] = S.packs[k] || 0;
   S.stats = Object.assign({ packs: 0, pulled: 0, sold: 0, earned: 0, best: null, w: 0, l: 0, d: 0 }, S.stats);
   S.claimed = S.claimed || [];
+  S.perks = S.perks || {};
+  S.asc = S.asc || 0;
   S.quests = S.quests || [];
   while (S.quests.length < 5) S.quests.push(newQuest());
 }

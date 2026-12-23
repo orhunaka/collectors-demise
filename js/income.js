@@ -30,7 +30,8 @@ function incomeInfo() {
     bmPct: 5 * (l - 1),
     friends: 0,
     friendPct: 0,
-    rate: Math.floor((INCOME.base + fromCards + fromScore) * (1 + 0.05 * (l - 1))),
+    ascPct: 25 * perkLv('gold'),
+    rate: Math.floor((INCOME.base + fromCards + fromScore) * (1 + 0.05 * (l - 1) + 0.25 * perkLv('gold'))),
     capH: INCOME.capH + 0.25 * (l - 1),
   };
 }
