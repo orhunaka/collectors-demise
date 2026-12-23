@@ -152,7 +152,7 @@ function vCol() {
   if (F.sort === 'count') list.sort((a, b) => copies(b.id).length - copies(a.id).length);
   const opt = (id, cur, arr) =>
     `<select data-f="${id}" aria-label="${id}">${arr.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
-  return `<div class="vh"><h2>${st.n} Collection</h2><span class="mute">${rk.n}${rk.next ? ` · ${fmt(rk.next[0] - sc)} score to ${rk.next[1]}` : ''}</span></div>
+  return `<div class="vh"><h2>${st.n} Collection</h2></div>
   ${setTabs(si, 'cset')}
   <div class="hero"><div class="panel"><div class="big"><span class="cu" data-to="${u}">${u}</span><small> / 50 discovered</small></div><div class="bar" style="margin-top:12px"><i style="width:${u * 2}%"></i></div>
    <div class="ms">${MS.map(m => {
