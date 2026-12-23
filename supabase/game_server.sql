@@ -1729,3 +1729,19 @@ do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_leaderboard(text) from anon; end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_leaderboard(text) to authenticated; end if;
 end $$;
+
+-- ---------- Gametester badge during early access ----------
+-- Every new player gets the Gametester badge while the game is in early access.
+-- At full launch, make game.tester_open() return false: new players stop getting it, everyone keeps theirs.
+create or replace function game.tester_open() returns boolean language sql immutable set search_path = '' as $$ select true $$;
+create or replace function game.give_tester() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if game.tester_open() and not new.badges ? 'tester' then
+    new.badges := new.badges || jsonb_build_object('tester', (extract(epoch from now()) * 1000)::bigint);
+  end if;
+  return new;
+end $$;
+drop trigger if exists give_tester on game.players;
+create trigger give_tester before insert on game.players for each row execute function game.give_tester();
+revoke all on function game.tester_open() from public;
+revoke all on function game.give_tester() from public;
