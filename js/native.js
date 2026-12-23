@@ -111,7 +111,6 @@ async function deleteAccount() {
   closeModal();
   CLOUD.user = null;
   S = null;
-  D = null;
   showStart();
   setAuthMode('login');
   aMsg('', 'Your account and all of its data have been deleted.');

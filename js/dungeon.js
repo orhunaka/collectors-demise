@@ -1,0 +1,580 @@
+// The Dungeon (v5.0): a roguelike run of 10 floors with a party of 5 cards from your binder.
+// Floors 1-9 offer 2-3 paths (monsters, treasure, shrine, event); floor 10 is the boss of the week.
+// Online, every roll happens on the server (cd_dg_*); offline, the same rules run here.
+'use strict';
+
+const DG_TIERS = ['Normal', 'Nightmare', 'Abyss'];
+const DG_HP = [2, 2, 3, 3, 4, 4];
+const DG_KEY = 400;
+const DG_ELS = ['ember', 'tide', 'grove', 'storm', 'stone', 'void'];
+const FOE_N = {
+  ember: ['Cinder Imp', 'Ash Hound', 'Pyre Wraith'],
+  tide: ['Brine Lurker', 'Drowned Knight', 'Riptide Eel'],
+  grove: ['Thorn Crawler', 'Rotbark Brute', 'Spore Mother'],
+  storm: ['Spark Fiend', 'Gale Harpy', 'Tempest Hound'],
+  stone: ['Gravel Mite', 'Rubble Golem', 'Cave Troll'],
+  void: ['Hollow Shade', 'Rift Leech', 'Null Watcher'],
+};
+const BOSS_N = {
+  ember: 'Pyrelord Vashk',
+  tide: 'The Drowned Queen',
+  grove: 'The Rotting Crown',
+  storm: 'Stormcaller Ixa',
+  stone: 'Mountain King Orr',
+  void: 'The Hollow King',
+};
+// the element that beats this one
+const counterEl = el => Object.keys(BEATS).find(k => BEATS[k] === el);
+const DG_RULE = {
+  ward: el => `Warded: your ${EL[counterEl(el)].n} cards deal no damage to it`,
+  rage: () => 'Rage: it gains +1 power after every clash',
+  thorns: () => 'Thorns: beating it by less than 6 still costs your card 1 HP',
+};
+const PATH = {
+  m: ['⚔️', 'Monsters', 'Fight for coins'],
+  t: ['💰', 'Treasure', 'Coins, maybe a pack'],
+  s: ['✨', 'Shrine', 'A blessing for this run'],
+  e: ['❓', 'Event', 'A choice with a risk'],
+};
+
+const dgWeek = () => Math.floor((Date.now() / 1000 + 259200) / 604800);
+const dgBoss = () => ({ el: DG_ELS[dgWeek() % 6], rule: ['ward', 'rage', 'thorns'][dgWeek() % 3] });
+const utcDay = () => new Date().toISOString().slice(0, 10);
+const dgCard = x => CARDS[x.id - 1];
+const dgPow = x => RP[dgCard(x).ri] + Math.round(x.g / 10);
+const foeName = f => (f.boss ? BOSS_N[f.el] : FOE_N[f.el][f.ni || 0]);
+
+// The Dungeon state, the same shape online (from the server) and offline (kept in S.dgo)
+function DGS() {
+  if (ONLINE()) return S.dg || { keys: 0, free: false, tier: 0, best: 0, boss: dgBoss(), run: null };
+  const o = (S.dgo = S.dgo || { keys: 0, day: null, tier: 0, best: 0, run: null });
+  return { keys: o.keys, free: o.day !== utcDay(), tier: o.tier, best: o.best, boss: dgBoss(), run: o.run };
+}
+// "Nightmare · floor 7" for a best depth of 17
+const dgDepth = b => {
+  if (!b) return 'Not yet';
+  const t = Math.min(2, Math.floor((b - 1) / 10));
+  return `${DG_TIERS[t]} · ${b - t * 10 === 10 ? 'cleared' : 'floor ' + (b - t * 10)}`;
+};
+
+let DGU = { pick: [], tier: 0, clash: null, busy: false, leave: false, pg: 0 };
+
+// ---------- offline rules (mirror the server) ----------
+const dgStat = (k, n = 1) => (S.stats[k] = (S.stats[k] || 0) + n);
+const addLoot = (run, rw) => {
+  for (const k in rw) run.loot[k] = (run.loot[k] || 0) + rw[k];
+};
+const dgDepthLocal = run => (S.dgo.best = Math.max(S.dgo.best, run.tier * 10 + run.floor));
+const alive = p => p.filter(x => x.hp > 0).length;
+function dgMap() {
+  const m = [];
+  for (let f = 1; f <= 9; f++) m.push(shuffle(['m', ...shuffle(['t', 's', 'e']).slice(0, ri(1, 2))]));
+  return m;
+}
+function dgFoes(f, t) {
+  const n = 1 + (f >= 3) + (f >= 6),
+    h = 1 + (f >= 4) + (f >= 8),
+    o = [];
+  for (let i = 0; i < n; i++)
+    o.push({ el: pick(DG_ELS), ni: ri(0, 2), p: Math.round(4 + 3.5 * f) + 17 * t + ri(0, 4), hp: h, mx: h });
+  return o;
+}
+function hurt(p, strong, n) {
+  const live = p.map((x, i) => i).filter(i => p[i].hp > 0);
+  if (!live.length) return;
+  const i = strong ? live.reduce((a, b) => (dgPow(p[b]) > dgPow(p[a]) ? b : a)) : pick(live);
+  p[i].hp = Math.max(0, p[i].hp - n);
+}
+const LOCAL = {
+  start({ p_tier, p_cards }) {
+    const o = S.dgo;
+    if (o.run && !o.run.out) throw new Error('Finish or leave your current run first.');
+    if (p_tier > o.tier) throw new Error('That tier is still locked.');
+    const party = p_cards.map(u => {
+      for (const c of CARDS) {
+        const x = copies(c.id).find(y => y.u === u);
+        if (x) return { u, id: c.id, g: x.g, hp: DG_HP[c.ri], mx: DG_HP[c.ri] };
+      }
+    });
+    if (party.some(x => !x) || new Set(party.map(x => x.id)).size !== 5)
+      throw new Error('Your party needs 5 different cards from your binder.');
+    if (o.day !== utcDay()) o.day = utcDay();
+    else if (o.keys > 0) o.keys--;
+    else throw new Error('You have no keys left. Buy one, or come back tomorrow for a free key.');
+    o.run = {
+      tier: p_tier,
+      floor: 1,
+      phase: 'path',
+      map: dgMap(),
+      party,
+      foes: [],
+      buff: 0,
+      ebuf: {},
+      info: null,
+      loot: {},
+      kills: 0,
+      boss: dgBoss(),
+      out: null,
+    };
+    dgStat('dgr');
+  },
+  go({ p_opt }) {
+    const r = S.dgo.run,
+      k = r.map[r.floor - 1][p_opt];
+    if (k === 'm') Object.assign(r, { phase: 'fight', foes: dgFoes(r.floor, r.tier), info: { node: 'm' } });
+    else if (k === 't') {
+      const rw = { c: (30 + 10 * r.floor) * (1 + r.tier) };
+      if (R() < 0.15) rw[['basic', 'premium', 'elite'][r.tier]] = 1;
+      give(rw);
+      addLoot(r, rw);
+      Object.assign(r, { phase: 'rest', info: { node: 't', rw } });
+      dgDepthLocal(r);
+    } else if (k === 's') {
+      const kind = pick(['heal', 'might', 'el']);
+      let el = null;
+      if (kind === 'heal') r.party.forEach(x => x.hp > 0 && (x.hp = x.mx));
+      else if (kind === 'might') r.buff += 3;
+      else {
+        el = dgCard(pick(r.party)).el;
+        r.ebuf[el] = (r.ebuf[el] || 0) + 8;
+      }
+      Object.assign(r, { phase: 'rest', info: { node: 's', kind, el } });
+      dgDepthLocal(r);
+    } else {
+      const kind = pick(['chest', 'altar', 'merchant']);
+      Object.assign(r, {
+        phase: 'event',
+        info: { node: 'e', kind, cost: kind === 'merchant' ? 20 * r.floor * (1 + r.tier) : null },
+      });
+    }
+  },
+  event({ p_take }) {
+    const r = S.dgo.run,
+      info = r.info;
+    let res = 'left',
+      rw = null;
+    if (p_take) {
+      if (info.kind === 'chest') {
+        if (R() < 0.6) {
+          rw = { c: (50 + 20 * r.floor) * (1 + r.tier) * 2 };
+          give(rw);
+          addLoot(r, rw);
+          res = 'gold';
+        } else {
+          hurt(r.party, false, 1);
+          res = 'trap';
+        }
+      } else if (info.kind === 'altar') {
+        hurt(r.party, true, 1);
+        r.buff += 4;
+        res = 'pact';
+      } else {
+        if (S.coins < info.cost) throw new Error("You don't have enough coins.");
+        S.coins -= info.cost;
+        r.party.forEach(x => (x.hp = x.mx));
+        res = 'healed';
+      }
+    }
+    r.info = { ...info, res, rw };
+    if (!alive(r.party)) {
+      Object.assign(r, { phase: 'end', out: 'fall' });
+      dgStat('dgf');
+    } else {
+      r.phase = 'rest';
+      dgDepthLocal(r);
+    }
+  },
+  next() {
+    const r = S.dgo.run;
+    if (r.floor >= 9)
+      Object.assign(r, {
+        floor: 10,
+        phase: 'fight',
+        info: { node: 'b' },
+        foes: [
+          {
+            el: r.boss.el,
+            ni: 0,
+            boss: true,
+            rule: r.boss.rule,
+            p: 43 + 17 * r.tier,
+            hp: 5 + r.tier,
+            mx: 5 + r.tier,
+          },
+        ],
+      });
+    else Object.assign(r, { floor: r.floor + 1, phase: 'path', info: null, foes: [] });
+  },
+  attack({ p_slot }) {
+    const r = S.dgo.run,
+      c = r.party[p_slot],
+      f = r.foes[0];
+    if (!c || c.hp <= 0) throw new Error('That card has fallen.');
+    const cel = dgCard(c).el,
+      base = dgPow(c),
+      adv = BEATS[cel] === f.el ? 8 : 0,
+      bf = r.buff + (r.ebuf[cel] || 0),
+      sg = ri(0, 6),
+      pp = base + adv + bf + sg,
+      fadv = BEATS[f.el] === cel ? 8 : 0,
+      fsg = ri(0, 6),
+      fp = f.p + fadv + fsg,
+      d = pp - fp;
+    let df = 0,
+      dc = 0,
+      ward = false,
+      thorn = false;
+    if (d > 0) df = d >= 15 ? 2 : 1;
+    else if (d < 0) dc = d <= -15 ? 2 : 1;
+    else df = dc = 1;
+    if (f.rule === 'ward' && BEATS[cel] === f.el) {
+      df = 0;
+      ward = true;
+    }
+    if (f.rule === 'thorns' && d > 0 && d < 6) {
+      dc++;
+      thorn = true;
+    }
+    const clash = { slot: p_slot, base, adv, bf, sg, pp, fbase: f.p, fadv, fsg, fp, df, dc, ward, thorn };
+    c.hp = Math.max(0, c.hp - dc);
+    f.hp = Math.max(0, f.hp - df);
+    if (f.rule === 'rage') f.p++;
+    clash.kill = f.hp <= 0;
+    if (clash.kill) {
+      r.foes.shift();
+      r.kills++;
+      dgStat('dgk');
+      qev('dg', {});
+    }
+    if (!r.foes.length) {
+      if (r.floor === 10) {
+        const rw = [
+          { c: 500, premium: 1 },
+          { c: 1200, elite: 1 },
+          { c: 3000, elite: 2 },
+        ][r.tier];
+        give(rw);
+        addLoot(r, rw);
+        Object.assign(r, { phase: 'end', out: 'clear', info: { ...r.info, rw } });
+        S.dgo.tier = Math.max(S.dgo.tier, Math.min(2, r.tier + 1));
+        S.dgo.best = Math.max(S.dgo.best, r.tier * 10 + 10);
+        dgStat('dgc');
+        dgStat('dgc' + r.tier);
+      } else {
+        const rw = { c: (15 + 6 * r.floor) * (1 + r.tier) };
+        give(rw);
+        addLoot(r, rw);
+        Object.assign(r, { phase: 'rest', info: { ...r.info, rw } });
+        dgDepthLocal(r);
+      }
+    } else if (!alive(r.party)) {
+      Object.assign(r, { phase: 'end', out: 'fall' });
+      dgStat('dgf');
+    }
+    return { clash };
+  },
+  leave() {
+    const o = S.dgo;
+    if (o.run && !o.run.out) dgStat('dgf');
+    o.run = null;
+  },
+  buy_key() {
+    if (S.coins < DG_KEY) throw new Error(`A key costs ${DG_KEY} coins.`);
+    S.coins -= DG_KEY;
+    S.dgo.keys++;
+  },
+};
+
+// Runs one Dungeon action on the server, or locally when offline
+async function dg(name, args = {}) {
+  if (ONLINE()) return act('cd_dg_' + name, args);
+  DGS();
+  try {
+    const res = LOCAL[name](args) || {};
+    save();
+    return res;
+  } catch (e) {
+    toast(e.message);
+    return null;
+  }
+}
+
+// ---------- actions ----------
+const pickPool = () =>
+  CARDS.filter(c => copies(c.id).length)
+    .map(c => {
+      const x = sorted(c.id)[0];
+      return { u: x.u, id: c.id, g: x.g };
+    })
+    .sort((a, b) => dgPow(b) - dgPow(a) || b.g - a.g);
+function dgToggle(u) {
+  u = +u;
+  const i = DGU.pick.indexOf(u);
+  if (i >= 0) DGU.pick.splice(i, 1);
+  else if (DGU.pick.length < 5) DGU.pick.push(u);
+  else toast('Your party is full. Tap a card to remove it.');
+  render();
+}
+function dgAuto() {
+  DGU.pick = pickPool()
+    .slice(0, 5)
+    .map(x => x.u);
+  render();
+}
+async function dgStart() {
+  const pool = pickPool();
+  DGU.pick = DGU.pick.filter(u => pool.some(x => x.u === u));
+  if (DGU.pick.length !== 5) return toast('Pick 5 cards for your party.');
+  const res = await dg('start', { p_tier: DGU.tier, p_cards: DGU.pick });
+  if (!res) return;
+  DGU.clash = null;
+  DGU.leave = false;
+  sfx.deal && sfx.deal(5);
+  render(true);
+  scrollTo(0, 0);
+}
+async function dgGo(i) {
+  DGU.clash = null;
+  const res = await dg('go', { p_opt: +i });
+  if (!res) return;
+  render();
+  const r = DGS().run;
+  if (r && r.info && r.info.node === 't') {
+    const e = $('.dgres');
+    e && burst(e, '#ffcf4a', 18);
+  }
+}
+async function dgEvent(take) {
+  const res = await dg('event', { p_take: take === '1' });
+  if (res) render();
+}
+async function dgNext() {
+  DGU.clash = null;
+  const res = await dg('next');
+  if (!res) return;
+  render(true);
+  const r = DGS().run;
+  if (r && r.floor === 10) flash && flash(EL[r.boss.el].c1);
+}
+async function dgAttack(slot) {
+  if (DGU.busy) return;
+  DGU.busy = true;
+  const res = await dg('attack', { p_slot: +slot });
+  DGU.busy = false;
+  if (!res) return render();
+  DGU.clash = res.clash;
+  render();
+  $$('.dgclash .pw').forEach(el => countUp(el, +el.dataset.to, 450, 300));
+  const c = res.clash,
+    r = DGS().run;
+  if (c.kill) {
+    const f = $('.dgclash .foeside');
+    f && burst(f, '#3fe0c0', 16);
+    sfx.chime && sfx.chime(1);
+  }
+  if (r && r.out === 'clear')
+    setTimeout(() => {
+      const e = $('.dgend');
+      e && burst(e, '#ffcf4a', 34);
+    }, 200);
+}
+async function dgLeave() {
+  const r = DGS().run;
+  if (r && !r.out && !DGU.leave) {
+    DGU.leave = true;
+    render();
+    return;
+  }
+  DGU.leave = false;
+  const res = await dg('leave');
+  if (!res) return;
+  DGU.clash = null;
+  render(true);
+}
+async function dgBuyKey() {
+  const res = await dg('buy_key');
+  if (res) {
+    toast('You bought a Dungeon key');
+    render();
+  }
+}
+async function dgAdKey() {
+  if (!(await showRewardAd('dungeon_key'))) return;
+  const res = await act('cd_dg_ad_key');
+  if (res) {
+    toast('You got a Dungeon key');
+    render();
+  }
+}
+
+// ---------- views ----------
+const foeArt = (el, big) =>
+  `<svg class="foeart ${big ? 'big' : ''}" viewBox="0 0 100 104" aria-hidden="true"><defs><radialGradient id="fg${el}" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="${EL[el].c1}" stop-opacity=".55"/><stop offset="1" stop-color="#0b0712" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="52" r="48" fill="url(#fg${el})"/><path d="${SYM[2][el]}" fill="${EL[el].c2}" stroke="${EL[el].c1}" stroke-width="2.5" stroke-linejoin="round" opacity=".92"/></svg>`;
+const hpPips = (hp, mx) =>
+  `<span class="hpp">${Array.from({ length: mx }, (_, i) => `<i class="${i < hp ? 'on' : ''}"></i>`).join('')}</span>`;
+const lootTxt = l => (Object.keys(l || {}).length ? rwTxt(l) : 'Nothing yet');
+
+function dungeonHTML() {
+  const G = DGS(),
+    r = G.run;
+  return r ? runHTML(G, r) : lobbyHTML(G);
+}
+
+function lobbyHTML(G) {
+  const pool = pickPool();
+  DGU.pick = DGU.pick.filter(u => pool.some(x => x.u === u));
+  if (DGU.tier > G.tier) DGU.tier = G.tier;
+  const boss = G.boss,
+    canEnter = DGU.pick.length === 5 && (G.free || G.keys > 0);
+  const nextFree = new Date(new Date().setUTCHours(24, 0, 0, 0)).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const PER = 30,
+    pages = Math.max(1, Math.ceil(pool.length / PER));
+  DGU.pg = Math.min(DGU.pg, pages - 1);
+  const slots = [0, 1, 2, 3, 4]
+    .map(i => {
+      const u = DGU.pick[i],
+        x = u != null && pool.find(y => y.u === u);
+      return x
+        ? `<button class="dgslot on" data-a="dgpick" data-v="${u}" aria-label="Remove ${dgCard(x).name}">${cardHTML(dgCard(x), x.g)}<small>⚔ ${dgPow(x)} · ${hpPips(DG_HP[dgCard(x).ri], DG_HP[dgCard(x).ri])}</small></button>`
+        : `<div class="dgslot empty"><span>${i + 1}</span></div>`;
+    })
+    .join('');
+  const list = pool
+    .slice(DGU.pg * PER, DGU.pg * PER + PER)
+    .map(x => {
+      const c = dgCard(x),
+        on = DGU.pick.includes(x.u);
+      return `<button class="dgc ${on ? 'on' : ''}" data-a="dgpick" data-v="${x.u}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${dgPow(x)} · ♥ ${DG_HP[c.ri]}</small></button>`;
+    })
+    .join('');
+  return `<div class="dgwrap">
+  <div class="panel dghero"><div class="dgkeys"><div><span class="mute">Keys</span><b>🗝 ${G.keys + (G.free ? 1 : 0)}</b><small class="mute">${G.free ? 'Your free key for today is ready.' : `Next free key at ${nextFree}.`}</small></div>
+   <div class="dgkbtns"><button data-a="dgbuy" ${S.coins >= DG_KEY ? '' : 'disabled'}>Buy a key · ${fmt(DG_KEY)}</button>${ONLINE() && canAd() ? '<button class="adbtn" data-a="dgad">▶ Watch an ad for a key</button>' : ''}</div></div>
+   <div class="dgboss" style="--c1:${EL[boss.el].c1};--c2:${EL[boss.el].c2}">${foeArt(boss.el, true)}<div><span class="mute">Boss of the week</span><b>${BOSS_N[boss.el]}</b><small>${EL[boss.el].n} · ${DG_RULE[boss.rule](boss.el)}</small><small class="mute">A new boss every Monday.</small></div></div></div>
+  <div class="panel how"><div><h3>How the Dungeon works</h3><p style="margin:0">Take a party of 5 cards down 10 floors. On each floor, choose your path: fight monsters, grab treasure, pray at a shrine or risk an event. In a fight, tap a card to attack the first monster. Power is rarity + grade ÷ 10, +8 with element advantage, plus a surge of 0–6. Win the clash to hurt the monster; lose and your card takes the hit. Beat the boss on floor 10 to clear the tier.</p></div>
+  <div><h3>Rules</h3><p class="mute" style="margin:0;font-size:14px">Cards have 2–4 HP by rarity and are never lost, even if they fall. Coins and packs you find are yours the moment you get them. Each run needs a key: one is free every day.</p></div></div>
+  <h3 class="frh">Tier</h3><div class="dgtiers">${DG_TIERS.map(
+    (n, t) =>
+      `<button class="dgtier t${t} ${DGU.tier === t ? 'on' : ''}" data-a="dgtier" data-v="${t}" ${t > G.tier ? 'disabled' : ''}><b>${t > G.tier ? '🔒 ' : ''}${n}</b><small>${t > G.tier ? `Clear ${DG_TIERS[t - 1]} to unlock` : ['For Rare and Epic parties', 'For Legendary parties', 'For Mythic parties'][t]}</small></button>`,
+  ).join('')}</div>
+  <h3 class="frh">Your party <span class="mute" style="font-size:14px;font-family:inherit">${DGU.pick.length}/5</span></h3>
+  <div class="dgparty">${slots}</div>
+  <div class="dgenter"><button data-a="dgauto" ${pool.length >= 5 ? '' : 'disabled'}>Auto-pick strongest</button><button class="gold" data-a="dgstart" ${canEnter ? '' : 'disabled'}>Enter ${DG_TIERS[DGU.tier]} · ${G.free ? 'free key' : '1 key'}</button></div>
+  ${pool.length < 5 ? `<div class="panel">You need 5 different cards to form a party. You have ${pool.length}. Open some packs first.</div>` : `<p class="mute" style="font-size:14px;margin:14px 0 8px">Your best copy of each card, strongest first. Tap to add or remove.</p><div class="dglist">${list}</div>${pages > 1 ? `<div class="pager"><button data-a="dgpg" data-v="${DGU.pg - 1}" ${DGU.pg ? '' : 'disabled'}>‹ Prev</button><span class="mute">Page ${DGU.pg + 1} of ${pages}</span><button data-a="dgpg" data-v="${DGU.pg + 1}" ${DGU.pg < pages - 1 ? '' : 'disabled'}>Next ›</button></div>` : ''}`}
+  <div class="panel dgstats"><div class="kv"><span>Deepest</span><span>${dgDepth(G.best)}</span><span>Runs</span><span>${fmt(S.stats.dgr || 0)}</span><span>Cleared</span><span>${fmt(S.stats.dgc || 0)}</span><span>Monsters defeated</span><span>${fmt(S.stats.dgk || 0)}</span></div></div></div>`;
+}
+
+function partyHTML(r, fight) {
+  const f = fight && r.foes[0];
+  return `<div class="dgparty run">${r.party
+    .map((x, i) => {
+      const c = dgCard(x),
+        dead = x.hp <= 0,
+        bf = r.buff + (r.ebuf[c.el] || 0),
+        adv = f && BEATS[c.el] === f.el,
+        weak = f && BEATS[f.el] === c.el,
+        warded = f && f.rule === 'ward' && BEATS[c.el] === f.el,
+        hit = DGU.clash && DGU.clash.slot === i;
+      const pw = dgPow(x) + bf + (adv ? 8 : 0);
+      const inner = `${cardHTML(c, x.g)}<small>${hpPips(x.hp, x.mx)}</small><small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">${dead ? 'Fallen' : `⚔ ${pw}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}${warded ? ' 🛡' : ''}`}</small>`;
+      return fight && !dead
+        ? `<button class="dgslot pc ${hit ? 'hit' : ''}" data-a="dgatk" data-v="${i}" ${DGU.busy ? 'disabled' : ''} aria-label="Attack with ${c.name}">${inner}</button>`
+        : `<div class="dgslot pc ${dead ? 'dead' : ''}">${inner}</div>`;
+    })
+    .join('')}</div>`;
+}
+
+function runHTML(G, r) {
+  const T = DG_TIERS[r.tier],
+    boss = r.boss,
+    bufs = [
+      r.buff ? `All cards +${r.buff}` : '',
+      ...Object.entries(r.ebuf || {}).map(([k, v]) => `${EL[k].n} +${v}`),
+    ].filter(Boolean);
+  const track = `<div class="dgtrack">${Array.from({ length: 10 }, (_, i) => `<i class="${i + 1 < r.floor || (i + 1 === r.floor && r.out === 'clear') ? 'done' : i + 1 === r.floor ? 'cur' : ''} ${i === 9 ? 'boss' : ''}">${i === 9 ? '☠' : i + 1}</i>`).join('')}</div>`;
+  const head = `<div class="vh"><h2>${T} · floor ${r.floor}</h2><button data-a="dgleave" class="${DGU.leave ? 'arm' : ''}">${r.out ? 'Back to the Dungeon' : DGU.leave ? 'Tap again to leave' : 'Leave run'}</button></div>${track}
+  <div class="dgbar"><span>💰 ${lootTxt(r.loot)}</span><span>☠ ${r.kills} defeated</span>${bufs.length ? `<span>✨ ${bufs.join(' · ')}</span>` : ''}</div>`;
+  let body = '';
+  if (r.phase === 'path') {
+    body = `<div class="panel"><h3 style="margin:0 0 12px;font-size:18px">Choose your path</h3><div class="dgpaths">${r.map[
+      r.floor - 1
+    ]
+      .map(
+        (k, i) =>
+          `<button class="dgpath p${k}" data-a="dggo" data-v="${i}"><span class="pi">${PATH[k][0]}</span><b>${PATH[k][1]}</b><small>${PATH[k][2]}</small></button>`,
+      )
+      .join(
+        '',
+      )}</div>${r.floor === 9 ? '<p class="mute" style="margin:12px 0 0;font-size:14px">The boss waits on the next floor.</p>' : ''}</div>`;
+  } else if (r.phase === 'fight') {
+    const c = DGU.clash;
+    const foes = `<div class="dgfoes">${r.foes
+      .map(
+        (f, i) =>
+          `<div class="foe ${i === 0 ? 'front' : ''} ${f.boss ? 'boss' : ''}" style="--c1:${EL[f.el].c1};--c2:${EL[f.el].c2}">${foeArt(f.el, f.boss)}<b>${foeName(f)}</b><small>${EL[f.el].n} · ⚔ ${f.p}+</small>${hpPips(f.hp, f.mx)}${f.boss ? `<small class="rule">${DG_RULE[f.rule](f.el)}</small>` : ''}${i === 0 ? '<span class="fr">Next</span>' : ''}</div>`,
+      )
+      .join('')}</div>`;
+    body = `<div class="panel">${r.floor === 10 ? `<h3 style="margin:0 0 10px;font-size:18px">${BOSS_N[boss.el]}</h3>` : ''}${foes}${c ? clashHTML(r, c) : `<p class="mute dghint">Tap a card in your party to attack ${foeName(r.foes[0])}. ▲ element advantage · ▼ it has the advantage over you.</p>`}</div>`;
+  } else if (r.phase === 'event') {
+    const i = r.info,
+      txt = {
+        chest: [
+          'A chest, humming with old magic',
+          'It could be full of gold, or it could be a trap that hurts one of your cards.',
+          'Open it',
+        ],
+        altar: [
+          'A blood altar',
+          'Offer 1 HP from your strongest card, and every card gains +4 power for the rest of the run.',
+          'Make the pact',
+        ],
+        merchant: [
+          'A wandering healer',
+          `For ${fmt(i.cost)} coins, every card in your party is healed to full, even the fallen.`,
+          `Pay ${fmt(i.cost)}`,
+        ],
+      }[i.kind];
+    body = `<div class="panel dgev"><span class="pi">❓</span><h3>${txt[0]}</h3><p class="mute">${txt[1]}</p><div class="ract"><button class="gold" data-a="dgev" data-v="1" ${i.kind === 'merchant' && S.coins < i.cost ? 'disabled' : ''}>${txt[2]}</button><button data-a="dgev" data-v="0">Walk away</button></div></div>`;
+  } else if (r.phase === 'rest') {
+    body = `<div class="panel dgres">${restTxt(r)}<div class="ract"><button class="pri" data-a="dgnext">${r.floor >= 9 ? `Face ${BOSS_N[boss.el]}` : `Descend to floor ${r.floor + 1}`}</button></div></div>`;
+  } else {
+    const win = r.out === 'clear',
+      unlocked = win && r.tier < 2 && G.tier === r.tier + 1;
+    body = `<div class="panel dgend ${win ? 'win' : 'fall'}"><h2>${win ? 'Dungeon cleared' : 'Your party has fallen'}</h2><p>${win ? `You defeated ${BOSS_N[boss.el]}.` : `You reached floor ${r.floor} of ${T}.`} ${r.kills} monster${r.kills === 1 ? '' : 's'} defeated.</p><p><b>Loot: ${lootTxt(r.loot)}</b></p>${unlocked ? `<p class="dgunl">${DG_TIERS[r.tier + 1]} is now unlocked.</p>` : ''}${DGU.clash ? clashHTML(r, DGU.clash, true) : ''}<div class="ract"><button class="pri" data-a="dgleave">Back to the Dungeon</button></div></div>`;
+  }
+  return `<div class="dgwrap run">${head}${body}<h3 class="frh">Your party</h3>${partyHTML(r, r.phase === 'fight')}</div>`;
+}
+
+function clashHTML(r, c, small) {
+  const x = r.party[c.slot],
+    card = dgCard(x);
+  const res = c.kill
+    ? 'Defeated!'
+    : c.df && c.dc
+      ? 'Both hit'
+      : c.df
+        ? `Hit! −${c.df} HP`
+        : c.ward
+          ? 'Warded: no damage'
+          : `${card.name} takes ${c.dc} damage`;
+  return `<div class="dgclash ${small ? 'small' : ''}"><div class="side"><b>${card.name}</b><div class="pw" data-to="${c.pp}">${c.pp}</div><small>base ${c.base}${c.adv ? ` · element +${c.adv}` : ''}${c.bf ? ` · blessings +${c.bf}` : ''} · surge ${c.sg}</small></div><span class="vs">VS</span><div class="side foeside"><b>${c.kill ? 'Monster' : foeName(r.foes[0] || {})}</b><div class="pw" data-to="${c.fp}">${c.fp}</div><small>base ${c.fbase}${c.fadv ? ` · element +${c.fadv}` : ''} · surge ${c.fsg}</small></div><p class="dgcres ${c.df > 0 ? 'good' : 'bad'}">${res}${c.thorn ? ' · thorns cost 1 HP' : ''}${c.dc && c.df ? ` · your card −${c.dc} HP` : ''}</p></div>`;
+}
+
+function restTxt(r) {
+  const i = r.info || {};
+  if (i.node === 'm') return `<h3>⚔️ Monsters defeated</h3><p>You earned ${rwTxt(i.rw || {})}.</p>`;
+  if (i.node === 't') return `<h3>💰 Treasure</h3><p>You found ${rwTxt(i.rw || {})}.</p>`;
+  if (i.node === 's')
+    return `<h3>✨ Shrine</h3><p>${i.kind === 'heal' ? 'Your living cards are healed to full.' : i.kind === 'might' ? 'Every card gains +3 power for this run.' : `${EL[i.el].n} cards gain +8 power for this run.`}</p>`;
+  const res = {
+    left: 'You walked away.',
+    gold: `The chest was full of gold: ${rwTxt(i.rw || {})}.`,
+    trap: 'A trap! One of your cards lost 1 HP.',
+    pact: 'The altar took 1 HP from your strongest card. Every card gains +4 power.',
+    healed: 'Your whole party is healed to full.',
+  }[i.res];
+  return `<h3>❓ Event</h3><p>${res}</p>`;
+}

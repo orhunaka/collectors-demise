@@ -18,11 +18,14 @@ const BADGE_ICONS = {
   asc: '<path d="M12 3l3 6-3 3-3-3z"/><path d="M5 14l7 7 7-7"/><path d="M8 11l-3 3M16 11l3 3"/>',
   upg: '<path d="M4 10h11l5-3v4l-4 2v2H8v-2c-2 0-4-1-4-3z"/><path d="M9 15l-1 5M15 15l1 5M6 20h12"/>',
   trade: '<path d="M3 9l4-4 4 4M7 5v10M21 15l-4 4-4-4M17 19V9"/>',
+  dg: '<path d="M4 21V10a8 8 0 0 1 16 0v11"/><path d="M8 21v-9a4 4 0 0 1 8 0v9M3 21h18"/>',
+  skull:
+    '<path d="M12 3a8 8 0 0 0-8 8c0 3 1.5 4.6 3 5.5V20h10v-3.5c1.5-.9 3-2.5 3-5.5a8 8 0 0 0-8-8z"/><circle cx="9" cy="11.5" r="1.6"/><circle cx="15" cy="11.5" r="1.6"/><path d="M10 20v-2M14 20v-2"/>',
 };
 // Score bonus for each perfect-set badge, times the set's weight (the server uses the same number)
 const PERF_BONUS = 5000;
 // Holographic badges, shown in the spotlight at the top of the panel
-const SPECIAL = ['tester', 'asc', 'perf0', 'perf1', 'perf2'];
+const SPECIAL = ['tester', 'asc', 'perf0', 'perf1', 'perf2', 'dgc2'];
 // [id, name, how it's earned, color, icon]
 const BADGES = [
   ['tester', 'Gametester', "Played Collector's Demise in its early days. Thank you!", '#ffcf4a', 'tester'],
@@ -33,7 +36,10 @@ const BADGES = [
   ['perf0', 'Genesis Absolute', 'Every Genesis card at Pristine 100', '#3fe0c0', 'perf'],
   ['perf1', 'Total Eclipse', 'Every Eclipse card at Pristine 100', '#c9d2ff', 'perf'],
   ['perf2', 'Requiem Eternal', 'Every Requiem card at Pristine 100', '#ff3b5c', 'perf'],
-  ['duel', 'Duelist', 'Fought a duel', '#ff8a3d', 'duel'],
+  ['dgc2', 'Abyss Sovereign', 'Cleared the Dungeon on Abyss', '#ff3b5c', 'skull'],
+  ['duel', 'Delver', 'Entered the Dungeon', '#ff8a3d', 'dg'],
+  ['dgc0', 'Dungeon Conqueror', 'Cleared the Dungeon on Normal', '#ffb347', 'skull'],
+  ['dgc1', 'Nightmare Slayer', 'Cleared the Dungeon on Nightmare', '#c18bff', 'skull'],
   ['switch', 'Switcher', 'Used the Card Switcher', '#c18bff', 'switch'],
   ['flip', 'Coinflipper', 'Flipped the coin', '#ffd84a', 'flip'],
   ['bm', 'Binder Maker', 'Finished a binder in Binder Maker', '#5fd38e', 'bm'],
@@ -59,6 +65,9 @@ const LOCAL_BADGES = [
   'perf1',
   'perf2',
   'duel',
+  'dgc0',
+  'dgc1',
+  'dgc2',
   'switch',
   'flip',
   'bm',
@@ -115,7 +124,10 @@ function awardLocal() {
     before = { ...got },
     now = Date.now();
   const earned = {
-    duel: (st.w || 0) + (st.l || 0) + (st.d || 0) > 0,
+    duel: (st.w || 0) + (st.l || 0) + (st.d || 0) + (st.dgr || 0) > 0,
+    dgc0: (st.dgc0 || 0) > 0,
+    dgc1: (st.dgc1 || 0) > 0,
+    dgc2: (st.dgc2 || 0) > 0,
     switch: (st.sw || 0) > 0,
     flip: (st.cf || 0) > 0,
     bm: (st.bm || 0) > 0,

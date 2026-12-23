@@ -16,7 +16,7 @@ const MENU = [
   ],
   [
     'duel',
-    'Duels & Minigames',
+    'Dungeon & Minigames',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 14l3 3-3 3-3-3zM17 14l-3 3 3 3 3-3z"/></svg>',
   ],
   [
@@ -333,7 +333,7 @@ function vProfile() {
      '',
    )}${ascLevel() ? `<span>Ascension ✦${ascLevel()}: +${ascLevel() * 10}% score</span><span>${fmt(Math.round(scoreBase() * ascMult()) - Math.round(scoreBase()))}</span>` : ''}${legacy() ? `<span>Legacy, banked when you ascended</span><span>${fmt(legacy())}</span>` : ''}<span style="font-weight:800">Total</span><span>${fmt(sc)}</span></div></div>
   <div class="panel">${b ? `<div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:14px"><div>${cardHTML(CARDS[b.id - 1], b.g)}</div><div><div class="mute">Most valuable pull</div><b style="font-family:Cinzel,serif;font-size:20px">${CARDS[b.id - 1].name}</b><div>${RAR[CARDS[b.id - 1].ri].n} · ${tier(b.g)}</div></div></div>` : ''}
-   <div class="kv">${ascLevel() ? `<span>Ascension</span><span>✦ ${ascLevel()}</span>` : ''}<span>Cards discovered</span><span>${uniq()} / ${CARDS.length}</span><span>Packs opened</span><span>${fmt(st.packs)}</span><span>Cards pulled</span><span>${fmt(st.pulled)}</span><span>Duplicates sold</span><span>${fmt(st.sold)}</span><span>Coins from sales</span><span>${fmt(st.earned)}</span><span>Duel record (W–L–D)</span><span>${st.w}–${st.l}–${st.d}</span><span>Binder value (best copies)</span><span>${fmt(cv)}</span></div></div>
+   <div class="kv">${ascLevel() ? `<span>Ascension</span><span>✦ ${ascLevel()}</span>` : ''}<span>Cards discovered</span><span>${uniq()} / ${CARDS.length}</span><span>Packs opened</span><span>${fmt(st.packs)}</span><span>Cards pulled</span><span>${fmt(st.pulled)}</span><span>Duplicates sold</span><span>${fmt(st.sold)}</span><span>Coins from sales</span><span>${fmt(st.earned)}</span><span>Dungeon best</span><span>${dgDepth(DGS().best)}</span><span>Dungeon clears</span><span>${fmt(st.dgc || 0)}</span><span>Monsters defeated</span><span>${fmt(st.dgk || 0)}${st.w + st.l + st.d ? `</span><span>Duels before v5.0 (W–L–D)</span><span>${st.w}–${st.l}–${st.d}` : ''}</span><span>Binder value (best copies)</span><span>${fmt(cv)}</span></div></div>
   ${badgesHTML()}
   ${incomeHTML()}
   <div class="panel"><h3 style="font-size:18px;margin-bottom:10px">Grade spread of every copy</h3><div class="dist">${tierList
@@ -366,7 +366,7 @@ const LBK = [
   ['asc', 'Ascension Legacy'],
   ['score', 'Collection score'],
   ['cards', 'Cards found'],
-  ['wins', 'Duel wins'],
+  ['depth', 'Dungeon depth'],
 ];
 // Shows "Loading…" on a page's Refresh button without redrawing the page
 function busyBtn(sel, on) {
@@ -405,15 +405,15 @@ function vLb() {
       ? `★ ${fmt(r.legacy || 0)} Legacy`
       : kind === 'cards'
         ? `${fmt(r.cards)} cards`
-        : kind === 'wins'
-          ? `${fmt(r.wins)} win${r.wins === 1 ? '' : 's'}`
+        : kind === 'depth'
+          ? dgDepth(r.depth)
           : `★ ${fmt(r.score)}`;
   const d0 = LB.data.asc || LB.data.score;
   const head = `<div class="vh"><h2>Leaderboards</h2>${ONLINE() ? `<span class="mute">${d0 ? `${fmt(d0.total)} collector${d0.total === 1 ? '' : 's'}` : ''} <button data-a="lbk" ${LB.loading ? 'disabled' : ''} style="margin-left:8px">${LB.loading ? 'Loading…' : 'Refresh'}</button></span>` : ''}</div>`;
   if (!ONLINE())
     return (
       head +
-      `<div class="panel lock"><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf4a" stroke-width="1.6" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg><h3>Leaderboards need an account</h3><p class="mute" style="max-width:30em;margin:0 auto 14px">Play at collectorsdemise.com with an account to see how your collection ranks against other collectors.</p><div class="kv" style="max-width:300px;margin:auto"><span>Your collection score</span><span>★ ${fmt(score())}</span><span>Cards found</span><span>${uniq()}</span><span>Duel wins</span><span>${S.stats.w || 0}</span></div></div>`
+      `<div class="panel lock"><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf4a" stroke-width="1.6" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg><h3>Leaderboards need an account</h3><p class="mute" style="max-width:30em;margin:0 auto 14px">Play at collectorsdemise.com with an account to see how your collection ranks against other collectors.</p><div class="kv" style="max-width:300px;margin:auto"><span>Your collection score</span><span>★ ${fmt(score())}</span><span>Cards found</span><span>${uniq()}</span><span>Dungeon best</span><span>${dgDepth(DGS().best)}</span></div></div>`
     );
   if (LB.err && !d0) return head + `<div class="panel">Couldn't load the rankings: ${esc(LB.err)}</div>`;
   if (!d0) return head + `<div class="panel mute">Loading the rankings…</div>`;
@@ -509,7 +509,6 @@ function render(anim) {
     const c = $('.cu');
     c && countUp(c, +c.dataset.to, 150, 800);
   }
-  if (D && view === 'duel') D.dealt = true;
   if (fid) {
     const ne = document.getElementById(fid);
     if (ne) {
@@ -527,7 +526,7 @@ function detail(id) {
   modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g)}</div></div><div><span class="mute">${SETS[c.set].n} ${cno(c)} · ${E.n} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
   <div class="slab"><span>Grade ${b.g}</span><span>${tier(b.g)}</span></div>
   ${cs.length > 1 && b.g < 100 ? `<button class="upbtn" data-a="upfrom" data-v="${id}">Upgrade in the Grade Forge · ${Math.round(upOdds(b.g) * 100)}%</button>` : ''}
-  <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span><span>Duel power</span><span>${RP[c.ri] + Math.round(b.g / 10)} + surge</span><span>Beats in duels</span><span>${EL[BEATS[c.el]].n}</span><span>Score contribution</span><span>${fmt(RAR[c.ri].pts * SETS[c.set].pts * (0.4 + (0.6 * b.g) / 100))}</span></div>
+  <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span><span>Dungeon power</span><span>${RP[c.ri] + Math.round(b.g / 10)} + surge</span><span>Strong against</span><span>${EL[BEATS[c.el]].n}</span><span>Score contribution</span><span>${fmt(RAR[c.ri].pts * SETS[c.set].pts * (0.4 + (0.6 * b.g) / 100))}</span></div>
   <p class="flv">${c.fl}</p><b>Your copies (${cs.length})</b>
   <div class="cps">${cs.map((x, i) => `<div class="cp"><span>Grade <b>${x.g}</b> · ${tier(x.g)}</span>${i === 0 ? '<span class="chip" style="min-height:30px">Kept in binder</span>' : `<button data-a="sellc" data-v="${id}:${x.u}">Sell · ${fmt(value(c, x.g))}</button>`}</div>`).join('')}</div></div></div>`);
   const t = $('.tilt');

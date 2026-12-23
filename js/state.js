@@ -6,7 +6,6 @@ let S = null,
   F = { set: 0, own: 'all', el: 'all', r: 'all', sort: 'num' },
   pset = 0,
   armReset = false,
-  D = null,
   shownCoins = null,
   shownScore = null;
 
@@ -93,7 +92,7 @@ const QRW = {
   earn: q => ({ c: Math.round(q.n * 0.4) }),
   elem: q => ({ c: 25 * q.n }),
   newc: q => ({ c: 50 * q.n }),
-  duel: q => ({ c: 60 * q.n }),
+  dg: q => ({ c: 25 * q.n }),
   ecl: q => ({ c: 50 * q.n }),
 };
 const QT = {
@@ -130,9 +129,9 @@ const QT = {
     const n = ri(1, 3);
     return { t: 'newc', n, txt: `Discover ${n} new card${n > 1 ? 's' : ''}` };
   },
-  duel: () => {
-    const n = ri(1, 3);
-    return { t: 'duel', n, txt: `Win ${n} duel${n > 1 ? 's' : ''} in the arena` };
+  dg: () => {
+    const n = ri(3, 8);
+    return { t: 'dg', n, txt: `Defeat ${n} monsters in the Dungeon` };
   },
   ecl: () => {
     const n = ri(2, 4);
@@ -144,7 +143,7 @@ function newQuest() {
   const act = S.quests.map(q => q.t);
   let ks = Object.keys(QT).filter(k => !act.includes(k));
   ks = ks.filter(k => (k !== 'newc' || CARDS.length - uniq() >= 3) && (k !== 'ecl' || unlocked(1)));
-  if (!ks.length) ks = ['open', 'sell', 'duel'];
+  if (!ks.length) ks = ['open', 'sell', 'dg'];
   const q = QT[pick(ks)]();
   q.rw = QRW[q.t](q);
   q.id = ++S.uid;
@@ -168,7 +167,7 @@ function qev(type, d) {
       if (q.t === 'sell') q.p += d.n;
       if (q.t === 'earn') q.p += d.coins;
     }
-    if (type === 'duel' && d.win && q.t === 'duel') q.p++;
+    if (type === 'dg' && q.t === 'dg') q.p++;
     q.p = Math.min(q.p, q.n);
   }
 }
@@ -205,6 +204,12 @@ function migrate() {
   S.asc = S.asc || 0;
   S.legacy = S.legacy || 0;
   S.quests = S.quests || [];
+  // v5.0: Duels became the Dungeon; old duel quests turn into Dungeon quests
+  S.quests.forEach(q => {
+    if (q.t === 'duel')
+      Object.assign(q, { t: 'dg', n: 4, p: 0, txt: 'Defeat 4 monsters in the Dungeon', rw: { c: 100 } });
+  });
+  for (const c in S.cards) S.cards[c].forEach(x => x.u == null && (x.u = ++S.uid));
   while (S.quests.length < 5) S.quests.push(newQuest());
 }
 const key = n => 'aeth:' + n.toLowerCase();

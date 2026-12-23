@@ -10,7 +10,6 @@ const A = {
     view = v;
     armReset = false;
     if (v === 'friends') FR.tr = null;
-    if (v !== 'duel' && D && D.done) D = null;
     render(true);
     scrollTo(0, 0);
   },
@@ -218,15 +217,7 @@ const A = {
   ascgo: () => ascGo(),
   adclaim: v => adClaim(v),
   adfree: () => adFreePack(),
-  adduel: async () => {
-    if (!D || D.out !== 'win' || D.adDone || !(await showRewardAd('double_duel'))) return;
-    const res = await act('cd_duel_ad_bonus');
-    if (res) {
-      D.adDone = true;
-      render();
-      toast('Doubled: ' + rwTxt(res.reward));
-    }
-  },
+
   chatroom: v => chatOpen(v),
   delaccask: () => deleteAccountModal(),
   chatmenu: v => chatMenu(v),
@@ -279,7 +270,6 @@ const A = {
     sfx.swipe();
     setTimeout(() => sfx.chime(4), 250);
   },
-  duel: v => startDuel(+v),
   mgtab: v => {
     SW.tab = v;
     render(true);
@@ -297,30 +287,30 @@ const A = {
   cfquick: v => cfQuick(v),
   cfgo: () => flipGo(),
   bmstart: () => bmStart(),
+  dgpick: v => dgToggle(v),
+  dgauto: () => dgAuto(),
+  dgtier: v => {
+    DGU.tier = +v;
+    render();
+  },
+  dgpg: v => {
+    DGU.pg = +v;
+    render();
+  },
+  dgstart: () => dgStart(),
+  dggo: v => dgGo(v),
+  dgatk: v => dgAttack(v),
+  dgev: v => dgEvent(v),
+  dgnext: () => dgNext(),
+  dgleave: () => dgLeave(),
+  dgbuy: () => dgBuyKey(),
+  dgad: () => dgAdKey(),
   bmin: v => bmIn(v),
   bmout: v => bmOut(v),
   bmfinish: () => bmFinish(),
   swagain: () => {
     SW.tab = 'switch';
     closeModal();
-  },
-  play: v => playCard(+v),
-  forfeit: async () => {
-    if (ONLINE()) {
-      const res = await act('cd_duel_leave');
-      if (!res) return;
-      if (res.forfeit) toast('You forfeited the duel');
-      D = null;
-      render(true);
-      return;
-    }
-    if (D && !D.done) {
-      S.stats.l++;
-      save();
-      toast('You forfeited the duel');
-    }
-    D = null;
-    render(true);
   },
   reset: async () => {
     if (!armReset) {
@@ -331,7 +321,6 @@ const A = {
     armReset = false;
     if (ONLINE()) {
       if (await act('cd_reset_progress')) {
-        D = null;
         view = 'col';
         shownCoins = null;
         render(true);
@@ -341,7 +330,6 @@ const A = {
     }
     fresh(S.name);
     save();
-    D = null;
     view = 'col';
     shownCoins = null;
     render(true);
@@ -350,7 +338,6 @@ const A = {
   switch: () => {
     save();
     S = null;
-    D = null;
     showStart();
   },
   logout: async () => {
@@ -361,7 +348,6 @@ const A = {
     } catch (e) {}
     CLOUD.user = null;
     S = null;
-    D = null;
     showStart();
     setAuthMode('login');
     aMsg('', 'You are logged out.');
@@ -591,17 +577,11 @@ setInterval(() => {
 }, 1000);
 
 const hot = window.claude?.hot;
-if (!CLOUD.on) hot?.snapshot?.(() => (S ? { S, view, D } : {}));
+if (!CLOUD.on) hot?.snapshot?.(() => (S ? { S, view } : {}));
 const boot = d => {
   if (d && d.S) {
     S = d.S;
     view = d.view || 'col';
-    D = d.D || null;
-    if (D) {
-      D.busy = false;
-      if (D.cur) D.cur.shown = true;
-      D.dealt = true;
-    }
     enter();
   } else showStart();
 };

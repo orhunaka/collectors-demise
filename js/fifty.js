@@ -16,7 +16,17 @@ const FIFTY = {
 // seenH / seenD: how many cards of each hand are already on the table (only new ones are dealt in).
 // back: whether the dealer's face-down card is on the table. anim: true while cards are still being dealt.
 // act: the player just dealt, hit or stood (only then are cards dealt in). live: a hand was played this visit.
-let GF = { bet: 500, busy: false, seenH: 0, seenD: 0, back: false, anim: false, timers: [], act: false, live: false };
+let GF = {
+  bet: 500,
+  busy: false,
+  seenH: 0,
+  seenD: 0,
+  back: false,
+  anim: false,
+  timers: [],
+  act: false,
+  live: false,
+};
 const DEAL_GAP = 0.42; // seconds between cards
 
 const gfValue = x => Math.ceil(x.g / 5) + 3 * CARDS[x.id - 1].ri;

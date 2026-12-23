@@ -1119,3 +1119,511 @@
     align-self: center;
   }
 }
+
+/* ---------- Dungeon (v5.0) ---------- */
+.dgwrap .frh {
+  margin: 18px 0 10px;
+}
+.dghero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 18px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.dgkeys {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dgkeys > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dgkeys b {
+  font:
+    800 30px Cinzel,
+    serif;
+  color: var(--gold);
+}
+.dgkbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dgboss {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--c1) 45%, transparent);
+  background: radial-gradient(
+    400px 140px at 0% 50%,
+    color-mix(in srgb, var(--c1) 22%, transparent),
+    transparent 70%
+  );
+}
+.dgboss > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dgboss b {
+  font:
+    800 20px Cinzel,
+    serif;
+}
+.dgboss small {
+  font-size: 13px;
+}
+.foeart {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c1, #fff) 50%, transparent));
+}
+.foeart.big {
+  width: 84px;
+  height: 84px;
+}
+.dgtiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.dgtier {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 12px 14px;
+  height: auto;
+  border-radius: 14px;
+}
+.dgtier b {
+  font-family: Cinzel, serif;
+  font-size: 17px;
+}
+.dgtier small {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+.dgtier.on {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold) inset;
+}
+.dgtier.t1.on {
+  border-color: #c18bff;
+  box-shadow: 0 0 0 1px #c18bff inset;
+}
+.dgtier.t2.on {
+  border-color: #ff3b5c;
+  box-shadow: 0 0 0 1px #ff3b5c inset;
+}
+.dgparty {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 620px;
+}
+.dgslot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0;
+  height: auto;
+  background: none;
+  border: 0;
+  text-align: center;
+  min-width: 0;
+}
+.dgslot small,
+.dgc small {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--mute, #b9b0cc);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.dgslot.empty {
+  aspect-ratio: 5/7;
+  border: 2px dashed var(--line);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--line);
+  font:
+    800 22px Cinzel,
+    serif;
+}
+.dgslot.pc .card {
+  transition:
+    transform 0.2s,
+    filter 0.2s;
+}
+button.dgslot.pc:not(:disabled):hover .card {
+  transform: translateY(-4px);
+}
+.dgslot.dead .card {
+  filter: grayscale(1) brightness(0.45);
+}
+.dgslot.hit .card {
+  animation: dghit 0.45s;
+}
+@keyframes dghit {
+  30% {
+    transform: translateX(-4px) rotate(-2deg);
+  }
+  60% {
+    transform: translateX(4px) rotate(2deg);
+  }
+}
+.dgpw.adv {
+  color: var(--acc);
+}
+.dgpw.weak {
+  color: #ff7a8a;
+}
+.hpp {
+  display: inline-flex;
+  gap: 2px;
+}
+.hpp i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3a2f4d;
+  display: block;
+}
+.hpp i.on {
+  background: #ff4d6d;
+  box-shadow: 0 0 6px rgba(255, 77, 109, 0.7);
+}
+.dgenter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 4px;
+}
+.dglist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 14px 10px;
+  margin-bottom: 14px;
+}
+.dgc {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  height: auto;
+  background: none;
+  border: 0;
+  min-width: 0;
+}
+.dgc .card {
+  transition: transform 0.15s;
+}
+.dgc.on .card {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+  transform: scale(0.94);
+}
+.dgstats {
+  margin-top: 16px;
+  max-width: 420px;
+}
+.dgtrack {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+  margin: 4px 0 12px;
+  max-width: 620px;
+}
+.dgtrack i {
+  font-style: normal;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  background: #1c1528;
+  border: 1px solid var(--line);
+  color: var(--mute, #8c82a3);
+}
+.dgtrack i.done {
+  background: color-mix(in srgb, var(--acc) 22%, #1c1528);
+  border-color: color-mix(in srgb, var(--acc) 50%, transparent);
+  color: var(--acc);
+}
+.dgtrack i.cur {
+  background: var(--gold);
+  color: #1a1225;
+  border-color: var(--gold);
+  box-shadow: 0 0 14px rgba(255, 207, 74, 0.5);
+}
+.dgtrack i.boss:not(.cur):not(.done) {
+  color: #ff4d6d;
+  border-color: rgba(255, 77, 109, 0.5);
+}
+.dgbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.dgpaths {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.dgpath {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  padding: 18px 12px;
+  border-radius: 16px;
+}
+.dgpath .pi,
+.dgev .pi {
+  font-size: 34px;
+  line-height: 1.1;
+}
+.dgpath b {
+  font-family: Cinzel, serif;
+  font-size: 18px;
+}
+.dgpath small {
+  font-size: 13px;
+  opacity: 0.75;
+}
+.dgpath.pm {
+  border-color: rgba(255, 77, 109, 0.45);
+}
+.dgpath.pt {
+  border-color: rgba(255, 207, 74, 0.45);
+}
+.dgpath.ps {
+  border-color: rgba(63, 224, 192, 0.45);
+}
+.dgpath.pe {
+  border-color: rgba(193, 139, 255, 0.45);
+}
+.dgfoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.foe {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 128px;
+  padding: 12px 8px 10px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--c1) 35%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 14%, transparent), transparent);
+  text-align: center;
+  opacity: 0.7;
+}
+.foe.front {
+  opacity: 1;
+  border-color: var(--c1);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c1) 35%, transparent);
+}
+.foe.boss {
+  width: min(260px, 100%);
+}
+.foe b {
+  font-family: Cinzel, serif;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.foe.boss b {
+  font-size: 18px;
+}
+.foe small {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+.foe .rule {
+  color: #ffb3c0;
+  margin-top: 4px;
+}
+.foe .fr {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--c1);
+  color: #120c1c;
+}
+.dghint {
+  text-align: center;
+  font-size: 14px;
+  margin: 4px 0 0;
+}
+.dgclash {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #140e1f;
+  border: 1px solid var(--line);
+  text-align: center;
+  animation: zoom 0.3s;
+}
+.dgclash.small {
+  margin: 12px 0;
+}
+.dgclash .side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.dgclash .side b {
+  font-family: Cinzel, serif;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.dgclash .pw {
+  font:
+    800 34px Cinzel,
+    serif;
+  color: var(--gold);
+}
+.dgclash .foeside .pw {
+  color: #ff7a8a;
+}
+.dgclash small {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.dgclash .vs {
+  font:
+    800 18px Cinzel,
+    serif;
+  opacity: 0.6;
+}
+.dgcres {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  font-weight: 800;
+}
+.dgcres.good {
+  color: var(--acc);
+}
+.dgcres.bad {
+  color: #ff7a8a;
+}
+.dgev,
+.dgres,
+.dgend {
+  text-align: center;
+}
+.dgev h3,
+.dgres h3 {
+  font-size: 20px;
+  margin: 6px 0 6px;
+}
+.dgev p,
+.dgres p {
+  margin: 0 auto 14px;
+  max-width: 34em;
+}
+.dgend h2 {
+  font-size: clamp(26px, 5vw, 36px);
+  margin-bottom: 8px;
+}
+.dgend.win {
+  border-color: rgba(255, 207, 74, 0.6);
+  background: radial-gradient(500px 200px at 50% 0%, rgba(255, 207, 74, 0.16), transparent 70%), var(--pan);
+}
+.dgend.win h2 {
+  color: var(--gold);
+}
+.dgend.fall h2 {
+  color: #ff7a8a;
+}
+.dgend p {
+  margin: 0 0 8px;
+}
+.dgunl {
+  color: #c18bff;
+  font-weight: 800;
+}
+.bdg.holo.dgc2 {
+  color: #fff;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 59, 92, 0.4), transparent 60%) padding-box,
+    radial-gradient(#22101a, #0c0714) padding-box,
+    conic-gradient(from var(--ha, 0deg), #ff3b5c, #2a0a14, #ff8a3d, #c4122f, #ff3b5c) border-box;
+  box-shadow:
+    0 0 0 3px #120c1c,
+    0 0 22px rgba(255, 59, 92, 0.55),
+    0 0 44px rgba(196, 18, 47, 0.3);
+}
+@media (max-width: 760px) {
+  .dghero {
+    grid-template-columns: 1fr;
+  }
+  .dgparty {
+    gap: 6px;
+  }
+  .dgslot small {
+    font-size: 10px;
+  }
+  .hpp i {
+    width: 6px;
+    height: 6px;
+  }
+  .dgtier {
+    padding: 10px;
+  }
+  .dgtier b {
+    font-size: 15px;
+  }
+  .dglist {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  }
+  .dgtrack {
+    gap: 3px;
+  }
+  .dgtrack i {
+    height: 26px;
+    font-size: 11px;
+  }
+  .foe {
+    width: 104px;
+  }
+  .foeart {
+    width: 52px;
+    height: 52px;
+  }
+}

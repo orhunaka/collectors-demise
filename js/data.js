@@ -323,44 +323,43 @@ const RANKS = [
   [250000, 'Beyond Demise'],
 ];
 
-const BOTS = [
-  {
-    n: 'Pip the Apprentice',
-    lvl: 'Rookie',
-    fee: 0,
-    rw: { c: 100 },
-    odds: [55, 30, 12, 3, 0, 0],
-    gem: 0.03,
-    ai: 0,
-    col: '#5fd38e',
-    tip: 'Mostly Commons and Uncommons. Picks cards at random.',
-  },
-  {
-    n: 'Vexa the Duelist',
-    lvl: 'Adept',
-    fee: 60,
-    rw: { c: 300 },
-    odds: [22, 32, 30, 12, 3.5, 0.5],
-    gem: 0.08,
-    ai: 1,
-    col: '#4fa9ff',
-    tip: 'Plays Rares and the odd Epic. Usually leads with its strongest card.',
-  },
-  {
-    n: 'Grand Archon Morr',
-    lvl: 'Champion',
-    fee: 180,
-    rw: { c: 700, premium: 1 },
-    odds: [4, 14, 36, 30, 13, 3],
-    gem: 0.18,
-    ai: 2,
-    col: '#ffc53d',
-    tip: 'Epics and Legendaries. Plays smart and protects a lead.',
-  },
-];
-
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
+  {
+    v: '5.0',
+    date: '2026-12-23',
+    title: 'The Dungeon',
+    intro: 'Duels are gone. In their place: a dungeon ten floors deep, and a boss waiting at the bottom.',
+    groups: [
+      [
+        'The Dungeon',
+        [
+          'Take a party of 5 cards from your binder down 10 floors. Your cards are never lost, even if they fall.',
+          'On every floor, choose your path: fight monsters, grab treasure, pray at a shrine or risk an event.',
+          'Fights are clash by clash: tap a card to attack. Rarity, grade and element advantage decide its power.',
+          'Cards have 2 to 4 HP by rarity. Shrines and altars make your party stronger for the rest of the run.',
+          'A new boss waits on floor 10 every week, with its own rule: Warded, Rage or Thorns.',
+        ],
+      ],
+      [
+        'Tiers and keys',
+        [
+          'Three tiers: Normal, Nightmare and Abyss. Clear one to unlock the next. The deeper you go, the better the loot.',
+          'Every run needs a key. You get one free key every day, and can buy more with coins.',
+          'Coins and packs you find are yours the moment you get them, even if your party falls.',
+        ],
+      ],
+      [
+        'Everything else',
+        [
+          'Duels & Minigames is now Dungeon & Minigames.',
+          'The Duel wins leaderboard is now Dungeon depth, and duel quests are now Dungeon quests.',
+          'New badges: Dungeon Conqueror, Nightmare Slayer and the holographic Abyss Sovereign. Duelist is now Delver.',
+          'Your duel record from before v5.0 stays on your Profile.',
+        ],
+      ],
+    ],
+  },
   {
     v: '4.1',
     date: '2026-12-23',

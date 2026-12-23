@@ -14,9 +14,6 @@ create table if not exists game.packs (
   key text primary key, set_idx int not null, tier text not null, price int not null,
   k int not null, odds float8[] not null, gem float8 not null, guar int);
 
-create table if not exists game.bots (
-  id int primary key, fee int not null, rw jsonb not null, odds float8[] not null,
-  gem float8 not null, ai int not null);
 
 -- ---------- player data ----------
 create table if not exists game.players (
@@ -50,16 +47,9 @@ create table if not exists game.quests (
   txt text not null, rw jsonb not null,
   primary key (user_id, slot));
 
-create table if not exists game.duels (
-  user_id uuid primary key references game.players (user_id) on delete cascade,
-  bot int not null, fee int not null, hand jsonb not null, bh jsonb not null,
-  me int not null default 0, bs int not null default 0, rs text[] not null default '{}',
-  done boolean not null default false, out text, ad_done boolean not null default false,
-  created_at timestamptz not null default now());
 
 alter table game.cards   enable row level security;
 alter table game.packs   enable row level security;
-alter table game.bots    enable row level security;
 alter table game.players enable row level security;
 alter table game.copies  enable row level security;
 alter table game.quests  enable row level security;
@@ -70,7 +60,6 @@ create table if not exists game.binders (
   started_at timestamptz,
   ready_at   timestamptz not null default now());
 
-alter table game.duels   enable row level security;
 alter table game.binders enable row level security;
 revoke all on all tables in schema game from public;
 revoke all on all sequences in schema game from public;
@@ -89,11 +78,6 @@ insert into game.packs values
 on conflict (key) do update set set_idx=excluded.set_idx, tier=excluded.tier, price=excluded.price,
   k=excluded.k, odds=excluded.odds, gem=excluded.gem, guar=excluded.guar;
 
-insert into game.bots values
-  (0,   0, '{"c":100}',             '{55,30,12,3,0,0}',      0.03, 0),
-  (1,  60, '{"c":300}',             '{22,32,30,12,3.5,0.5}', 0.08, 1),
-  (2, 180, '{"c":700,"premium":1}', '{4,14,36,30,13,3}',     0.18, 2)
-on conflict (id) do update set fee=excluded.fee, rw=excluded.rw, odds=excluded.odds, gem=excluded.gem, ai=excluded.ai;
 
 -- ---------- helpers (not callable by players) ----------
 create or replace function game.me() returns uuid language plpgsql stable set search_path = '' as $$
@@ -217,11 +201,11 @@ begin
   select coalesce(array_agg(q.t), '{}') into v_act from game.quests q where q.user_id = u and q.slot <> p_slot;
   select count(distinct card_id) into v_total from game.copies where user_id = u;
   select array_agg(k) into v_keys
-    from unnest(array['open','openp','rar','grade','sell','earn','elem','newc','duel','ecl']) k
+    from unnest(array['open','openp','rar','grade','sell','earn','elem','newc','dg','ecl']) k
    where not (k = any(v_act))
      and (k <> 'newc' or (select count(*) from game.cards) - v_total >= 3)
      and (k <> 'ecl' or game.unlocked(u, 1));
-  if v_keys is null then v_keys := array['open','sell','duel']; end if;
+  if v_keys is null then v_keys := array['open','sell','dg']; end if;
   v_t := v_keys[1 + floor(random() * array_length(v_keys, 1))::int];
   v_x := null;
   case v_t
@@ -246,9 +230,9 @@ begin
     when 'newc' then v_n := 1 + floor(random() * 3)::int;
       v_txt := format('Discover %s new card%s', v_n, case when v_n > 1 then 's' else '' end);
       v_rw := jsonb_build_object('c', 50 * v_n);
-    when 'duel' then v_n := 1 + floor(random() * 3)::int;
-      v_txt := format('Win %s duel%s in the arena', v_n, case when v_n > 1 then 's' else '' end);
-      v_rw := jsonb_build_object('c', 60 * v_n);
+    when 'dg' then v_n := 3 + floor(random() * 6)::int;
+      v_txt := format('Defeat %s monsters in the Dungeon', v_n);
+      v_rw := jsonb_build_object('c', 25 * v_n);
     else v_t := 'ecl'; v_n := 2 + floor(random() * 3)::int;
       v_txt := format('Pull %s Eclipse cards', v_n); v_rw := jsonb_build_object('c', 50 * v_n);
   end case;
@@ -281,7 +265,7 @@ create or replace function game.qev(u uuid, typ text, d jsonb) returns void lang
       when typ = 'pull' and q.t = 'ecl'   then case when (d ->> 'set')::int = 1 then 1 else 0 end
       when typ = 'sell' and q.t = 'sell'  then (d ->> 'n')::int
       when typ = 'sell' and q.t = 'earn'  then (d ->> 'coins')::int
-      when typ = 'duel' and q.t = 'duel'  then case when (d ->> 'win')::boolean then 1 else 0 end
+      when typ = 'dg'   and q.t = 'dg'    then 1
       else 0 end)
   where q.user_id = u and q.p < q.n $$;
 
@@ -373,7 +357,8 @@ create or replace function game.friend_count(u uuid) returns int language sql st
 --   tester  Gametester: everyone who played the early version (given once, below)
 --   set0/1/2  completed Genesis / Eclipse / Requiem (all 50 cards at once)
 --   perf0/1/2  every card of Genesis / Eclipse / Requiem at Pristine 100 (adds a big score bonus, see game.perf_bonus)
---   duel  fought a duel · switch  used Card Switcher · flip  flipped a coin · bm  finished a binder · gf  played Grim Fifty
+--   duel  entered the Dungeon (or fought a duel before v5.0) · dgc0/1/2  cleared Normal / Nightmare / Abyss
+--   switch  used Card Switcher · flip  flipped a coin · bm  finished a binder · gf  played Grim Fifty
 --   friend  made a friend · trade  completed a trade · upg  used the Grade Forge
 alter table game.players add column if not exists badges jsonb not null default '{}';
 
@@ -425,7 +410,10 @@ begin
       v_new := v_new || jsonb_build_object(k, v_now); end if;
   end loop;
   for k in select x.k from (values
-      ('duel', coalesce((pl.stats ->> 'w')::int, 0) + coalesce((pl.stats ->> 'l')::int, 0) + coalesce((pl.stats ->> 'd')::int, 0)),
+      ('duel', coalesce((pl.stats ->> 'w')::int, 0) + coalesce((pl.stats ->> 'l')::int, 0) + coalesce((pl.stats ->> 'd')::int, 0)
+               + coalesce((pl.stats ->> 'dgr')::int, 0)),
+      ('dgc0', coalesce((pl.stats ->> 'dgc0')::int, 0)), ('dgc1', coalesce((pl.stats ->> 'dgc1')::int, 0)),
+      ('dgc2', coalesce((pl.stats ->> 'dgc2')::int, 0)),
       ('switch', coalesce((pl.stats ->> 'sw')::int, 0)), ('flip', coalesce((pl.stats ->> 'cf')::int, 0)),
       ('bm', coalesce((pl.stats ->> 'bm')::int, 0)), ('gf', coalesce((pl.stats ->> 'gf')::int, 0)),
       ('trade', coalesce((pl.stats ->> 'tr')::int, 0)), ('upg', coalesce((pl.stats ->> 'up')::int, 0)),
@@ -673,6 +661,78 @@ create or replace function game.chat_unread(u uuid) returns jsonb language sql s
     join game.players p on p.user_id = fr.o
    where x.n > 0 $$;
 
+-- ---------- Dungeon (v5.0) ----------
+-- A roguelike run of 10 floors with a party of 5 cards. Floors 1-9 offer 2-3 paths (monster, treasure,
+-- shrine, event); floor 10 is the boss of the week. Three tiers: 0 Normal, 1 Nightmare, 2 Abyss.
+-- Every roll happens here, so runs can't be cheated.
+alter table game.players add column if not exists dg_keys int not null default 0;   -- bought or ad keys
+alter table game.players add column if not exists dg_free date;                     -- day the free key was used
+alter table game.players add column if not exists dg_tier int not null default 0;   -- highest tier unlocked
+alter table game.players add column if not exists dg_best int not null default 0;   -- deepest: tier*10 + floors cleared
+
+create table if not exists game.dungeon (
+  user_id uuid primary key references game.players (user_id) on delete cascade,
+  tier int not null, floor int not null default 1,
+  phase text not null default 'path',          -- path · fight · event · rest · end
+  map jsonb not null, party jsonb not null, foes jsonb not null default '[]',
+  buff int not null default 0, ebuf jsonb not null default '{}',
+  info jsonb, loot jsonb not null default '{}', kills int not null default 0,
+  boss jsonb not null, out text, created_at timestamptz not null default now());
+alter table game.dungeon enable row level security;
+
+-- Weeks start on Monday (UTC); the boss and its rule change every week
+create or replace function game.dg_week() returns int language sql stable set search_path = '' as $$
+  select floor((extract(epoch from now()) + 259200) / 604800)::int $$;
+create or replace function game.dg_boss() returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('el', (array['ember','tide','grove','storm','stone','void'])[game.dg_week() % 6 + 1],
+                            'rule', (array['ward','rage','thorns'])[game.dg_week() % 3 + 1]) $$;
+create or replace function game.dg_free_ok(u uuid) returns boolean language sql stable set search_path = '' as $$
+  select coalesce((select dg_free is null or dg_free < current_date from game.players where user_id = u), false) $$;
+-- A card's dungeon power before element, buffs and surge: rarity + grade / 10 (same as Duels were)
+create or replace function game.dg_cpow(c jsonb) returns int language sql stable set search_path = '' as $$
+  select (array[10,16,24,34,46,62])[k.rarity + 1] + round((c ->> 'g')::int / 10.0)::int
+    from game.cards k where k.id = (c ->> 'id')::int $$;
+create or replace function game.dg_el(c jsonb) returns text language sql stable set search_path = '' as $$
+  select element from game.cards where id = (c ->> 'id')::int $$;
+-- Adds a reward to the run's loot total
+create or replace function game.dg_sum(a jsonb, b jsonb) returns jsonb language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_object_agg(k, v), '{}') from (
+    select k, sum(v::int) v from (select key k, value v from jsonb_each_text(a)
+                                  union all select key, value from jsonb_each_text(b)) x group by k) y $$;
+-- Floors 1-9: always a monster path, plus one or two other kinds
+create or replace function game.dg_map() returns jsonb language plpgsql volatile set search_path = '' as $$
+declare v jsonb := '[]'; f int; o text[];
+begin
+  for f in 1 .. 9 loop
+    select array_agg(k order by random()) into o from (
+      select k from unnest(array['t','s','e']) k order by random() limit 1 + floor(random() * 2)::int) x;
+    o := array['m'] || o;
+    select array_agg(k order by random()) into o from unnest(o) k;
+    v := v || jsonb_build_array(to_jsonb(o));
+  end loop;
+  return v;
+end $$;
+-- Monsters for a floor: 1-3 of them, stronger and tougher deeper down and in higher tiers
+create or replace function game.dg_foes(f int, t int) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare v jsonb := '[]'; i int; n int := 1 + (f >= 3)::int + (f >= 6)::int; h int := 1 + (f >= 4)::int + (f >= 8)::int;
+begin
+  for i in 1 .. n loop
+    v := v || jsonb_build_object('el', (array['ember','tide','grove','storm','stone','void'])[1 + floor(random() * 6)::int],
+      'ni', floor(random() * 3)::int, 'p', round(4 + 3.5 * f)::int + 17 * t + floor(random() * 5)::int, 'hp', h, 'mx', h);
+  end loop;
+  return v;
+end $$;
+create or replace function game.dg_json(d game.dungeon) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('tier', d.tier, 'floor', d.floor, 'phase', d.phase, 'map', d.map, 'party', d.party,
+    'foes', d.foes, 'buff', d.buff, 'ebuf', d.ebuf, 'info', d.info, 'loot', d.loot, 'kills', d.kills,
+    'boss', d.boss, 'out', d.out) $$;
+create or replace function game.dg_state(u uuid) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('keys', p.dg_keys, 'free', game.dg_free_ok(u), 'tier', p.dg_tier, 'best', p.dg_best,
+    'boss', game.dg_boss(), 'week', game.dg_week(),
+    'run', (select game.dg_json(d) from game.dungeon d where d.user_id = u))
+  from game.players p where p.user_id = u $$;
+
+
 create or replace function game.state(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object(
     -- when this copy of the state was made (microseconds), so the game can ignore replies that arrive late
@@ -701,9 +761,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'quests', coalesce((select jsonb_agg(jsonb_build_object('id', q.qid, 'slot', q.slot, 't', q.t, 'n', q.n,
         'x', q.x, 'p', q.p, 'txt', q.txt, 'rw', q.rw) order by q.slot)
         from game.quests q where q.user_id = u), '[]'::jsonb),
-    'duel', (select jsonb_build_object('b', d.bot, 'fee', d.fee, 'hand', d.hand, 'bhN', jsonb_array_length(d.bh),
-        'me', d.me, 'bot', d.bs, 'rs', to_jsonb(d.rs), 'done', d.done, 'out', d.out, 'adDone', d.ad_done)
-        from game.duels d where d.user_id = u))
+    'dg', game.dg_state(u))
   from game.players p where p.user_id = u $$;
 
 create or replace function game.fresh_packs() returns jsonb language sql immutable set search_path = '' as $$
@@ -934,119 +992,6 @@ begin
   return jsonb_build_object('state', game.state(u), 'reward', v_rw);
 end $$;
 
-create or replace function public.cd_duel_start(p_bot int) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; b game.bots; v_hand jsonb; v_bh jsonb := '[]'; i int; r int;
-  v_card int; v_old game.duels;
-begin
-  pl := game.lock_player(u);
-  select * into b from game.bots where id = p_bot;
-  if not found then raise exception 'That opponent does not exist.'; end if;
-  if (select count(*) from game.copies where user_id = u) < 5 then
-    raise exception 'You need at least 5 cards in your binder to duel.'; end if;
-  if pl.coins < b.fee then raise exception 'Not enough coins for the entry fee.'; end if;
-  select * into v_old from game.duels where user_id = u;
-  if found and not v_old.done then perform game.stat_add(u, 'l', 1); end if;
-  delete from game.duels where user_id = u;
-  update game.players set coins = coins - b.fee where user_id = u;
-  select jsonb_agg(jsonb_build_object('id', h.card_id, 'g', h.grade)) into v_hand
-    from (select card_id, grade from game.copies where user_id = u order by random() limit 5) h;
-  for i in 1 .. 5 loop
-    r := game.pick_rarity(b.odds);
-    select c.id into v_card from game.cards c where c.rarity = r and game.unlocked(u, c.set_idx)
-     order by random() limit 1;
-    v_bh := v_bh || jsonb_build_object('id', v_card, 'g', game.roll_grade(b.gem));
-  end loop;
-  insert into game.duels (user_id, bot, fee, hand, bh) values (u, p_bot, b.fee, v_hand, v_bh);
-  return jsonb_build_object('state', game.state(u));
-end $$;
-
-create or replace function game.card_power(p jsonb, opp jsonb) returns jsonb language plpgsql volatile set search_path = '' as $$
-declare r int; e int; oe text; v_base int; v_gr int; v_adv int; v_sg int;
-begin
-  select c.rarity, c.element into r, oe from game.cards c where c.id = (p ->> 'id')::int;
-  v_base := (array[10,16,24,34,46,62])[r + 1];
-  v_gr := round((p ->> 'g')::int / 10.0)::int;
-  v_adv := case when game.beats(oe) = (select c.element from game.cards c where c.id = (opp ->> 'id')::int) then 8 else 0 end;
-  v_sg := floor(random() * 7)::int;
-  return jsonb_build_object('base', v_base, 'gr', v_gr, 'adv', v_adv, 'sg', v_sg, 't', v_base + v_gr + v_adv + v_sg);
-end $$;
-
-create or replace function game.hand_base(p jsonb) returns int language sql stable set search_path = '' as $$
-  select (array[10,16,24,34,46,62])[c.rarity + 1] + round((p ->> 'g')::int / 10.0)::int
-  from game.cards c where c.id = (p ->> 'id')::int $$;
-
-create or replace function public.cd_duel_play(p_index int) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; d game.duels; b game.bots; v_pc jsonb; v_bc jsonb; v_bi int;
-  v_len int; v_pp jsonb; v_bp jsonb; v_res text; v_mx int; v_mn int; v_out text; i int; v_p int;
-begin
-  pl := game.lock_player(u);
-  select * into d from game.duels where user_id = u for update;
-  if not found or d.done then raise exception 'There is no duel in progress.'; end if;
-  v_len := jsonb_array_length(d.hand);
-  if p_index is null or p_index < 0 or p_index >= v_len then raise exception 'Pick a card from your hand.'; end if;
-  select * into b from game.bots where id = d.bot;
-  v_pc := d.hand -> p_index;
-  -- bot choice: first strongest / first weakest card, like the offline game
-  v_mx := 0; v_mn := 0;
-  for i in 0 .. jsonb_array_length(d.bh) - 1 loop
-    v_p := game.hand_base(d.bh -> i);
-    if v_p > game.hand_base(d.bh -> v_mx) then v_mx := i; end if;
-    if v_p < game.hand_base(d.bh -> v_mn) then v_mn := i; end if;
-  end loop;
-  v_bi := case
-    when b.ai = 0 then floor(random() * jsonb_array_length(d.bh))::int
-    when b.ai = 1 then case when random() < 0.6 then v_mx else floor(random() * jsonb_array_length(d.bh))::int end
-    else case when d.bs - d.me >= 2 then v_mn else v_mx end end;
-  v_bc := d.bh -> v_bi;
-  v_pp := game.card_power(v_pc, v_bc);
-  v_bp := game.card_power(v_bc, v_pc);
-  v_res := case when (v_pp ->> 't')::int > (v_bp ->> 't')::int then 'w'
-                when (v_pp ->> 't')::int < (v_bp ->> 't')::int then 'l' else 'd' end;
-  update game.duels set hand = hand - p_index, bh = bh - v_bi,
-    me = me + case when v_res = 'w' then 1 else 0 end,
-    bs = bs + case when v_res = 'l' then 1 else 0 end,
-    rs = array_append(rs, v_res)
-  where user_id = u returning * into d;
-  if d.me >= 3 or d.bs >= 3 or array_length(d.rs, 1) >= 5 then
-    v_out := case when d.me > d.bs then 'win' when d.me < d.bs then 'loss' else 'draw' end;
-    update game.duels set done = true, out = v_out where user_id = u;
-    if v_out = 'win' then perform game.give(u, b.rw); perform game.stat_add(u, 'w', 1);
-    elsif v_out = 'loss' then perform game.stat_add(u, 'l', 1);
-    else update game.players set coins = coins + d.fee where user_id = u; perform game.stat_add(u, 'd', 1); end if;
-    perform game.qev(u, 'duel', jsonb_build_object('win', v_out = 'win'));
-  end if;
-  return jsonb_build_object('state', game.state(u),
-    'round', jsonb_build_object('pc', v_pc, 'bc', v_bc, 'pp', v_pp, 'bp', v_bp, 'res', v_res));
-end $$;
-
-create or replace function public.cd_duel_ad_bonus() returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; d game.duels; v_rw jsonb;
-begin
-  pl := game.lock_player(u);
-  select * into d from game.duels where user_id = u for update;
-  if not found or not d.done or d.out <> 'win' or d.ad_done then raise exception 'There is no win to double.'; end if;
-  perform game.use_ad(u);
-  select rw into v_rw from game.bots where id = d.bot;
-  perform game.give(u, v_rw);
-  update game.duels set ad_done = true where user_id = u;
-  return jsonb_build_object('state', game.state(u), 'reward', v_rw);
-end $$;
-
-create or replace function public.cd_duel_leave() returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; d game.duels; v_forfeit boolean;
-begin
-  pl := game.lock_player(u);
-  select * into d from game.duels where user_id = u;
-  v_forfeit := found and not d.done;
-  if v_forfeit then perform game.stat_add(u, 'l', 1); end if;
-  delete from game.duels where user_id = u;
-  return jsonb_build_object('state', game.state(u), 'forfeit', v_forfeit);
-end $$;
-
 create or replace function public.cd_reset_progress() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players;
@@ -1056,7 +1001,7 @@ begin
   delete from game.fifty where user_id = u;
   delete from game.copies where user_id = u;
   delete from game.quests where user_id = u;
-  delete from game.duels  where user_id = u;
+  delete from game.dungeon where user_id = u;
   delete from game.binders where user_id = u;
   update game.players set coins = 500, packs = game.fresh_packs(), stats = '{}', claimed = '{}', free_at = now(), income_at = now()
   where user_id = u;
@@ -1211,7 +1156,7 @@ create or replace function game.friend_card(u uuid) returns jsonb language sql s
                 join game.cards k on k.id = c.card_id where c.user_id = u and k.set_idx = s), 0) order by s)
                from generate_series(0, 2) s),
     'w', coalesce((p.stats ->> 'w')::int, 0), 'l', coalesce((p.stats ->> 'l')::int, 0),
-    'd', coalesce((p.stats ->> 'd')::int, 0), 'packs', coalesce((p.stats ->> 'packs')::int, 0),
+    'd', coalesce((p.stats ->> 'd')::int, 0), 'dgb', p.dg_best, 'dgc', coalesce((p.stats ->> 'dgc')::int, 0), 'packs', coalesce((p.stats ->> 'packs')::int, 0),
     'best', p.stats -> 'best', 'bm', game.bm_level(u), 'rate', (game.income(u) ->> 'rate')::int,
     'badges', p.badges,
     'since', (extract(epoch from p.created_at) * 1000)::bigint)
@@ -1685,7 +1630,7 @@ begin
   -- the fresh start: cards, packs, open trades and games in progress go; badges, friends, stats and perks stay
   delete from game.trades where a = u or b = u;
   delete from game.fifty where user_id = u;
-  delete from game.duels where user_id = u;
+  delete from game.dungeon where user_id = u;
   delete from game.binders where user_id = u;
   delete from game.copies where user_id = u;
   update game.players
@@ -1756,7 +1701,7 @@ create index if not exists copies_card on game.copies (card_id);
 -- element-set and full-set bonuses. Only the top 3 and your own position are sent, and only names, never emails.
 create or replace function public.cd_leaderboard(p_kind text default 'score') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); v_kind text := case when p_kind in ('score','cards','wins','asc') then p_kind else 'score' end; v jsonb;
+declare u uuid := game.me(); v_kind text := case when p_kind in ('score','cards','depth','asc') then p_kind when p_kind = 'wins' then 'depth' else 'score' end; v jsonb;
 begin
   with best as (
     select c.user_id, c.card_id, max(c.grade) g from game.copies c group by 1, 2),
@@ -1778,19 +1723,19 @@ begin
           + coalesce((select sum(150 * game.set_pts(set_idx)) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0)
           + game.perf_bonus(pl.badges)) * (1 + 0.1 * pl.asc_level)) + pl.legacy)::int score,
            coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
-           coalesce((pl.stats ->> 'w')::int, 0) wins, pl.asc_level ascn, pl.legacy lgc
+           coalesce((pl.stats ->> 'w')::int, 0) wins, pl.asc_level ascn, pl.legacy lgc, pl.dg_best depth
       from game.players pl),
   ranked as (
-    select sc.*, rank() over (order by case v_kind when 'cards' then cards when 'wins' then wins when 'asc' then lgc else score end desc,
-                                case when v_kind = 'asc' then ascn end desc nulls last) rk
+    select sc.*, rank() over (order by case v_kind when 'cards' then cards when 'depth' then depth when 'asc' then lgc else score end desc,
+                                case v_kind when 'asc' then ascn when 'depth' then score end desc nulls last) rk
       from sc)
   select jsonb_build_object(
     'kind', v_kind,
     'total', (select count(*) from sc),
     'top', coalesce((select jsonb_agg(jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards,
-              'wins', wins, 'asc', ascn, 'legacy', lgc, 'me', user_id = u) order by rk, name)
+              'wins', wins, 'asc', ascn, 'legacy', lgc, 'depth', depth, 'me', user_id = u) order by rk, name)
             from (select * from ranked order by rk, name limit 3) t), '[]'::jsonb),
-    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'wins', wins, 'asc', ascn, 'legacy', lgc)
+    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'wins', wins, 'asc', ascn, 'legacy', lgc, 'depth', depth)
              from ranked where user_id = u))
   into v;
   return v;
@@ -1970,3 +1915,278 @@ revoke all on function game.chat_visible(game.chat, uuid) from public;
 
 revoke all on function public.cd_ad_free_pack() from public, anon;
 grant execute on function public.cd_ad_free_pack() to authenticated;
+
+-- ---------- Dungeon: player actions ----------
+-- Party HP by rarity: Common 2, Uncommon 2, Rare 3, Epic 3, Legendary 4, Mythic 4
+create or replace function public.cd_dg_start(p_tier int, p_cards bigint[]) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_party jsonb; v_n int;
+begin
+  pl := game.lock_player(u);
+  if exists (select 1 from game.dungeon where user_id = u and out is null) then
+    raise exception 'Finish or leave your current run first.'; end if;
+  if p_tier is null or p_tier < 0 or p_tier > pl.dg_tier then raise exception 'That tier is still locked.'; end if;
+  if p_cards is null or array_length(p_cards, 1) <> 5 then raise exception 'Pick 5 cards for your party.'; end if;
+  select count(distinct c.card_id), jsonb_agg(jsonb_build_object('u', c.id, 'id', c.card_id, 'g', c.grade,
+           'hp', (array[2,2,3,3,4,4])[k.rarity + 1], 'mx', (array[2,2,3,3,4,4])[k.rarity + 1])
+           order by array_position(p_cards, c.id))
+    into v_n, v_party
+    from game.copies c join game.cards k on k.id = c.card_id
+   where c.user_id = u and c.id = any(p_cards);
+  if v_n is distinct from 5 or jsonb_array_length(v_party) <> 5 then
+    raise exception 'Your party needs 5 different cards from your binder.'; end if;
+  if game.dg_free_ok(u) then update game.players set dg_free = current_date where user_id = u;
+  elsif pl.dg_keys > 0 then update game.players set dg_keys = dg_keys - 1 where user_id = u;
+  else raise exception 'You have no keys left. Buy one, or come back tomorrow for a free key.'; end if;
+  delete from game.dungeon where user_id = u;
+  insert into game.dungeon (user_id, tier, map, party, boss) values (u, p_tier, game.dg_map(), v_party, game.dg_boss());
+  perform game.stat_add(u, 'dgr', 1);
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+-- Lock and return the player's run in the given phase
+create or replace function game.dg_lock(u uuid, p_phase text) returns game.dungeon language plpgsql set search_path = '' as $$
+declare d game.dungeon;
+begin
+  select * into d from game.dungeon where user_id = u for update;
+  if not found or d.out is not null then raise exception 'You are not in the Dungeon right now.'; end if;
+  if d.phase <> p_phase then raise exception 'That can''t be done right now.'; end if;
+  return d;
+end $$;
+
+-- A floor is done: remember the deepest point reached
+create or replace function game.dg_depth(u uuid, d game.dungeon) returns void language sql set search_path = '' as $$
+  update game.players set dg_best = greatest(dg_best, d.tier * 10 + d.floor) where user_id = u $$;
+
+create or replace function public.cd_dg_go(p_opt int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; d game.dungeon; k text; v_rw jsonb; v_kind text; v_el text; v_cost int;
+begin
+  pl := game.lock_player(u);
+  d := game.dg_lock(u, 'path');
+  k := d.map -> (d.floor - 1) ->> p_opt;
+  if k is null then raise exception 'Pick one of the paths.'; end if;
+  if k = 'm' then
+    update game.dungeon set phase = 'fight', foes = game.dg_foes(d.floor, d.tier), info = jsonb_build_object('node', 'm')
+     where user_id = u;
+  elsif k = 't' then
+    v_rw := jsonb_build_object('c', (30 + 10 * d.floor) * (1 + d.tier));
+    if random() < 0.15 then v_rw := v_rw || jsonb_build_object((array['basic','premium','elite'])[d.tier + 1], 1); end if;
+    perform game.give(u, v_rw);
+    update game.dungeon set phase = 'rest', loot = game.dg_sum(loot, v_rw), info = jsonb_build_object('node', 't', 'rw', v_rw)
+     where user_id = u;
+    perform game.dg_depth(u, d);
+  elsif k = 's' then
+    v_kind := (array['heal','might','el'])[1 + floor(random() * 3)::int];
+    if v_kind = 'heal' then
+      update game.dungeon set party = (select jsonb_agg(case when (x ->> 'hp')::int > 0 then x || jsonb_build_object('hp', x -> 'mx') else x end order by i)
+                                         from jsonb_array_elements(party) with ordinality t(x, i)) where user_id = u;
+    elsif v_kind = 'might' then
+      update game.dungeon set buff = buff + 3 where user_id = u;
+    else
+      select game.dg_el(x) into v_el from jsonb_array_elements(d.party) x order by random() limit 1;
+      update game.dungeon set ebuf = jsonb_set(ebuf, array[v_el], to_jsonb(coalesce((ebuf ->> v_el)::int, 0) + 8)) where user_id = u;
+    end if;
+    update game.dungeon set phase = 'rest', info = jsonb_build_object('node', 's', 'kind', v_kind, 'el', v_el) where user_id = u;
+    perform game.dg_depth(u, d);
+  else
+    v_kind := (array['chest','altar','merchant'])[1 + floor(random() * 3)::int];
+    v_cost := case when v_kind = 'merchant' then 20 * d.floor * (1 + d.tier) end;
+    update game.dungeon set phase = 'event', info = jsonb_build_object('node', 'e', 'kind', v_kind, 'cost', v_cost) where user_id = u;
+  end if;
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+-- Damage a card: the strongest living one, or a random living one
+create or replace function game.dg_hurt(p jsonb, p_strong boolean, n int) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare v_i int;
+begin
+  select (i - 1)::int into v_i from jsonb_array_elements(p) with ordinality t(x, i)
+   where (x ->> 'hp')::int > 0 order by case when p_strong then -game.dg_cpow(x) else random() * 100 end, i limit 1;
+  if v_i is null then return p; end if;
+  return jsonb_set(p, array[v_i::text, 'hp'], to_jsonb(greatest(0, (p -> v_i ->> 'hp')::int - n)));
+end $$;
+create or replace function game.dg_alive(p jsonb) returns int language sql immutable set search_path = '' as $$
+  select count(*)::int from jsonb_array_elements(p) x where (x ->> 'hp')::int > 0 $$;
+
+create or replace function public.cd_dg_event(p_take boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; d game.dungeon; v_kind text; v_res text := 'left'; v_rw jsonb; v_cost int;
+begin
+  pl := game.lock_player(u);
+  d := game.dg_lock(u, 'event');
+  v_kind := d.info ->> 'kind';
+  if p_take then
+    if v_kind = 'chest' then
+      if random() < 0.6 then
+        v_rw := jsonb_build_object('c', (50 + 20 * d.floor) * (1 + d.tier) * 2);
+        perform game.give(u, v_rw);
+        d.loot := game.dg_sum(d.loot, v_rw); v_res := 'gold';
+      else
+        d.party := game.dg_hurt(d.party, false, 1); v_res := 'trap';
+      end if;
+    elsif v_kind = 'altar' then
+      d.party := game.dg_hurt(d.party, true, 1); d.buff := d.buff + 4; v_res := 'pact';
+    else
+      v_cost := (d.info ->> 'cost')::int;
+      if pl.coins < v_cost then raise exception 'You don''t have enough coins.'; end if;
+      update game.players set coins = coins - v_cost where user_id = u;
+      select jsonb_agg(x || jsonb_build_object('hp', x -> 'mx') order by i) into d.party
+        from jsonb_array_elements(d.party) with ordinality t(x, i);
+      v_res := 'healed';
+    end if;
+  end if;
+  if game.dg_alive(d.party) = 0 then
+    update game.dungeon set party = d.party, phase = 'end', out = 'fall', info = d.info || jsonb_build_object('res', v_res, 'rw', v_rw)
+     where user_id = u;
+    perform game.stat_add(u, 'dgf', 1);
+  else
+    update game.dungeon set party = d.party, buff = d.buff, loot = d.loot, phase = 'rest',
+           info = d.info || jsonb_build_object('res', v_res, 'rw', v_rw) where user_id = u;
+    perform game.dg_depth(u, d);
+  end if;
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+create or replace function public.cd_dg_next() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; d game.dungeon;
+begin
+  pl := game.lock_player(u);
+  d := game.dg_lock(u, 'rest');
+  if d.floor >= 9 then
+    -- the boss: one big foe with this week's rule
+    update game.dungeon set floor = 10, phase = 'fight', info = jsonb_build_object('node', 'b'),
+      foes = jsonb_build_array(jsonb_build_object('el', d.boss ->> 'el', 'ni', 0, 'boss', true, 'rule', d.boss ->> 'rule',
+               'p', 43 + 17 * d.tier, 'hp', 5 + d.tier, 'mx', 5 + d.tier))
+     where user_id = u;
+  else
+    update game.dungeon set floor = floor + 1, phase = 'path', info = null, foes = '[]' where user_id = u;
+  end if;
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+-- One clash: your chosen card against the first monster. Power = rarity + grade/10 + 8 for element advantage
+-- + shrine and altar bonuses + a surge of 0-6. Winning by 15 or more deals 2 damage, otherwise 1; a tie hurts both.
+-- Boss rules: ward (cards of the element that beats it deal no damage), rage (+1 power every clash),
+-- thorns (winning by less than 6 still costs your card 1 HP).
+create or replace function public.cd_dg_attack(p_slot int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; d game.dungeon; c jsonb; f jsonb; v_cel text; v_fel text;
+  v_base int; v_adv int; v_bf int; v_sg int; v_pp int; v_fadv int; v_fsg int; v_fp int; v_d int;
+  v_df int := 0; v_dc int := 0; v_ward boolean := false; v_thorn boolean := false; v_kill boolean := false; v_rw jsonb; v_clash jsonb;
+begin
+  pl := game.lock_player(u);
+  d := game.dg_lock(u, 'fight');
+  if p_slot is null or p_slot < 0 or p_slot > 4 then raise exception 'Pick a card from your party.'; end if;
+  c := d.party -> p_slot;
+  if (c ->> 'hp')::int <= 0 then raise exception 'That card has fallen.'; end if;
+  f := d.foes -> 0;
+  v_cel := game.dg_el(c); v_fel := f ->> 'el';
+  v_base := game.dg_cpow(c);
+  v_adv := case when game.beats(v_cel) = v_fel then 8 else 0 end;
+  v_bf := d.buff + coalesce((d.ebuf ->> v_cel)::int, 0);
+  v_sg := floor(random() * 7)::int;
+  v_pp := v_base + v_adv + v_bf + v_sg;
+  v_fadv := case when game.beats(v_fel) = v_cel then 8 else 0 end;
+  v_fsg := floor(random() * 7)::int;
+  v_fp := (f ->> 'p')::int + v_fadv + v_fsg;
+  v_d := v_pp - v_fp;
+  if v_d > 0 then v_df := case when v_d >= 15 then 2 else 1 end;
+  elsif v_d < 0 then v_dc := case when v_d <= -15 then 2 else 1 end;
+  else v_df := 1; v_dc := 1; end if;
+  if (f ->> 'rule') = 'ward' and game.beats(v_cel) = v_fel then v_df := 0; v_ward := true; end if;
+  if (f ->> 'rule') = 'thorns' and v_d > 0 and v_d < 6 then v_dc := v_dc + 1; v_thorn := true; end if;
+  d.party := jsonb_set(d.party, array[p_slot::text, 'hp'], to_jsonb(greatest(0, (c ->> 'hp')::int - v_dc)));
+  f := f || jsonb_build_object('hp', greatest(0, (f ->> 'hp')::int - v_df));
+  if (f ->> 'rule') = 'rage' then f := f || jsonb_build_object('p', (f ->> 'p')::int + 1); end if;
+  v_clash := jsonb_build_object('slot', p_slot, 'base', v_base, 'adv', v_adv, 'bf', v_bf, 'sg', v_sg, 'pp', v_pp,
+    'fbase', (d.foes -> 0 ->> 'p')::int, 'fadv', v_fadv, 'fsg', v_fsg, 'fp', v_fp, 'df', v_df, 'dc', v_dc,
+    'ward', v_ward, 'thorn', v_thorn);
+  if (f ->> 'hp')::int <= 0 then
+    d.foes := d.foes - 0; d.kills := d.kills + 1; v_kill := true;
+    perform game.stat_add(u, 'dgk', 1);
+    perform game.qev(u, 'dg', '{}');
+  else
+    d.foes := jsonb_set(d.foes, '{0}', f);
+  end if;
+  v_clash := v_clash || jsonb_build_object('kill', v_kill);
+  if jsonb_array_length(d.foes) = 0 then
+    if d.floor = 10 then
+      v_rw := (array['{"c":500,"premium":1}', '{"c":1200,"elite":1}', '{"c":3000,"elite":2}'])[d.tier + 1]::jsonb;
+      perform game.give(u, v_rw);
+      update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, loot = game.dg_sum(loot, v_rw),
+             phase = 'end', out = 'clear', info = d.info || jsonb_build_object('rw', v_rw) where user_id = u;
+      update game.players set dg_tier = greatest(dg_tier, least(2, d.tier + 1)), dg_best = greatest(dg_best, d.tier * 10 + 10)
+       where user_id = u;
+      perform game.stat_add(u, 'dgc', 1);
+      perform game.stat_add(u, 'dgc' || d.tier, 1);
+    else
+      v_rw := jsonb_build_object('c', (15 + 6 * d.floor) * (1 + d.tier));
+      perform game.give(u, v_rw);
+      update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, loot = game.dg_sum(loot, v_rw),
+             phase = 'rest', info = d.info || jsonb_build_object('rw', v_rw) where user_id = u;
+      perform game.dg_depth(u, d);
+    end if;
+  elsif game.dg_alive(d.party) = 0 then
+    update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, phase = 'end', out = 'fall' where user_id = u;
+    perform game.stat_add(u, 'dgf', 1);
+  else
+    update game.dungeon set party = d.party, foes = d.foes, kills = d.kills where user_id = u;
+  end if;
+  return jsonb_build_object('state', game.state(u), 'clash', v_clash);
+end $$;
+
+-- Leave the Dungeon. Leaving a run that is still going counts as falling; your loot is kept either way.
+create or replace function public.cd_dg_leave() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; d game.dungeon;
+begin
+  pl := game.lock_player(u);
+  select * into d from game.dungeon where user_id = u;
+  if found and d.out is null then perform game.stat_add(u, 'dgf', 1); end if;
+  delete from game.dungeon where user_id = u;
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+create or replace function public.cd_dg_buy_key() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players;
+begin
+  pl := game.lock_player(u);
+  if pl.coins < 400 then raise exception 'A key costs 400 coins.'; end if;
+  update game.players set coins = coins - 400, dg_keys = dg_keys + 1 where user_id = u;
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+-- Website only: watch a reward ad for a key (counts toward the 10 ads a day)
+create or replace function public.cd_dg_ad_key() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players;
+begin
+  pl := game.lock_player(u);
+  perform game.use_ad(u);
+  update game.players set dg_keys = dg_keys + 1 where user_id = u;
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+revoke all on function game.dg_lock(uuid, text) from public;
+revoke all on function game.dg_depth(uuid, game.dungeon) from public;
+revoke all on function game.dg_hurt(jsonb, boolean, int) from public;
+revoke all on function game.dg_alive(jsonb) from public;
+do $$
+declare f text;
+begin
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname like 'cd\_dg\_%' loop
+    execute format('revoke all on function %s from public', f);
+    if exists (select 1 from pg_roles where rolname = 'anon') then
+      execute format('revoke all on function %s from anon', f); end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then
+      execute format('grant execute on function %s to authenticated', f); end if;
+  end loop;
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'game' and p.proname like 'dg\_%' loop
+    execute format('revoke all on function %s from public', f);
+  end loop;
+end $$;

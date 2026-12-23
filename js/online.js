@@ -75,8 +75,6 @@ async function signedIn(user) {
       res = await srv('cd_init_player', { p_name: name });
       fresh = true;
     }
-    const sd = res.state.duel;
-    D = sd && !sd.done ? duelFromServer(sd) : null;
     aMsg('');
     view = fresh ? 'packs' : 'col';
     // an invite link (?friend=CODE) opens Friends with the code filled in, once
@@ -147,20 +145,6 @@ function setState(st) {
   for (const k in PACKS) S.packs[k] = S.packs[k] || 0;
   return true;
 }
-const duelFromServer = sd => ({
-  b: sd.b,
-  hand: sd.hand.map(x => ({ c: CARDS[x.id - 1], g: x.g })),
-  bh: Array(sd.bhN).fill(0),
-  me: sd.me,
-  bot: sd.bot,
-  rs: sd.rs || [],
-  cur: null,
-  busy: false,
-  done: sd.done,
-  out: sd.out,
-  adDone: sd.adDone,
-  dealt: false,
-});
 async function srv(fn, args = {}, defer = false) {
   const { data, error } = await CLOUD.sb.rpc(fn, args);
   if (error) throw error;
@@ -182,11 +166,9 @@ async function act(fn, args = {}, defer = false) {
 }
 async function refresh() {
   if (!ONLINE() || BUSY || !S) return;
-  if (!$('#modal').classList.contains('hide') || (D && D.busy)) return;
+  if (!$('#modal').classList.contains('hide') || DGU.busy) return;
   try {
     const res = await srv('cd_get_state');
-    const sd = res.state && res.state.duel;
-    if (!(D && !D.done)) D = sd && !sd.done ? duelFromServer(sd) : D && D.done ? D : null;
     render();
     showIncome(res.gained || 0, true);
   } catch (e) {}

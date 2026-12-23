@@ -1,5 +1,5 @@
 // Rewarded ads on the website, through Google's H5 Games Ads (Ad Placement API, part of AdSense).
-// Players choose to watch one to double a quest, milestone, element-set or duel reward, or to get the free
+// Players choose to watch one to double a quest, milestone or element-set reward, a Dungeon key, or to get the free
 // pack now. The server allows 10 a day (game.use_ad). Ads stay off until CONFIG.adsClient holds an AdSense
 // publisher ID, and they never show inside the iOS app (that will use AdMob in a later app update).
 'use strict';

@@ -9,7 +9,7 @@ const SWITCH = {
   max: 1500, // x set multiplier
   odds: [62, 25, 9.5, 2.8, 0.6, 0.1], // which missing card you get: Wanderer Pack odds
 };
-let SW = { tab: 'duels', sel: null, coins: 100 };
+let SW = { tab: 'dg', sel: null, coins: 100 };
 
 const swMax = si => Math.round(SWITCH.max * SETS[si].mult);
 const swChance = (c, coins) =>

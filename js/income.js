@@ -60,7 +60,7 @@ async function collectIncome(away = false) {
   if (!S || $('#game').classList.contains('hide')) return;
   let got = 0;
   if (ONLINE()) {
-    if (BUSY || (D && D.busy)) return;
+    if (BUSY || DGU.busy) return;
     try {
       got = (await srv('cd_collect_income')).gained || 0;
     } catch (e) {

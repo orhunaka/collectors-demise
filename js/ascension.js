@@ -104,7 +104,7 @@ function ascLocal(k) {
   S.incomeAt = Date.now();
   S.fifty = null;
   S.binder = null;
-  D = null;
+  if (S.dgo) S.dgo.run = null;
   S.stats.asc = (S.stats.asc || 0) + 1;
   S.badges = S.badges || {};
   if (!S.badges.asc) S.badges.asc = Date.now();

@@ -636,6 +636,36 @@
   color: #b8a4ff;
 }
 
+/* v5.x: the Dungeon, ember and blood */
+.uera.v5 {
+  color: #ff7a4d;
+}
+.upd.v5 {
+  border-color: rgba(255, 106, 77, 0.55);
+  border-left: 3px solid #ff6a4d;
+  background:
+    radial-gradient(600px 220px at 0% 0%, rgba(255, 106, 77, 0.18), transparent 70%),
+    radial-gradient(500px 200px at 100% 0%, rgba(196, 18, 47, 0.12), transparent 70%),
+    linear-gradient(180deg, #2a1418, var(--pan) 70%);
+  box-shadow:
+    0 0 0 1px rgba(255, 106, 77, 0.14),
+    0 14px 40px rgba(255, 106, 77, 0.1);
+}
+.upd.v5 .uver {
+  background: linear-gradient(135deg, #ffe3c4, #ff7a4d 50%, #c4122f);
+  border-color: transparent;
+  color: #2a0a10;
+}
+.upd.v5 h3 {
+  color: #ffd9cc;
+}
+.upd.v5 h4 {
+  color: #ff8a66;
+}
+.upd.v5 li::marker {
+  color: #ff6a4d;
+}
+
 /* Coin income: Profile panel and Pack Shop note */
 .income h3 {
   font-size: 18px;
