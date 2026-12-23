@@ -14,14 +14,22 @@ const BADGE_ICONS = {
     '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/>',
   wcreator:
     '<path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  perf: '<path d="M6 3h12l3 5-9 13L3 8z"/><path d="M3 8h18M9 3l3 5 3-5M12 8v13M7.5 8L12 21l4.5-13"/>',
   trade: '<path d="M3 9l4-4 4 4M7 5v10M21 15l-4 4-4-4M17 19V9"/>',
 };
+// Score bonus for each perfect-set badge, times the set's weight (the server uses the same number)
+const PERF_BONUS = 5000;
+// Holographic badges, shown in the spotlight at the top of the panel
+const SPECIAL = ['tester', 'perf0', 'perf1', 'perf2'];
 // [id, name, how it's earned, color, icon]
 const BADGES = [
   ['tester', 'Gametester', "Played Collector's Demise in its early days. Thank you!", '#ffcf4a', 'tester'],
   ['set0', 'Genesis Complete', 'Collected every Genesis card', '#3fe0c0', 'set'],
   ['set1', 'Eclipse Complete', 'Collected every Eclipse card', '#c9d2ff', 'set'],
   ['set2', 'Requiem Complete', 'Collected every Requiem card', '#ff3b5c', 'set'],
+  ['perf0', 'Genesis Absolute', 'Every Genesis card at Pristine 100', '#3fe0c0', 'perf'],
+  ['perf1', 'Total Eclipse', 'Every Eclipse card at Pristine 100', '#c9d2ff', 'perf'],
+  ['perf2', 'Requiem Eternal', 'Every Requiem card at Pristine 100', '#ff3b5c', 'perf'],
   ['duel', 'Duelist', 'Fought a duel', '#ff8a3d', 'duel'],
   ['switch', 'Switcher', 'Used the Card Switcher', '#c18bff', 'switch'],
   ['flip', 'Coinflipper', 'Flipped the coin', '#ffd84a', 'flip'],
@@ -39,11 +47,23 @@ const BADGES = [
 ];
 const BADGE = Object.fromEntries(BADGES.map(b => [b[0], b]));
 // The badges that offline play can earn (friends, trades and Gametester need an account)
-const LOCAL_BADGES = ['set0', 'set1', 'set2', 'duel', 'switch', 'flip', 'bm', 'gf'];
+const LOCAL_BADGES = [
+  'set0',
+  'set1',
+  'set2',
+  'perf0',
+  'perf1',
+  'perf2',
+  'duel',
+  'switch',
+  'flip',
+  'bm',
+  'gf',
+];
 
 function badgeIcon(id, size = 'm') {
   const [, n, , col, ic] = BADGE[id];
-  return `<span class="bdg ${size} ${id === 'tester' ? 'holo' : ''}" style="--bc:${col}" title="${esc(n)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BADGE_ICONS[ic]}</svg></span>`;
+  return `<span class="bdg ${size} ${SPECIAL.includes(id) ? 'holo ' + id : ''}" style="--bc:${col}" title="${esc(n)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BADGE_ICONS[ic]}</svg></span>`;
 }
 
 // Profile panel: earned badges first (Gametester gets its own spotlight), then the ones still to earn
@@ -52,15 +72,21 @@ function badgesHTML() {
     have = BADGES.filter(b => got[b[0]]),
     left = BADGES.filter(b => !got[b[0]] && (ONLINE() || LOCAL_BADGES.includes(b[0])));
   const when = id => new Date(got[id]).toLocaleDateString();
-  const tester = got.tester
-    ? `<div class="bdtester">${badgeIcon('tester', 'l')}<div><div class="bdname">Gametester</div><div class="mute">${BADGE.tester[2]}</div><small class="mute">Only players from the early version have this badge.</small></div></div>`
-    : '';
+  const perfNote = b =>
+    `Adds +${fmt(PERF_BONUS * SETS[+b[0].slice(4)].pts)} to your collection score. One of the rarest badges in the game.`;
+  const spot = have
+    .filter(b => SPECIAL.includes(b[0]))
+    .map(
+      b =>
+        `<div class="bdtester ${b[0]}">${badgeIcon(b[0], 'l')}<div><div class="bdname">${b[1]}</div><div class="mute">${b[2]}</div><small class="mute">${b[0] === 'tester' ? 'Only players from the early version have this badge.' : perfNote(b)}</small></div></div>`,
+    )
+    .join('');
   const item = (b, on) =>
-    `<div class="bditem ${on ? '' : 'off'}">${badgeIcon(b[0])}<div><b>${b[1]}</b><span class="mute">${b[2]}${on ? ` · ${when(b[0])}` : ''}</span></div></div>`;
+    `<div class="bditem ${on ? '' : 'off'}">${badgeIcon(b[0])}<div><b>${b[1]}</b><span class="mute">${b[2]}${b[0].startsWith('perf') && !on ? ` · +${fmt(PERF_BONUS * SETS[+b[0].slice(4)].pts)} score` : ''}${on ? ` · ${when(b[0])}` : ''}</span></div></div>`;
   return `<div class="panel badges"><h3>Badges <span class="mute">${have.length} / ${have.length + left.length}</span></h3>
-    ${tester}
+    ${spot}
     <div class="bdlist">${have
-      .filter(b => b[0] !== 'tester')
+      .filter(b => !SPECIAL.includes(b[0]))
       .map(b => item(b, true))
       .join('')}${left.map(b => item(b, false)).join('')}</div></div>`;
 }
@@ -92,7 +118,10 @@ function awardLocal() {
     bm: (st.bm || 0) > 0,
     gf: (st.gf || 0) > 0,
   };
-  SETS.forEach((_, si) => (earned['set' + si] = uniqIn(si) >= setCards(si).length));
+  SETS.forEach((_, si) => {
+    earned['set' + si] = uniqIn(si) >= setCards(si).length;
+    earned['perf' + si] = setCards(si).every(c => best(c.id) === 100);
+  });
   for (const k in earned) if (earned[k] && !got[k]) got[k] = now;
   newBadges(before, got);
 }

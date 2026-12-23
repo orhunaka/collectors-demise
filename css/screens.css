@@ -1451,3 +1451,53 @@ button.trmini::after {
   text-align: center;
   flex: 1;
 }
+
+/* Perfect-set badges: holographic like Gametester, tinted with the set's colour */
+.bdg.holo.perf0 {
+  --h1: #3fe0c0;
+  --h2: #9bffe9;
+}
+.bdg.holo.perf1 {
+  --h1: #c9d2ff;
+  --h2: #8f7bff;
+}
+.bdg.holo.perf2 {
+  --h1: #ff3b5c;
+  --h2: #ffb347;
+}
+.bdg.holo:is(.perf0, .perf1, .perf2) {
+  color: #fff;
+  background:
+    radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--h2) 40%, transparent), transparent 60%)
+      padding-box,
+    radial-gradient(#1d1230, #0c0714) padding-box,
+    conic-gradient(from var(--ha, 0deg), var(--h1), #ffffff, var(--h2), #ffcf4a, var(--h1)) border-box;
+  box-shadow:
+    0 0 0 3px #120c1c,
+    0 0 22px color-mix(in srgb, var(--h1) 55%, transparent),
+    0 0 44px color-mix(in srgb, var(--h2) 30%, transparent);
+}
+.bdg.holo:is(.perf0, .perf1, .perf2) svg {
+  filter: drop-shadow(0 0 6px var(--h1));
+}
+.bdtester.perf0 {
+  border-color: rgba(63, 224, 192, 0.5);
+  background:
+    radial-gradient(500px 160px at 0% 50%, rgba(63, 224, 192, 0.18), transparent 70%),
+    linear-gradient(110deg, rgba(155, 255, 233, 0.08), rgba(193, 139, 255, 0.08));
+}
+.bdtester.perf1 {
+  border-color: rgba(201, 210, 255, 0.5);
+  background:
+    radial-gradient(500px 160px at 0% 50%, rgba(143, 123, 255, 0.2), transparent 70%),
+    linear-gradient(110deg, rgba(201, 210, 255, 0.1), rgba(79, 214, 255, 0.06));
+}
+.bdtester.perf2 {
+  border-color: rgba(255, 59, 92, 0.55);
+  background:
+    radial-gradient(500px 160px at 0% 50%, rgba(255, 59, 92, 0.2), transparent 70%),
+    linear-gradient(110deg, rgba(255, 179, 71, 0.08), rgba(196, 18, 47, 0.1));
+}
+.bdtester + .bdtester {
+  margin-top: -4px;
+}

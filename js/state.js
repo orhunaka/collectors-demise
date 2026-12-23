@@ -51,8 +51,10 @@ function scoreParts(si) {
   }
   for (const k of ELK) if (setDone(si, k)) sets += 150 * st.pts;
   const full = uniqIn(si) === 50 ? 1000 * st.pts : 0;
+  // Perfect-set badge (every card at Pristine 100): a big bonus that stays once earned
+  const perf = S.badges && S.badges['perf' + si] ? PERF_BONUS * st.pts : 0;
   base = Math.round(base);
-  return { base, pr, sets, full, total: Math.round(base + pr + sets + full) };
+  return { base, pr, sets, full, perf, total: Math.round(base + pr + sets + full + perf) };
 }
 const score = () => SETS.reduce((s, _, i) => s + scoreParts(i).total, 0);
 function rank(sc) {

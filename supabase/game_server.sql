@@ -364,6 +364,7 @@ create or replace function game.friend_count(u uuid) returns int language sql st
 -- Earned once, kept forever (even after a reset or trading cards away). Stored as {badge: when earned (ms)}.
 --   tester  Gametester: everyone who played the early version (given once, below)
 --   set0/1/2  completed Genesis / Eclipse / Requiem (all 50 cards at once)
+--   perf0/1/2  every card of Genesis / Eclipse / Requiem at Pristine 100 (adds a big score bonus, see game.perf_bonus)
 --   duel  fought a duel · switch  used Card Switcher · flip  flipped a coin · bm  finished a binder · gf  played Grim Fifty
 --   friend  made a friend · trade  completed a trade
 alter table game.players add column if not exists badges jsonb not null default '{}';
@@ -377,6 +378,14 @@ begin
   for s in 0 .. 2 loop
     k := 'set' || s;
     if not pl.badges ? k and game.uniq_in(u, s) >= (select count(*) from game.cards where set_idx = s) then
+      v_new := v_new || jsonb_build_object(k, v_now); end if;
+  end loop;
+  -- Perfect set: every card of the set owned at Pristine 100
+  for s in 0 .. 2 loop
+    k := 'perf' || s;
+    if not pl.badges ? k and (select count(distinct c.card_id) from game.copies c join game.cards g on g.id = c.card_id
+                               where c.user_id = u and g.set_idx = s and c.grade = 100)
+                              >= (select count(*) from game.cards where set_idx = s) then
       v_new := v_new || jsonb_build_object(k, v_now); end if;
   end loop;
   for k in select x.k from (values
@@ -503,6 +512,10 @@ begin
   perform game.stat_add(u, 'gfNet', v_pay - f.bet);
 end $$;
 
+-- Perfect-set badges add 5,000 x set weight to the collection score each, and stay once earned.
+create or replace function game.perf_bonus(b jsonb) returns int language sql immutable set search_path = '' as $$
+  select coalesce(sum(5000 * game.set_pts(s)) filter (where b ? ('perf' || s)), 0)::int from generate_series(0, 2) s $$;
+
 -- ---------- coin income ----------
 -- Collection score for one player (the same formula as the game and the leaderboards).
 create or replace function game.player_score(u uuid) returns int language sql stable set search_path = '' as $$
@@ -519,7 +532,8 @@ create or replace function game.player_score(u uuid) returns int language sql st
   el as (select set_idx, element, count(*) cnt from per group by 1, 2)
   select (coalesce((select sum(b + pr + case when n = 50 then 1000 * game.set_pts(set_idx) else 0 end) from sb), 0)
         + coalesce((select sum(150 * game.set_pts(el.set_idx)) from el
-                     where el.cnt = (select count(*) from game.cards k2 where k2.set_idx = el.set_idx and k2.element = el.element)), 0))::int $$;
+                     where el.cnt = (select count(*) from game.cards k2 where k2.set_idx = el.set_idx and k2.element = el.element)), 0)
+        + game.perf_bonus((select badges from game.players where user_id = u)))::int $$;
 
 -- Bindermaker level: 1 + binders made, up to 20. Levels 1-9 arrange 10 cards, 10-20 arrange 20.
 create or replace function game.bm_level(u uuid) returns int language sql stable set search_path = '' as $$
@@ -1586,7 +1600,8 @@ begin
   sc as (
     select pl.user_id, pl.name,
            (coalesce((select sum(b + pr + case when n = 50 then 1000 * game.set_pts(set_idx) else 0 end) from set_base sb where sb.user_id = pl.user_id), 0)
-          + coalesce((select sum(150 * game.set_pts(set_idx)) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0))::int score,
+          + coalesce((select sum(150 * game.set_pts(set_idx)) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0)
+          + game.perf_bonus(pl.badges))::int score,
            coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
            coalesce((pl.stats ->> 'w')::int, 0) wins
       from game.players pl),
