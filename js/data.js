@@ -364,7 +364,7 @@ const UPDATES = [
       [
         'Ascension',
         [
-          'A new page in the menu. Once you own every card of Genesis, Eclipse and Requiem, you can ascend.',
+          'A new page in the menu. Once you own every card of every set, you can ascend. New sets join the condition when they arrive.',
           'Ascending clears your cards and packs and resets your coins. The hunt starts again from the first pack.',
           'You keep your badges, friends, stats, creator cards and every perk you have earned.',
           'Each Ascension offers three perks to choose from. The offer is fixed until you ascend, so it cannot be re-rolled.',

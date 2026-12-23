@@ -1,4 +1,4 @@
-// Ascension: with every card of all three sets owned, a player can start over. Cards and packs are cleared and
+// Ascension: with every card of every set owned (new sets count automatically), a player can start over. Cards and packs are cleared and
 // coins reset; in return they choose one permanent perk out of three offered. Perks stack up to a maximum level.
 // When signed in the server decides everything (cd_ascend); offline play uses the same rules here.
 'use strict';
@@ -69,6 +69,11 @@ const luckOdds = odds => {
 };
 const sellValue = (c, g) => Math.round(value(c, g) * (1 + 0.2 * perkLv('sense')));
 
+// "Genesis, Eclipse and Requiem": every set in the game, so new sets join the condition automatically
+const setList = () => {
+  const n = SETS.map(s => s.n);
+  return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0];
+};
 const ascLevel = () => (S && S.asc) || 0;
 const ascReady = () => SETS.every((_, si) => uniqIn(si) >= setCards(si).length);
 // Offline: the three perks offered for the next Ascension, fixed for each level so they can't be re-rolled
@@ -159,7 +164,7 @@ function vAscend() {
   return `<div class="vh"><h2>Ascension</h2><span class="mute">${lv ? `Ascended ${lv} time${lv === 1 ? '' : 's'}` : 'Start over, stronger'}</span></div>
   <div class="ascpg">
   ${done ? `<div class="panel ascdone"><div class="ascsigil">${perkIcon(done.k)}</div><div><h3>Ascension ${lv} complete</h3><p class="mute">${PERK[done.k][1]} is now level ${perkLv(done.k)}. Your binder is empty again; the hunt starts over.</p></div></div>` : ''}
-  <div class="panel aschead"><div class="ascbig">✦ ${lv}</div><div><b>Ascension level</b><p class="mute">Own every card of Genesis, Eclipse and Requiem to ascend. Your cards and packs are cleared and your coins reset, but you choose a permanent perk that stays with you forever.</p></div></div>
+  <div class="panel aschead"><div class="ascbig">✦ ${lv}</div><div><b>Ascension level</b><p class="mute">Own every card of ${setList()} to ascend. Your cards and packs are cleared and your coins reset, but you choose a permanent perk that stays with you forever.</p></div></div>
   <div class="panel"><h3 style="margin:0 0 12px;font-size:18px">${ready ? 'Ready to ascend' : 'Condition'}</h3>${prog}</div>
   ${
     ready && offer.length

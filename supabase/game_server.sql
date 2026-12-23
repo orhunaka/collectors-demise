@@ -385,8 +385,10 @@ create or replace function game.asc_offer(u uuid) returns jsonb language sql sta
       from game.players p, unnest(array['gold','luck','grain','gem','forge','sense','head']) k
      where p.user_id = u and coalesce((p.perks ->> k)::int, 0) < game.perk_max(k)
      order by h limit 3) x $$;
+-- Every set in the game counts, so a newly added set is part of the condition as soon as its cards exist.
 create or replace function game.asc_ready(u uuid) returns boolean language sql stable set search_path = '' as $$
-  select bool_and(game.uniq_in(u, s) >= (select count(*) from game.cards where set_idx = s)) from generate_series(0, 2) s $$;
+  select coalesce(bool_and(game.uniq_in(u, x.s) >= x.n), false)
+    from (select set_idx s, count(*) n from game.cards group by set_idx) x $$;
 -- Pack odds with Fortune's Favor: Rare and better weigh 20% more per level
 create or replace function game.luck_odds(odds float8[], l int) returns float8[] language sql immutable set search_path = '' as $$
   select array_agg(case when i >= 3 then o * (1 + 0.2 * l) else o end order by i)
@@ -1590,7 +1592,7 @@ begin
 end $$;
 
 -- ---------- Ascension ----------
--- With every card of all three sets owned, a player can ascend: their cards and packs are cleared and coins
+-- With every card of every set owned (all sets in game.cards, so new sets count too), a player can ascend: their cards and packs are cleared and coins
 -- reset, and they pick one permanent perk out of three offered. Perks stack, up to each one's maximum level.
 --   gold   Golden Touch     +25% hourly coins per level (max 4)
 --   luck   Fortune's Favor  Rare and better cards turn up 20% more often per level (max 5)
@@ -1604,7 +1606,7 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; v_head int;
 begin
   pl := game.lock_player(u);
-  if not game.asc_ready(u) then raise exception 'Collect every card of all three sets to ascend.'; end if;
+  if not game.asc_ready(u) then raise exception 'Collect every card of every set to ascend.'; end if;
   if not game.asc_offer(u) ? p_perk then raise exception 'That perk is not on offer.'; end if;
   update game.players set perks = jsonb_set(perks, array[p_perk], to_jsonb(coalesce((perks ->> p_perk)::int, 0) + 1)),
                           asc_level = asc_level + 1
