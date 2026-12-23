@@ -574,8 +574,35 @@ header .who {
 }
 
 /* Leaderboards: the three boards stacked on one page */
+/* Two boards per row on wide screens, smaller podiums */
+.lbgrid {
+  display: grid;
+  gap: 14px;
+}
+@media (min-width: 900px) {
+  .lbgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 980px;
+  }
+}
 .lbsec {
-  margin-bottom: 16px;
+  margin: 0;
+  padding: 14px 16px;
+}
+.lbsec .podium {
+  margin: 4px auto 6px;
+  max-width: 380px;
+}
+.lbsec .medal {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+}
+.lbsec .pod b {
+  font-size: 13px;
+}
+.lbsec .pod span {
+  font-size: 13px;
 }
 .lbt {
   display: flex;

@@ -363,6 +363,7 @@ function vSettings() {
 // ---- leaderboards ----
 let LB = { data: {}, loading: false, err: null };
 const LBK = [
+  ['asc', 'Ascension'],
   ['score', 'Collection score'],
   ['cards', 'Cards found'],
   ['wins', 'Duel wins'],
@@ -400,12 +401,14 @@ async function loadLb() {
 }
 function vLb() {
   const val = (kind, r) =>
-    kind === 'cards'
-      ? `${fmt(r.cards)} cards`
-      : kind === 'wins'
-        ? `${fmt(r.wins)} win${r.wins === 1 ? '' : 's'}`
-        : `★ ${fmt(r.score)}`;
-  const d0 = LB.data.score;
+    kind === 'asc'
+      ? `✦ ${r.asc || 0}`
+      : kind === 'cards'
+        ? `${fmt(r.cards)} cards`
+        : kind === 'wins'
+          ? `${fmt(r.wins)} win${r.wins === 1 ? '' : 's'}`
+          : `★ ${fmt(r.score)}`;
+  const d0 = LB.data.asc || LB.data.score;
   const head = `<div class="vh"><h2>Leaderboards</h2>${ONLINE() ? `<span class="mute">${d0 ? `${fmt(d0.total)} collector${d0.total === 1 ? '' : 's'}` : ''} <button data-a="lbk" ${LB.loading ? 'disabled' : ''} style="margin-left:8px">${LB.loading ? 'Loading…' : 'Refresh'}</button></span>` : ''}</div>`;
   if (!ONLINE())
     return (
@@ -414,7 +417,7 @@ function vLb() {
     );
   if (LB.err && !d0) return head + `<div class="panel">Couldn't load the rankings: ${esc(LB.err)}</div>`;
   if (!d0) return head + `<div class="panel mute">Loading the rankings…</div>`;
-  const hs = [76, 56, 40];
+  const hs = [56, 40, 28];
   // One board: the top 3 on a podium, then your own position if you're not on it
   const board = ([kind, title]) => {
     const d = LB.data[kind];
@@ -424,8 +427,9 @@ function vLb() {
       return `<div class="panel lbsec">${h}<p class="mute">No collectors ranked yet.</p></div>`;
     const top = d.top.slice(0, 3);
     const podium = `<div class="podium">${[1, 0, 2]
-      .filter(i => top[i])
+
       .map(i => {
+        if (!top[i]) return '<div></div>'; // keeps #1 in the middle
         const r = top[i],
           pl = Math.min(r.rank, 3);
         return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b>${esc(r.name)}${r.asc ? ` <span class="ascmk">✦${r.asc}</span>` : ''}${r.me ? ' (you)' : ''}</b><span>${val(kind, r)}</span><i style="height:${hs[i]}px"></i></div>`;
@@ -439,8 +443,8 @@ function vLb() {
   };
   return (
     head +
-    LBK.map(board).join('') +
-    `<p class="mute" style="font-size:13px;margin-top:16px">The top 3 collectors are shown on each board, by name only. Collection score counts every card you own by rarity and the grade of your best copy, plus set bonuses. Each Ascension level adds 10% to it, and every Ascension banks 20% of your score forever as Legacy.</p>`
+    `<div class="lbgrid">${LBK.map(board).join('')}</div>` +
+    `<p class="mute" style="font-size:13px;margin-top:16px">The top 3 collectors are shown on each board, by name only. The Ascension board ranks by Ascension level, then by collection score. Collection score counts every card you own by rarity and the grade of your best copy, plus set bonuses. Each Ascension level adds 10% to it, and every Ascension banks 20% of your score forever as Legacy.</p>`
   );
 }
 

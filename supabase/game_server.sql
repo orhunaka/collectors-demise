@@ -1756,7 +1756,7 @@ create index if not exists copies_card on game.copies (card_id);
 -- element-set and full-set bonuses. Only the top 3 and your own position are sent, and only names, never emails.
 create or replace function public.cd_leaderboard(p_kind text default 'score') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); v_kind text := case when p_kind in ('score','cards','wins') then p_kind else 'score' end; v jsonb;
+declare u uuid := game.me(); v_kind text := case when p_kind in ('score','cards','wins','asc') then p_kind else 'score' end; v jsonb;
 begin
   with best as (
     select c.user_id, c.card_id, max(c.grade) g from game.copies c group by 1, 2),
@@ -1781,7 +1781,8 @@ begin
            coalesce((pl.stats ->> 'w')::int, 0) wins, pl.asc_level ascn
       from game.players pl),
   ranked as (
-    select sc.*, rank() over (order by case v_kind when 'cards' then cards when 'wins' then wins else score end desc) rk
+    select sc.*, rank() over (order by case v_kind when 'cards' then cards when 'wins' then wins when 'asc' then ascn else score end desc,
+                                case when v_kind = 'asc' then score end desc nulls last) rk
       from sc)
   select jsonb_build_object(
     'kind', v_kind,
