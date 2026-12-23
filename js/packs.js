@@ -142,12 +142,15 @@ function bulkSummary(k, n, pulls, gain) {
   // best first: rarest, then highest grade
   pulls.sort((a, b) => b.c.ri - a.c.ri || b.g - a.g);
   $('#mbox').classList.remove('revealing');
+  // the cards scroll inside the window; the title and buttons stay in view
+  $('#mbox').classList.add('bulkbox');
   $('#mbox').innerHTML =
     `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal"><h2>${n} × ${P.n}</h2>
   <div class="bulkstats"><span><b>${pulls.length}</b> cards</span><span class="new"><b>${nw}</b> new</span><span class="up"><b>${up}</b> upgrade${up === 1 ? '' : 's'}</span><span><b>${dup}</b> duplicate${dup === 1 ? '' : 's'}</span><span class="bsc">Score <b>+${fmt(gain)}</b></span></div>
   <div class="sumg bulkg">${pulls.map((p, i) => `<div class="sumc" style="--i:${Math.min(i, 24) * 0.4}">${cardHTML(p.c, p.g)}${tagHTML(p)}</div>`).join('')}</div>
   <div class="ract">${S.coins >= P.price * BULK ? `<button class="gold" data-a="buyopen" data-v="${k}">Buy 10 &amp; Open again · ${fmt(P.price * BULK)}</button>` : ''}<button class="pri" data-a="close">Done</button></div></div>`;
   $('#mbox').scrollTop = 0;
+  $('.bulkg').scrollTop = 0;
   sfx.deal(Math.min(pulls.length, 12));
   const top = pulls[0].c.ri;
   if (top >= 2) setTimeout(() => sfx.chime(top), 500);
@@ -162,6 +165,7 @@ let RV = null;
 function startReveal(k, pulls, gain) {
   const P = PACKS[k];
   RV = { k, pulls, gain, cur: 0, ready: false };
+  $('#mbox').classList.remove('bulkbox');
   $('#mbox').classList.add('revealing');
   $('#mbox').innerHTML =
     `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal rv"><div class="rvh"><h2>${P.n}</h2><span class="pill" id="rvc"></span></div>
@@ -288,7 +292,7 @@ function packSummary() {
   const P = PACKS[k],
     nw = pulls.filter(p => p.isNew).length,
     dup = pulls.filter(p => !p.isNew && !p.up).length;
-  $('#mbox').classList.remove('revealing');
+  $('#mbox').classList.remove('revealing', 'bulkbox');
   $('#mbox').innerHTML =
     `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal"><h2>${P.n}</h2><p class="mute" style="text-align:center;margin:6px 0 0">Collection score +${fmt(gain)} · ${nw} new · ${dup} duplicate${dup === 1 ? '' : 's'}</p>
   <div class="sumg">${pulls.map((p, i) => `<div class="sumc" style="--i:${i}">${cardHTML(p.c, p.g)}${tagHTML(p)}</div>`).join('')}</div>
