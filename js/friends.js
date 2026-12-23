@@ -19,7 +19,11 @@ const FRIEND_LINK = (() => {
     return '';
   }
 })();
-const friendLink = code => `${location.origin}${location.pathname}?friend=${code}`;
+// invite links always point to the real site, also when the game runs inside itch.io
+const friendLink = code =>
+  /collectorsdemise\.com$/.test(location.hostname)
+    ? `${location.origin}${location.pathname}?friend=${code}`
+    : `https://collectorsdemise.com/?friend=${code}`;
 
 // Loads the list in the background. The page is only redrawn when something changed.
 async function loadFriends() {
