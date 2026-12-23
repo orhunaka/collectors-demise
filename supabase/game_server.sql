@@ -715,6 +715,23 @@ begin
   return jsonb_build_object('state', game.state(u), 'pulls', v_pulls, 'opened', v_n, 'unlocked', v_unl);
 end $$;
 
+-- Buy 10 packs of one kind and open them straight away (one request, all or nothing).
+create or replace function public.cd_buy_open(p_pack text, p_n int default 10) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; pk game.packs;
+begin
+  pl := game.lock_player(u);
+  if p_n is null or p_n < 1 or p_n > 10 then raise exception 'Buy between 1 and 10 packs at once.'; end if;
+  select * into pk from game.packs where key = p_pack;
+  if not found then raise exception 'That pack does not exist.'; end if;
+  if not game.unlocked(u, pk.set_idx) then raise exception 'That set is still locked.'; end if;
+  if pl.coins < pk.price * p_n then raise exception 'Not enough coins: % packs cost % coins.', p_n, pk.price * p_n; end if;
+  update game.players set coins = coins - pk.price * p_n,
+    packs = jsonb_set(packs, array[p_pack], to_jsonb(coalesce((packs ->> p_pack)::int, 0) + p_n))
+  where user_id = u;
+  return public.cd_open_packs(p_pack, p_n);
+end $$;
+
 -- sells the listed copies; the best copy of each card is always kept
 create or replace function public.cd_sell(p_ids bigint[]) returns jsonb
 language plpgsql security definer set search_path = '' as $$

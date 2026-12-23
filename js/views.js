@@ -224,7 +224,7 @@ function vPacks() {
             P = PACKS[k];
           return `<div class="panel pack">${pbox(k, `<span class="own">${S.packs[k]} owned</span>`)}
   <div>${P.d}${si ? ` <b style="color:#d7dcff">${st.n} set.</b>` : ''}</div><div class="odds">${P.odds.map((o, i) => (o ? `<span class="r${RAR[i].k}"><b>${RAR[i].n}</b> ${o}%</span>` : '')).join('')}<span>Gem grade chance ${Math.round(P.gem * 100)}%</span></div>
-  <div class="prow"><button class="pri" data-a="open" data-v="${k}" ${S.packs[k] ? '' : 'disabled'}>Open</button>${S.packs[k] > 1 ? `<button class="pri bulk" data-a="openbulk" data-v="${k}" title="Open ${Math.min(10, S.packs[k])} packs at once">×${Math.min(10, S.packs[k])}</button>` : ''}<button class="gold" data-a="buy" data-v="${k}" ${S.coins >= P.price ? '' : 'disabled'}><span style="display:inline-flex;align-items:center;gap:6px">Buy · ${fmt(P.price)} <span class="coin"></span></span></button></div></div>`;
+  <div class="prow pbtns"><button class="pri" data-a="open" data-v="${k}" ${S.packs[k] ? '' : 'disabled'}>Open</button><button class="gold" data-a="buyopen" data-v="${k}" ${S.coins >= P.price * 10 ? '' : 'disabled'}><span class="bl">Buy 10 &amp; Open</span><span class="bp">${fmt(P.price * 10)} <span class="coin"></span></span></button><button class="gold" data-a="buy" data-v="${k}" ${S.coins >= P.price ? '' : 'disabled'}><span class="bl">Buy</span><span class="bp">${fmt(P.price)} <span class="coin"></span></span></button></div></div>`;
         }).join('')}</div>`
   }`;
 }

@@ -95,19 +95,20 @@ function openLocal(k) {
   return pulls;
 }
 
-// Opens up to 10 packs of one kind at once and shows every card on one screen.
+// Buy 10 & Open: buys 10 packs of one kind, opens them all at once and shows every card on one screen.
 const BULK = 10;
-async function openBulk(k) {
+async function buyOpen(k) {
   const P = PACKS[k],
-    n = Math.min(BULK, S.packs[k] || 0);
-  if (!P || n < 1 || (ONLINE() && BUSY)) return;
+    n = BULK;
+  if (!P || (ONLINE() && BUSY)) return;
+  if (S.coins < P.price * n) return toast(`You need ${fmt(P.price * n)} coins for 10 packs`);
   const before = score();
   let pulls = [];
   sfx.tear();
   modal(`<div class="stage">${pbox(k)}<p class="mute">Tearing open ${n} packs…</p></div>`);
   const t0 = performance.now();
   if (ONLINE()) {
-    const res = await act('cd_open_packs', { p_pack: k, p_n: n });
+    const res = await act('cd_buy_open', { p_pack: k, p_n: n });
     if (!res) {
       $('#modal').classList.add('hide');
       render();
@@ -118,6 +119,8 @@ async function openBulk(k) {
     if (unl.length)
       setTimeout(() => toast(`${unl.join(' and ')} unlocked! Check the Pack Shop for your free pack.`), 1600);
   } else {
+    S.coins -= P.price * n;
+    S.packs[k] = (S.packs[k] || 0) + n;
     for (let i = 0; i < n; i++) pulls.push(...openLocal(k));
     save();
   }
@@ -136,13 +139,12 @@ function bulkSummary(k, n, pulls, gain) {
     dup = pulls.length - nw - up;
   // best first: rarest, then highest grade
   pulls.sort((a, b) => b.c.ri - a.c.ri || b.g - a.g);
-  const left = Math.min(BULK, S.packs[k] || 0);
   $('#mbox').classList.remove('revealing');
   $('#mbox').innerHTML =
     `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal"><h2>${n} × ${P.n}</h2>
   <div class="bulkstats"><span><b>${pulls.length}</b> cards</span><span class="new"><b>${nw}</b> new</span><span class="up"><b>${up}</b> upgrade${up === 1 ? '' : 's'}</span><span><b>${dup}</b> duplicate${dup === 1 ? '' : 's'}</span><span class="bsc">Score <b>+${fmt(gain)}</b></span></div>
   <div class="sumg bulkg">${pulls.map((p, i) => `<div class="sumc" style="--i:${Math.min(i, 24) * 0.4}">${cardHTML(p.c, p.g)}${tagHTML(p)}</div>`).join('')}</div>
-  <div class="ract">${left > 1 ? `<button data-a="openbulk" data-v="${k}">Open ${left} more</button>` : S.packs[k] ? `<button data-a="open" data-v="${k}">Open another</button>` : ''}<button class="pri" data-a="close">Done</button></div></div>`;
+  <div class="ract">${S.coins >= P.price * BULK ? `<button class="gold" data-a="buyopen" data-v="${k}">Buy 10 &amp; Open again · ${fmt(P.price * BULK)}</button>` : ''}<button class="pri" data-a="close">Done</button></div></div>`;
   $('#mbox').scrollTop = 0;
   sfx.deal(Math.min(pulls.length, 12));
   const top = pulls[0].c.ri;

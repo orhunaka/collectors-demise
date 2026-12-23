@@ -23,7 +23,7 @@ const A = {
     render(true);
   },
   open: v => openPack(v),
-  openbulk: v => openBulk(v),
+  buyopen: v => buyOpen(v),
   buy: async (v, b) => {
     const P = PACKS[v];
     if (S.coins < P.price) return;

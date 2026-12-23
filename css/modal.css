@@ -420,17 +420,6 @@
 }
 
 /* Bulk opening */
-.pack .prow:has(.bulk) {
-  gap: 6px;
-}
-.pack .prow:has(.bulk) button {
-  padding: 0 8px;
-  font-size: 15px;
-}
-.pack .prow button.bulk {
-  flex: 0 0 auto;
-  padding: 0 12px;
-}
 .bulkstats {
   display: flex;
   flex-wrap: wrap;

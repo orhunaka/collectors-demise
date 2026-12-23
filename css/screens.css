@@ -181,6 +181,35 @@
   white-space: nowrap;
   padding: 0 10px;
 }
+/* Open | Buy 10 & Open | Buy: the buy buttons show their price on a second line */
+.pack .pbtns {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.4fr) minmax(0, 0.85fr);
+  gap: 6px;
+}
+.pack .pbtns button {
+  min-height: 56px;
+  padding: 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+}
+.pbtns .bl {
+  font-size: 14px;
+}
+.pbtns .bp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  opacity: 0.85;
+}
+.pbtns .coin {
+  width: 13px;
+  height: 13px;
+}
 .pbox {
   aspect-ratio: 4/3;
   border-radius: 16px;
