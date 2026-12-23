@@ -365,7 +365,7 @@ const UPDATES = [
         'New badges',
         [
           'Genesis Absolute, Total Eclipse and Requiem Eternal: own every card of a set at Pristine 100 at the same time.',
-          'Each one adds a big bonus to your collection score: +5,000 for Genesis, +7,500 for Eclipse and +11,250 for Requiem.',
+          'Each one adds a big bonus to your collection score.',
           'The bonus counts for your rank, the leaderboards and your hourly coins, and you keep it once earned.',
           'Earned perfect-set badges get their own spotlight at the top of the Badges panel, next to Gametester.',
         ],

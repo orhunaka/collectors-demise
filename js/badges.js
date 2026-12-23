@@ -72,8 +72,7 @@ function badgesHTML() {
     have = BADGES.filter(b => got[b[0]]),
     left = BADGES.filter(b => !got[b[0]] && (ONLINE() || LOCAL_BADGES.includes(b[0])));
   const when = id => new Date(got[id]).toLocaleDateString();
-  const perfNote = b =>
-    `Adds +${fmt(PERF_BONUS * SETS[+b[0].slice(4)].pts)} to your collection score. One of the rarest badges in the game.`;
+  const perfNote = () => 'Gives a big boost to your collection score. One of the rarest badges in the game.';
   const spot = have
     .filter(b => SPECIAL.includes(b[0]))
     .map(
@@ -82,7 +81,7 @@ function badgesHTML() {
     )
     .join('');
   const item = (b, on) =>
-    `<div class="bditem ${on ? '' : 'off'}">${badgeIcon(b[0])}<div><b>${b[1]}</b><span class="mute">${b[2]}${b[0].startsWith('perf') && !on ? ` · +${fmt(PERF_BONUS * SETS[+b[0].slice(4)].pts)} score` : ''}${on ? ` · ${when(b[0])}` : ''}</span></div></div>`;
+    `<div class="bditem ${on ? '' : 'off'}">${badgeIcon(b[0])}<div><b>${b[1]}</b><span class="mute">${b[2]}${on ? ` · ${when(b[0])}` : ''}</span></div></div>`;
   return `<div class="panel badges"><h3>Badges <span class="mute">${have.length} / ${have.length + left.length}</span></h3>
     ${spot}
     <div class="bdlist">${have
