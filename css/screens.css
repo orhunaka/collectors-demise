@@ -1900,3 +1900,49 @@ button.trmini::after {
 .ascpg > .panel {
   margin: 0;
 }
+
+.aplist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.ap {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+}
+.ap .pkic {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #e9e2ff;
+  background: radial-gradient(circle at 35% 30%, rgba(184, 164, 255, 0.45), rgba(40, 24, 70, 0.9));
+}
+.ap .pkic svg {
+  width: 18px;
+}
+.ap b {
+  font-size: 15px;
+}
+.ap .aplv {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #cbbcff;
+  margin-left: 4px;
+}
+.ap .mute {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+}
