@@ -356,6 +356,23 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '3.0.2',
+    date: '2026-12-23',
+    title: 'Perfect-set badges',
+    intro: 'Three new holographic badges for collectors who reach perfection.',
+    groups: [
+      [
+        'New badges',
+        [
+          'Genesis Absolute, Total Eclipse and Requiem Eternal: own every card of a set at Pristine 100 at the same time.',
+          'Each one adds a big bonus to your collection score: +5,000 for Genesis, +7,500 for Eclipse and +11,250 for Requiem.',
+          'The bonus counts for your rank, the leaderboards and your hourly coins, and you keep it once earned.',
+          'Earned perfect-set badges get their own spotlight at the top of the Badges panel, next to Gametester.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '3.0.1',
     date: '2026-12-23',
     title: 'Hotfix: Market pages',
