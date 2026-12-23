@@ -301,6 +301,7 @@ const A = {
   },
   logout: async () => {
     try {
+      presenceLeave();
       await CLOUD.sb.auth.signOut();
     } catch (e) {}
     CLOUD.user = null;

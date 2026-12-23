@@ -88,6 +88,7 @@ async function signedIn(user) {
       view = 'friends';
     }
     enter();
+    presenceJoin();
     setSync('Stored safely on the server');
     toast(
       fresh
