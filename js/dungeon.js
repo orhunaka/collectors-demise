@@ -359,10 +359,12 @@ async function dgNext() {
 async function dgAttack(slot) {
   if (DGU.busy) return;
   DGU.busy = true;
+  const r0 = DGS().run,
+    foe = r0 && r0.foes[0] ? foeName(r0.foes[0]) : '';
   const res = await dg('attack', { p_slot: +slot });
   DGU.busy = false;
   if (!res) return render();
-  DGU.clash = res.clash;
+  DGU.clash = { ...res.clash, foe };
   render();
   $$('.dgclash .pw').forEach(el => countUp(el, +el.dataset.to, 450, 300));
   const c = res.clash,
@@ -560,7 +562,7 @@ function clashHTML(r, c, small) {
         : c.ward
           ? 'Warded: no damage'
           : `${card.name} takes ${c.dc} damage`;
-  return `<div class="dgclash ${small ? 'small' : ''}"><div class="side"><b>${card.name}</b><div class="pw" data-to="${c.pp}">${c.pp}</div><small>base ${c.base}${c.adv ? ` · element +${c.adv}` : ''}${c.bf ? ` · blessings +${c.bf}` : ''} · surge ${c.sg}</small></div><span class="vs">VS</span><div class="side foeside"><b>${c.kill ? 'Monster' : foeName(r.foes[0] || {})}</b><div class="pw" data-to="${c.fp}">${c.fp}</div><small>base ${c.fbase}${c.fadv ? ` · element +${c.fadv}` : ''} · surge ${c.fsg}</small></div><p class="dgcres ${c.df > 0 ? 'good' : 'bad'}">${res}${c.thorn ? ' · thorns cost 1 HP' : ''}${c.dc && c.df ? ` · your card −${c.dc} HP` : ''}</p></div>`;
+  return `<div class="dgclash ${small ? 'small' : ''}"><div class="side"><b>${card.name}</b><div class="pw" data-to="${c.pp}">${c.pp}</div><small>base ${c.base}${c.adv ? ` · element +${c.adv}` : ''}${c.bf ? ` · blessings +${c.bf}` : ''} · surge ${c.sg}</small></div><span class="vs">VS</span><div class="side foeside"><b>${c.foe || 'Monster'}</b><div class="pw" data-to="${c.fp}">${c.fp}</div><small>base ${c.fbase}${c.fadv ? ` · element +${c.fadv}` : ''} · surge ${c.fsg}</small></div><p class="dgcres ${c.df > 0 ? 'good' : 'bad'}">${res}${c.thorn ? ' · thorns cost 1 HP' : ''}${c.dc && c.df ? ` · your card −${c.dc} HP` : ''}</p></div>`;
 }
 
 function restTxt(r) {
