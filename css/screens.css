@@ -381,9 +381,14 @@
 .row.out {
   animation: out 0.3s forwards;
 }
+.rows {
+  overflow-x: clip;
+}
+/* Rows fade and shrink in place: sliding them sideways pushed past the screen edge,
+   which made phones zoom out and back in */
 @keyframes out {
   to {
-    transform: translateX(80px);
+    transform: scale(0.96);
     opacity: 0;
   }
 }
