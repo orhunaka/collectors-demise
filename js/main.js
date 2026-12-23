@@ -207,6 +207,11 @@ const A = {
   trok: v => acceptTrade(v),
   trno: v => friendAct('cd_trade_remove', { p_id: +v }, () => 'Trade offer closed'),
   upsel: v => upPick(v),
+  uppg: v => {
+    UP.pg = +v;
+    render();
+    $('.uppager')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  },
   upgo: () => upGo(),
   upfrom: v => {
     closeModal();

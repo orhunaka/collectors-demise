@@ -9,7 +9,7 @@ const upGain = g => (g < 80 ? '+1 to +3' : g < 90 ? '+1 or +2' : '+1');
 const upLoss = g => (g < 90 ? '1 or 2' : '1');
 const upCost = (c, g) => Math.max(UPG.minCost, Math.round(value(c, g) * UPG.costPct));
 // sel: the card on the anvil. last: the result of the last try, shown until the next one.
-let UP = { sel: null, busy: false, last: null };
+let UP = { sel: null, busy: false, last: null, pg: 0, per: 30 };
 
 // Cards that can be upgraded: owned, best copy under 100, at least one duplicate
 const upCards = () =>
@@ -113,18 +113,32 @@ function vForge() {
   const list = upCards();
   if (UP.sel && !copies(UP.sel).length) UP.sel = null;
   if (!UP.sel && list.length) UP.sel = list[0].id;
-  const c = UP.sel && CARDS[UP.sel - 1];
+  const c = UP.sel && CARDS[UP.sel - 1],
+    pg = upPage(list.length);
   return `<div class="vh"><h2>Grade Forge</h2><span class="mute">Raise the grade of your best copies.</span></div>
   <p class="mute" style="font-size:14px;margin:0 0 12px">Each try costs coins and one duplicate of the same card (your lowest-grade copy is used). The higher the grade, the lower the chance, and a miss can lower the grade.</p>
   ${c ? upPanel(c) : ''}
   <h3 style="margin:18px 0 10px;font-size:18px">Cards you can upgrade <span class="mute">${list.length}</span></h3>
-  <div class="rows">${
+  ${pg.html}<div class="rows">${
     list
+      .slice(pg.from, pg.to)
       .map((x, i) => {
         const g = best(x.id);
         return `<div class="row ${x.id === UP.sel ? 'on' : ''}" style="--i:${Math.min(i, 20)}">${thumb(x)}<div><b>${x.name}</b><small>${RAR[x.ri].n} · Grade ${g} · ${copies(x.id).length - 1} dup · ${Math.round(upChance(g) * 100)}%</small></div><span class="v"><span class="coin"></span>${fmt(upCost(x, g))}</span><button data-a="upsel" data-v="${x.id}">${x.id === UP.sel ? 'Selected' : 'Select'}</button></div>`;
       })
       .join('') ||
     '<div class="panel mute">No cards to upgrade yet. You need a duplicate of a card whose best copy is under 100.</div>'
-  }</div>`;
+  }</div>${pg.html}`;
+}
+
+function upPage(n) {
+  const pages = Math.max(1, Math.ceil(n / UP.per));
+  UP.pg = Math.min(Math.max(0, UP.pg), pages - 1);
+  const from = UP.pg * UP.per,
+    to = Math.min(n, from + UP.per);
+  const html =
+    pages > 1
+      ? `<div class="pager uppager"><button data-a="uppg" data-v="${UP.pg - 1}" ${UP.pg ? '' : 'disabled'}>‹ Prev</button><span class="mute">Page ${UP.pg + 1} of ${pages} · ${fmt(from + 1)}–${fmt(to)} of ${fmt(n)}</span><button data-a="uppg" data-v="${UP.pg + 1}" ${UP.pg < pages - 1 ? '' : 'disabled'}>Next ›</button></div>`
+      : '';
+  return { from, to, html };
 }
