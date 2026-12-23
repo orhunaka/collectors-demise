@@ -135,6 +135,7 @@ function setState(st) {
   S = st;
   S.badges = S.badges || {};
   S.perks = S.perks || {};
+  S.legacy = S.legacy || 0;
   S.cards = S.cards || {};
   S.claimed = S.claimed || [];
   S.quests = S.quests || [];

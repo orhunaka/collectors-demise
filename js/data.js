@@ -315,6 +315,12 @@ const RANKS = [
   [12000, 'Living Legend'],
   [16000, 'Requiem Bearer'],
   [21000, "Collector's Demise"],
+  // Above Collector's Demise: only reachable after ascending
+  [60000, 'Ascendant'],
+  [90000, 'Eternal'],
+  [130000, 'Mythbound'],
+  [180000, 'Starforged'],
+  [250000, 'Beyond Demise'],
 ];
 
 const BOTS = [

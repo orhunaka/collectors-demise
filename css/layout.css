@@ -572,3 +572,21 @@ header .who b {
 header .who {
   display: none !important;
 }
+
+/* Leaderboards: the three boards stacked on one page */
+.lbsec {
+  margin-bottom: 16px;
+}
+.lbt {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+.lbt .mute {
+  font-family: 'Nunito Sans', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+}

@@ -3,7 +3,7 @@
 
 const A = {
   menu: () => openMenu(),
-  lbk: v => loadLb(v),
+  lbk: () => loadLb(),
   menuclose: () => closeMenu(),
   nav: v => {
     closeMenu();

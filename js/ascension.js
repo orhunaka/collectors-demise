@@ -89,6 +89,7 @@ function ascOffer() {
 let ASC = { pick: null, armed: false, busy: false, done: null };
 
 function ascLocal(k) {
+  S.legacy = legacy() + Math.round(0.2 * (score() - legacy()));
   S.perks = S.perks || {};
   S.perks[k] = (S.perks[k] || 0) + 1;
   S.asc = ascLevel() + 1;
@@ -159,7 +160,7 @@ function vAscend() {
   return `<div class="vh"><h2>Ascension</h2><span class="mute">${lv ? `Ascended ${lv} time${lv === 1 ? '' : 's'}` : 'Start over, stronger'}</span></div>
   <div class="ascpg">
   ${done ? `<div class="panel ascdone"><div class="ascsigil">${perkIcon(done.k)}</div><div><h3>Ascension ${lv} complete</h3><p class="mute">${PERK[done.k][1]} is now level ${perkLv(done.k)}. Your binder is empty again; the hunt starts over.</p></div></div>` : ''}
-  <div class="panel aschead"><div class="ascbig">✦ ${lv}</div><div><b>Ascension level</b><p class="mute">Complete every set to unlock Ascension. You start again with an empty binder, and pick a perk that stays with you forever.</p></div></div>
+  <div class="panel aschead"><div class="ascbig">✦ ${lv}</div><div><b>Ascension level</b><p class="mute">Complete every set to unlock Ascension. You start again with an empty binder, and pick a perk that stays with you forever. Each Ascension level adds 10% to your collection score, and every time you ascend, 20% of your score is banked forever as Legacy.${ready ? ` Ascending now banks <b>★ ${fmt(Math.round(0.2 * (score() - legacy())))}</b>.` : ''}</p></div></div>
   <div class="panel"><h3 style="margin:0 0 12px;font-size:18px">${ready ? 'Ready to ascend' : 'Condition'}</h3>${prog}</div>
   ${
     ready && offer.length

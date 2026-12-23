@@ -380,6 +380,8 @@ alter table game.players add column if not exists badges jsonb not null default 
 -- Ascension level and perks (rules in the Ascension section below)
 alter table game.players add column if not exists asc_level int not null default 0;
 alter table game.players add column if not exists perks jsonb not null default '{}';
+-- Legacy score: 20% of the score a player had when they ascended, kept forever and added on top of their score
+alter table game.players add column if not exists legacy int not null default 0;
 
 create or replace function game.perk_max(k text) returns int language sql immutable set search_path = '' as $$
   select case k when 'gold' then 4 when 'gem' then 4 when 'luck' then 5 when 'grain' then 5
@@ -554,6 +556,7 @@ create or replace function game.perf_bonus(b jsonb) returns int language sql imm
 
 -- ---------- coin income ----------
 -- Collection score for one player (the same formula as the game and the leaderboards).
+-- Collection score = (cards + bonuses) x (1 + 10% per Ascension level) + legacy
 create or replace function game.player_score(u uuid) returns int language sql stable set search_path = '' as $$
   with per as (
     select k.set_idx, k.element, k.rarity, max(c.grade) g
@@ -566,10 +569,12 @@ create or replace function game.player_score(u uuid) returns int language sql st
            count(*) n
       from per group by set_idx),
   el as (select set_idx, element, count(*) cnt from per group by 1, 2)
-  select (coalesce((select sum(b + pr + case when n = 50 then 1000 * game.set_pts(set_idx) else 0 end) from sb), 0)
+  select (round((coalesce((select sum(b + pr + case when n = 50 then 1000 * game.set_pts(set_idx) else 0 end) from sb), 0)
         + coalesce((select sum(150 * game.set_pts(el.set_idx)) from el
                      where el.cnt = (select count(*) from game.cards k2 where k2.set_idx = el.set_idx and k2.element = el.element)), 0)
-        + game.perf_bonus((select badges from game.players where user_id = u)))::int $$;
+        + game.perf_bonus((select badges from game.players where user_id = u)))
+        * (1 + 0.1 * (select asc_level from game.players where user_id = u)))
+        + (select legacy from game.players where user_id = u))::int $$;
 
 -- Bindermaker level: 1 + binders made, up to 20. Levels 1-9 arrange 10 cards, 10-20 arrange 20.
 create or replace function game.bm_level(u uuid) returns int language sql stable set search_path = '' as $$
@@ -679,7 +684,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'incomeAt', (extract(epoch from p.income_at) * 1000)::bigint,
     'friendCode', p.friend_code,
     'badges', p.badges,
-    'asc', p.asc_level, 'perks', p.perks, 'ascOffer', game.asc_offer(u),
+    'asc', p.asc_level, 'perks', p.perks, 'ascOffer', game.asc_offer(u), 'legacy', p.legacy,
     'chatUnread', game.chat_unread(u),
     'friendReqs', (select count(*) from game.friends f where f.b = u and f.accepted_at is null),
     'tradeReqs', (select count(*) from game.trades t where t.b = u),
@@ -1671,6 +1676,8 @@ begin
   pl := game.lock_player(u);
   if not game.asc_ready(u) then raise exception 'Collect every card of every set to ascend.'; end if;
   if not game.asc_offer(u) ? p_perk then raise exception 'That perk is not on offer.'; end if;
+  -- bank 20% of this run's score as legacy, before the level (and so the multiplier) goes up
+  update game.players set legacy = legacy + round(0.2 * (game.player_score(u) - legacy))::int where user_id = u;
   update game.players set perks = jsonb_set(perks, array[p_perk], to_jsonb(coalesce((perks ->> p_perk)::int, 0) + 1)),
                           asc_level = asc_level + 1
    where user_id = u;
@@ -1767,9 +1774,9 @@ begin
       from per p group by p.user_id, p.set_idx, p.element),
   sc as (
     select pl.user_id, pl.name,
-           (coalesce((select sum(b + pr + case when n = 50 then 1000 * game.set_pts(set_idx) else 0 end) from set_base sb where sb.user_id = pl.user_id), 0)
+           (round((coalesce((select sum(b + pr + case when n = 50 then 1000 * game.set_pts(set_idx) else 0 end) from set_base sb where sb.user_id = pl.user_id), 0)
           + coalesce((select sum(150 * game.set_pts(set_idx)) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0)
-          + game.perf_bonus(pl.badges))::int score,
+          + game.perf_bonus(pl.badges)) * (1 + 0.1 * pl.asc_level)) + pl.legacy)::int score,
            coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
            coalesce((pl.stats ->> 'w')::int, 0) wins, pl.asc_level ascn
       from game.players pl),

@@ -329,7 +329,9 @@ function vProfile() {
    <h3 style="margin:18px 0 8px;font-size:18px">Collection score</h3><div class="kv">${SETS.map((s, si) => {
      const p = scoreParts(si);
      return `<span>${s.n}: cards (rarity × best grade)</span><span>${fmt(p.base)}</span><span>${s.n}: pristine, element and full-set bonuses</span><span>${fmt(p.pr + p.sets + p.full)}</span>${p.perf ? `<span>${s.n}: ${BADGE['perf' + si][1]} badge</span><span>${fmt(p.perf)}</span>` : ''}`;
-   }).join('')}<span style="font-weight:800">Total</span><span>${fmt(sc)}</span></div></div>
+   }).join(
+     '',
+   )}${ascLevel() ? `<span>Ascension ✦${ascLevel()}: +${ascLevel() * 10}% score</span><span>${fmt(Math.round(scoreBase() * ascMult()) - Math.round(scoreBase()))}</span>` : ''}${legacy() ? `<span>Legacy, banked when you ascended</span><span>${fmt(legacy())}</span>` : ''}<span style="font-weight:800">Total</span><span>${fmt(sc)}</span></div></div>
   <div class="panel">${b ? `<div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:14px"><div>${cardHTML(CARDS[b.id - 1], b.g)}</div><div><div class="mute">Most valuable pull</div><b style="font-family:Cinzel,serif;font-size:20px">${CARDS[b.id - 1].name}</b><div>${RAR[CARDS[b.id - 1].ri].n} · ${tier(b.g)}</div></div></div>` : ''}
    <div class="kv">${ascLevel() ? `<span>Ascension</span><span>✦ ${ascLevel()}</span>` : ''}<span>Cards discovered</span><span>${uniq()} / ${CARDS.length}</span><span>Packs opened</span><span>${fmt(st.packs)}</span><span>Cards pulled</span><span>${fmt(st.pulled)}</span><span>Duplicates sold</span><span>${fmt(st.sold)}</span><span>Coins from sales</span><span>${fmt(st.earned)}</span><span>Duel record (W–L–D)</span><span>${st.w}–${st.l}–${st.d}</span><span>Binder value (best copies)</span><span>${fmt(cv)}</span></div></div>
   ${badgesHTML()}
@@ -359,7 +361,7 @@ function vSettings() {
 }
 
 // ---- leaderboards ----
-let LB = { kind: 'score', data: null, loading: false, err: null };
+let LB = { data: {}, loading: false, err: null };
 const LBK = [
   ['score', 'Collection score'],
   ['cards', 'Cards found'],
@@ -374,68 +376,71 @@ function busyBtn(sel, on) {
 }
 // Loads the rankings in the background. The page is only redrawn when something changed,
 // so the rows don't slide in again on every refresh.
-async function loadLb(kind) {
-  const switched = !!kind && kind !== LB.kind;
-  if (kind) LB.kind = kind;
+// Loads all three leaderboards together. The page is only redrawn when something changed.
+async function loadLb() {
   if (!ONLINE()) return render();
   const seq = (loadLb.seq = (loadLb.seq || 0) + 1);
-  const had = LB.data && LB.data.kind === LB.kind ? JSON.stringify(LB.data) : null;
+  const had = JSON.stringify(LB.data);
   LB.loading = true;
   LB.err = null;
-  if (switched) render();
-  else busyBtn('#view .vh [data-a=lbk]', true);
+  busyBtn('#view .vh [data-a=lbk]', true);
   try {
-    const { data, error } = await CLOUD.sb.rpc('cd_leaderboard', { p_kind: LB.kind });
-    if (error) throw error;
-    if (seq === loadLb.seq) LB.data = data;
+    const res = await Promise.all(LBK.map(([k]) => CLOUD.sb.rpc('cd_leaderboard', { p_kind: k })));
+    const bad = res.find(r => r.error);
+    if (bad) throw bad.error;
+    if (seq === loadLb.seq) LB.data = Object.fromEntries(LBK.map(([k], i) => [k, res[i].data]));
   } catch (e) {
     LB.err = authErrText(e);
   }
-  if (seq !== loadLb.seq) return; // a newer load (another tab) took over
+  if (seq !== loadLb.seq) return; // a newer load took over
   LB.loading = false;
   if (view !== 'lb') return;
-  if (LB.err || JSON.stringify(LB.data) !== had) render(had ? false : 'data');
+  if (LB.err || JSON.stringify(LB.data) !== had) render(had !== '{}' ? false : 'data');
   else busyBtn('#view .vh [data-a=lbk]', false);
 }
 function vLb() {
-  const val = r =>
-    LB.kind === 'cards'
+  const val = (kind, r) =>
+    kind === 'cards'
       ? `${fmt(r.cards)} cards`
-      : LB.kind === 'wins'
+      : kind === 'wins'
         ? `${fmt(r.wins)} win${r.wins === 1 ? '' : 's'}`
         : `★ ${fmt(r.score)}`;
-  const d = LB.data && LB.data.kind === LB.kind ? LB.data : null;
-  const head = `<div class="vh"><h2>Leaderboards</h2>${ONLINE() ? `<span class="mute">${d ? `${fmt(d.total)} collector${d.total === 1 ? '' : 's'}${d.me ? ` · you're #${d.me.rank}` : ''}` : ''} <button data-a="lbk" data-v="${LB.kind}" ${LB.loading ? 'disabled' : ''} style="margin-left:8px">${LB.loading ? 'Loading…' : 'Refresh'}</button></span>` : ''}</div>`;
+  const d0 = LB.data.score;
+  const head = `<div class="vh"><h2>Leaderboards</h2>${ONLINE() ? `<span class="mute">${d0 ? `${fmt(d0.total)} collector${d0.total === 1 ? '' : 's'}` : ''} <button data-a="lbk" ${LB.loading ? 'disabled' : ''} style="margin-left:8px">${LB.loading ? 'Loading…' : 'Refresh'}</button></span>` : ''}</div>`;
   if (!ONLINE())
     return (
       head +
       `<div class="panel lock"><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf4a" stroke-width="1.6" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg><h3>Leaderboards need an account</h3><p class="mute" style="max-width:30em;margin:0 auto 14px">Play at collectorsdemise.com with an account to see how your collection ranks against other collectors.</p><div class="kv" style="max-width:300px;margin:auto"><span>Your collection score</span><span>★ ${fmt(score())}</span><span>Cards found</span><span>${uniq()}</span><span>Duel wins</span><span>${S.stats.w || 0}</span></div></div>`
     );
-  const tabs = `<div class="tabs">${LBK.map(([k, l]) => `<button class="${k === LB.kind ? 'on' : ''}" data-a="lbk" data-v="${k}">${l}</button>`).join('')}</div>`;
-  if (LB.err) return head + tabs + `<div class="panel">Couldn't load the rankings: ${esc(LB.err)}</div>`;
-  if (!d) return head + tabs + `<div class="panel mute">Loading the rankings…</div>`;
-  if (!d.top.length) return head + tabs + `<div class="panel mute">No collectors ranked yet.</div>`;
-  // only the top 3 are shown, on the podium
-  const top = d.top.slice(0, 3),
-    pod = top,
-    hs = [120, 88, 64];
-  const podium = `<div class="podium">${[1, 0, 2]
-    .filter(i => pod[i])
-    .map(i => {
-      const r = pod[i],
-        pl = Math.min(r.rank, 3);
-      return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b>${esc(r.name)}${r.asc ? ` <span class="ascmk">✦${r.asc}</span>` : ''}${r.me ? ' (you)' : ''}</b><span>${val(r)}</span><i style="height:${hs[i]}px"></i></div>`;
-    })
-    .join('')}</div>`;
-  const mine =
-    d.me && !top.some(x => x.me)
-      ? `<p class="mute" style="margin:14px 0 6px;font-size:14px">Your position</p><div class="lrow me"><span class="lrk">#${d.me.rank}</span><b>${esc(d.me.name)}${d.me.asc ? ` <span class="ascmk">✦${d.me.asc}</span>` : ''} (you)</b><span class="lv">${val(d.me)}</span></div>`
-      : '';
+  if (LB.err && !d0) return head + `<div class="panel">Couldn't load the rankings: ${esc(LB.err)}</div>`;
+  if (!d0) return head + `<div class="panel mute">Loading the rankings…</div>`;
+  const hs = [76, 56, 40];
+  // One board: the top 3 on a podium, then your own position if you're not on it
+  const board = ([kind, title]) => {
+    const d = LB.data[kind];
+    if (!d) return '';
+    const h = `<h3 class="lbt">${title}${d.me ? `<span class="mute">you're #${d.me.rank}</span>` : ''}</h3>`;
+    if (!d.top.length)
+      return `<div class="panel lbsec">${h}<p class="mute">No collectors ranked yet.</p></div>`;
+    const top = d.top.slice(0, 3);
+    const podium = `<div class="podium">${[1, 0, 2]
+      .filter(i => top[i])
+      .map(i => {
+        const r = top[i],
+          pl = Math.min(r.rank, 3);
+        return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b>${esc(r.name)}${r.asc ? ` <span class="ascmk">✦${r.asc}</span>` : ''}${r.me ? ' (you)' : ''}</b><span>${val(kind, r)}</span><i style="height:${hs[i]}px"></i></div>`;
+      })
+      .join('')}</div>`;
+    const mine =
+      d.me && !top.some(x => x.me)
+        ? `<div class="lrow me" style="margin-top:12px"><span class="lrk">#${d.me.rank}</span><b>${esc(d.me.name)}${d.me.asc ? ` <span class="ascmk">✦${d.me.asc}</span>` : ''} (you)</b><span class="lv">${val(kind, d.me)}</span></div>`
+        : '';
+    return `<div class="panel lbsec">${h}${podium}${mine}</div>`;
+  };
   return (
     head +
-    tabs +
-    podium +
-    `${mine}<p class="mute" style="font-size:13px;margin-top:16px">The top 3 collectors are shown, by name only. Collection score counts every card you own by rarity and the grade of your best copy, plus set bonuses.</p>`
+    LBK.map(board).join('') +
+    `<p class="mute" style="font-size:13px;margin-top:16px">The top 3 collectors are shown on each board, by name only. Collection score counts every card you own by rarity and the grade of your best copy, plus set bonuses. Each Ascension level adds 10% to it, and every Ascension banks 20% of your score forever as Legacy.</p>`
   );
 }
 

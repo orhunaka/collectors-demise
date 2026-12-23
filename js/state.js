@@ -56,7 +56,12 @@ function scoreParts(si) {
   base = Math.round(base);
   return { base, pr, sets, full, perf, total: Math.round(base + pr + sets + full + perf) };
 }
-const score = () => SETS.reduce((s, _, i) => s + scoreParts(i).total, 0);
+// Cards and bonuses, before Ascension
+const scoreBase = () => SETS.reduce((s, _, i) => s + scoreParts(i).total, 0);
+// Every Ascension level adds 10% to the score, and each Ascension banks 20% of that run as Legacy
+const ascMult = () => 1 + 0.1 * ((S && S.asc) || 0);
+const legacy = () => (S && S.legacy) || 0;
+const score = () => Math.round(scoreBase() * ascMult()) + legacy();
 function rank(sc) {
   let i = 0;
   RANKS.forEach((r, j) => {
@@ -198,6 +203,7 @@ function migrate() {
   S.claimed = S.claimed || [];
   S.perks = S.perks || {};
   S.asc = S.asc || 0;
+  S.legacy = S.legacy || 0;
   S.quests = S.quests || [];
   while (S.quests.length < 5) S.quests.push(newQuest());
 }
