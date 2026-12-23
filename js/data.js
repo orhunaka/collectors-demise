@@ -356,6 +356,24 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '3.1',
+    date: '2026-12-23',
+    title: 'Grade Forge',
+    intro: 'Stop waiting for lucky pulls: forge your best copies up to Pristine 100.',
+    groups: [
+      [
+        'Grade Forge',
+        [
+          'A new page in the menu. Pick a card and pay coins plus one duplicate of it to try to raise its grade.',
+          'Low grades climb fast (+1 to +3 a try). The closer you get to 100, the lower the chance.',
+          'A miss can also lower the grade, so every try is a risk.',
+          'Cards with a duplicate show an Upgrade button in their card details too.',
+        ],
+      ],
+      ['New badge', ['Forgemaster: upgrade a card in the Grade Forge for the first time.']],
+    ],
+  },
+  {
     v: '3.0.2',
     date: '2026-12-23',
     title: 'Perfect-set badges',

@@ -30,6 +30,11 @@ const MENU = [
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 7v10M9 9.5c0-1 1.3-1.5 3-1.5s3 .7 3 2-1.3 1.7-3 2-3 .8-3 2 1.3 2 3 2 3-.5 3-1.5"/></svg>',
   ],
   [
+    'forge',
+    'Grade Forge',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11l5-3v4l-4 2v2H8v-2c-2 0-4-1-4-3z"/><path d="M9 15l-1 5M15 15l1 5M6 20h12"/></svg>',
+  ],
+  [
     'lb',
     'Leaderboards',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg>',
@@ -445,6 +450,7 @@ function render(anim) {
       duel: vDuel,
       quests: vQuests,
       market: vMarket,
+      forge: vForge,
       profile: vProfile,
       settings: vSettings,
       lb: vLb,
@@ -480,6 +486,7 @@ function detail(id) {
     b = cs[0];
   modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g)}</div></div><div><span class="mute">${SETS[c.set].n} ${cno(c)} · ${E.n} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
   <div class="slab"><span>Grade ${b.g}</span><span>${tier(b.g)}</span></div>
+  ${cs.length > 1 && b.g < 100 ? `<button class="upbtn" data-a="upfrom" data-v="${id}">Upgrade in the Grade Forge · ${Math.round(upChance(b.g) * 100)}%</button>` : ''}
   <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span><span>Duel power</span><span>${RP[c.ri] + Math.round(b.g / 10)} + surge</span><span>Beats in duels</span><span>${EL[BEATS[c.el]].n}</span><span>Score contribution</span><span>${fmt(RAR[c.ri].pts * SETS[c.set].pts * (0.4 + (0.6 * b.g) / 100))}</span></div>
   <p class="flv">${c.fl}</p><b>Your copies (${cs.length})</b>
   <div class="cps">${cs.map((x, i) => `<div class="cp"><span>Grade <b>${x.g}</b> · ${tier(x.g)}</span>${i === 0 ? '<span class="chip" style="min-height:30px">Kept in binder</span>' : `<button data-a="sellc" data-v="${id}:${x.u}">Sell · ${fmt(value(c, x.g))}</button>`}</div>`).join('')}</div></div></div>`);

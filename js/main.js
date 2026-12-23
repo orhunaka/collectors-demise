@@ -206,6 +206,16 @@ const A = {
   trsend: () => sendTrade(),
   trok: v => acceptTrade(v),
   trno: v => friendAct('cd_trade_remove', { p_id: +v }, () => 'Trade offer closed'),
+  upsel: v => upPick(v),
+  upgo: () => upGo(),
+  upfrom: v => {
+    closeModal();
+    view = 'forge';
+    UP.sel = +v;
+    UP.last = null;
+    render(true);
+    window.scrollTo(0, 0);
+  },
   gfdeal: () => gfDeal(),
   gfhit: () => gfHit(),
   gfstand: () => gfStand(),

@@ -366,7 +366,7 @@ create or replace function game.friend_count(u uuid) returns int language sql st
 --   set0/1/2  completed Genesis / Eclipse / Requiem (all 50 cards at once)
 --   perf0/1/2  every card of Genesis / Eclipse / Requiem at Pristine 100 (adds a big score bonus, see game.perf_bonus)
 --   duel  fought a duel · switch  used Card Switcher · flip  flipped a coin · bm  finished a binder · gf  played Grim Fifty
---   friend  made a friend · trade  completed a trade
+--   friend  made a friend · trade  completed a trade · upg  used the Grade Forge
 alter table game.players add column if not exists badges jsonb not null default '{}';
 
 create or replace function game.award_badges(u uuid) returns void language plpgsql set search_path = '' as $$
@@ -392,7 +392,8 @@ begin
       ('duel', coalesce((pl.stats ->> 'w')::int, 0) + coalesce((pl.stats ->> 'l')::int, 0) + coalesce((pl.stats ->> 'd')::int, 0)),
       ('switch', coalesce((pl.stats ->> 'sw')::int, 0)), ('flip', coalesce((pl.stats ->> 'cf')::int, 0)),
       ('bm', coalesce((pl.stats ->> 'bm')::int, 0)), ('gf', coalesce((pl.stats ->> 'gf')::int, 0)),
-      ('trade', coalesce((pl.stats ->> 'tr')::int, 0)), ('friend', game.friend_count(u))) x(k, n)
+      ('trade', coalesce((pl.stats ->> 'tr')::int, 0)), ('upg', coalesce((pl.stats ->> 'up')::int, 0)),
+      ('friend', game.friend_count(u))) x(k, n)
     where x.n > 0 and not pl.badges ? x.k loop
     v_new := v_new || jsonb_build_object(k, v_now);
   end loop;
@@ -1558,6 +1559,44 @@ begin
   perform game.stat_add(u, 'csw', 1);
   if v_ok then insert into game.creator_cards (user_id, design_id) values (u, v_win); end if;
   return jsonb_build_object('won', v_ok, 'chance', round(v_chance * 100, 1), 'state', game.state(u)) || jsonb_build_object('creators', public.cd_creators());
+end $$;
+
+-- ---------- grade upgrading (Grade Forge) ----------
+-- Upgrade the best copy of a card: costs coins plus one duplicate of the same card (the lowest-grade one).
+-- Success raises the grade; a miss can also lower it. The game shows the same odds (js/upgrade.js).
+create or replace function game.up_chance(g int) returns numeric language sql immutable set search_path = '' as $$
+  select case when g >= 99 then 0.10 when g >= 95 then 0.20 when g >= 90 then 0.30
+              when g >= 80 then 0.45 when g >= 70 then 0.60 else 0.75 end::numeric $$;
+create or replace function game.up_cost(p_card int, g int) returns int language sql stable set search_path = '' as $$
+  select greatest(25, round(game.value(p_card, g) * 0.4))::int $$;
+
+create or replace function public.cd_upgrade(p_card int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; b game.copies; d game.copies; v_cost int; v_g int; v_n int; v_out text;
+begin
+  pl := game.lock_player(u);
+  select * into b from game.copies where user_id = u and card_id = p_card order by grade desc, id asc limit 1;
+  if not found then raise exception 'You do not own this card yet.'; end if;
+  if b.grade >= 100 then raise exception 'This card is already Pristine 100.'; end if;
+  select * into d from game.copies where user_id = u and card_id = p_card and id <> b.id order by grade asc, id asc limit 1;
+  if not found then raise exception 'You need a duplicate of this card to upgrade it.'; end if;
+  v_cost := game.up_cost(p_card, b.grade);
+  if pl.coins < v_cost then raise exception 'You need % coins for this upgrade.', v_cost; end if;
+  delete from game.copies where id = d.id;
+  update game.players set coins = coins - v_cost where user_id = u;
+  if random() < game.up_chance(b.grade) then
+    v_n := case when b.grade < 80 then 1 + floor(random() * 3) when b.grade < 90 then 1 + floor(random() * 2) else 1 end;
+    v_g := least(100, b.grade + v_n); v_out := 'up';
+  elsif random() < 0.4 then
+    v_n := case when b.grade < 90 then 1 + floor(random() * 2) else 1 end;
+    v_g := greatest(1, b.grade - v_n); v_out := 'drop';
+  else
+    v_g := b.grade; v_out := 'same';
+  end if;
+  if v_g <> b.grade then update game.copies set grade = v_g where id = b.id; end if;
+  perform game.stat_add(u, 'up', 1);
+  if v_out = 'up' then perform game.stat_add(u, 'upOk', 1); end if;
+  return jsonb_build_object('out', v_out, 'from', b.grade, 'to', v_g, 'cost', v_cost, 'state', game.state(u));
 end $$;
 
 -- ---------- permissions ----------

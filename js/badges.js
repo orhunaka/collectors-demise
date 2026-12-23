@@ -15,6 +15,7 @@ const BADGE_ICONS = {
   wcreator:
     '<path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   perf: '<path d="M6 3h12l3 5-9 13L3 8z"/><path d="M3 8h18M9 3l3 5 3-5M12 8v13M7.5 8L12 21l4.5-13"/>',
+  upg: '<path d="M4 10h11l5-3v4l-4 2v2H8v-2c-2 0-4-1-4-3z"/><path d="M9 15l-1 5M15 15l1 5M6 20h12"/>',
   trade: '<path d="M3 9l4-4 4 4M7 5v10M21 15l-4 4-4-4M17 19V9"/>',
 };
 // Score bonus for each perfect-set badge, times the set's weight (the server uses the same number)
@@ -35,6 +36,7 @@ const BADGES = [
   ['flip', 'Coinflipper', 'Flipped the coin', '#ffd84a', 'flip'],
   ['bm', 'Binder Maker', 'Finished a binder in Binder Maker', '#5fd38e', 'bm'],
   ['gf', 'Grim Fifty', 'Played a hand of Grim Fifty', '#ff6b7a', 'gf'],
+  ['upg', 'Forgemaster', 'Upgraded a card in the Grade Forge', '#ff9d3d', 'upg'],
   ['friend', 'Friendly', 'Made a friend', '#4fd6ff', 'friend'],
   ['trade', 'Trader', 'Completed a trade with a friend', '#ff5c93', 'trade'],
   [
@@ -116,6 +118,7 @@ function awardLocal() {
     flip: (st.cf || 0) > 0,
     bm: (st.bm || 0) > 0,
     gf: (st.gf || 0) > 0,
+    upg: (st.up || 0) > 0,
   };
   SETS.forEach((_, si) => {
     earned['set' + si] = uniqIn(si) >= setCards(si).length;
