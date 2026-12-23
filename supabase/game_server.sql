@@ -198,9 +198,17 @@ end $$;
 create or replace function game.dbl(rw jsonb) returns jsonb language sql immutable set search_path = '' as $$
   select coalesce(jsonb_object_agg(key, (value::int) * 2), '{}') from jsonb_each_text(rw) $$;
 
+-- Rewarded ads (website only for now): each one a player watches counts against a daily limit of 10.
+-- The game calls the reward functions only after the ad network reports the ad as watched.
 create or replace function game.use_ad(u uuid) returns void language plpgsql set search_path = '' as $$
+declare pl game.players;
 begin
-  raise exception 'Ads are no longer available.';
+  select * into pl from game.players where user_id = u;
+  if pl.ads_day = current_date and pl.ads_n >= 10 then
+    raise exception 'You''ve watched all 10 reward ads for today. More tomorrow!'; end if;
+  update game.players
+     set ads_n = case when ads_day = current_date then ads_n + 1 else 1 end, ads_day = current_date
+   where user_id = u;
 end $$;
 
 create or replace function game.new_quest(u uuid, p_slot int) returns void language plpgsql set search_path = '' as $$
@@ -1902,6 +1910,18 @@ end $$;
 revoke all on function public.cd_delete_account(text) from public, anon;
 grant execute on function public.cd_delete_account(text) to authenticated;
 
+-- Watch a rewarded ad to get the free pack right away instead of waiting for its timer
+create or replace function public.cd_ad_free_pack() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players;
+begin
+  pl := game.lock_player(u);
+  if now() >= pl.free_at then raise exception 'Your free pack is already ready.'; end if;
+  perform game.use_ad(u);
+  update game.players set free_at = now() where user_id = u;
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
 -- ---------- Gametester badge during early access ----------
 -- Every new player gets the Gametester badge while the game is in early access.
 -- At full launch, make game.tester_open() return false: new players stop getting it, everyone keeps theirs.
@@ -1939,3 +1959,6 @@ grant execute on function public.cd_blocks() to authenticated;
 grant execute on function public.cd_unblock(text) to authenticated;
 revoke all on function game.blocked(uuid, uuid) from public;
 revoke all on function game.chat_visible(game.chat, uuid) from public;
+
+revoke all on function public.cd_ad_free_pack() from public, anon;
+grant execute on function public.cd_ad_free_pack() to authenticated;

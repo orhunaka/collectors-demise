@@ -225,7 +225,7 @@ function freeHTML() {
         : '';
   return left <= 0
     ? `<div><h3>Free ${name} ready</h3><span class="mute">A new one arrives every 10 minutes.${why}</span></div><button class="pri" data-a="free">Claim free pack</button>`
-    : `<div><h3>Next free pack</h3><span class="mute">A free ${name} arrives every 10 minutes.${why}</span></div><span class="pill" id="freeT">${tm(left)}</span>`;
+    : `<div><h3>Next free pack</h3><span class="mute">A free ${name} arrives every 10 minutes.${why}</span></div><div class="frees">${canAd() ? '<button class="adbtn" data-a="adfree"><span class="adplay">▶</span> Get it now</button>' : ''}<span class="pill" id="freeT">${tm(left)}</span></div>`;
 }
 const tm = ms => {
   const s = Math.ceil(ms / 1000);

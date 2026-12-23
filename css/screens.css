@@ -2189,3 +2189,30 @@ button.danger {
   line-height: 1.4;
   margin: 2px 0 4px;
 }
+
+/* Rewarded ads */
+.adbtn {
+  border-color: rgba(255, 207, 74, 0.55);
+}
+.adbtn.pri {
+  color: #120c1c;
+}
+.adplay {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: #ffcf4a;
+  color: #120c1c;
+  font-size: 10px;
+  vertical-align: -3px;
+}
+.frees {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}

@@ -104,12 +104,14 @@ const A = {
     if (!q || q.p < q.n) return;
     if (ONLINE()) {
       if (BUSY) return;
-      b.closest('.q').classList.add('pop');
-      burst(b, '#ffcf4a', 12);
-      const res = await act('cd_claim_quest', { p_slot: q.slot, p_ad: false });
-      render();
-      if (res) toast('Reward: ' + rwTxt(res.reward));
-      return;
+      return claimChoice('Quest complete', q.rw, async ad => {
+        const el = $$('.q')[v];
+        el && el.classList.add('pop');
+        burst(b, '#ffcf4a', 12);
+        const res = await act('cd_claim_quest', { p_slot: q.slot, p_ad: ad });
+        render();
+        if (res) toast('Reward: ' + rwTxt(res.reward));
+      });
     }
     b.closest('.q').classList.add('pop');
     burst(b, '#ffcf4a', 12);
@@ -143,15 +145,16 @@ const A = {
       m = MS.find(x => x.n === n),
       k = pre(si) + 'm' + n;
     if (!m || uniqIn(si) < n || S.claimed.includes(k)) return;
+    if (ONLINE())
+      return claimChoice(`${n} cards collected`, msRw(m, si), async ad => {
+        burst(b, '#ffcf4a', 18);
+        const res = await act('cd_claim_milestone', { p_set: si, p_n: n, p_ad: ad });
+        if (res) {
+          render();
+          toast('Milestone: ' + rwTxt(res.reward));
+        }
+      });
     burst(b, '#ffcf4a', 18);
-    if (ONLINE()) {
-      const res = await act('cd_claim_milestone', { p_set: si, p_n: n, p_ad: false });
-      if (res) {
-        render();
-        toast('Milestone: ' + rwTxt(res.reward));
-      }
-      return;
-    }
     S.claimed.push(k);
     const rw = msRw(m, si);
     give(rw);
@@ -166,15 +169,16 @@ const A = {
       si = +s,
       key = pre(si) + 'e' + k;
     if (!setDone(si, k) || S.claimed.includes(key)) return;
+    if (ONLINE())
+      return claimChoice(`${EL[k].n} set complete`, setRw(si), async ad => {
+        burst(b, EL[k].c1, 18);
+        const res = await act('cd_claim_element_set', { p_set: si, p_el: k, p_ad: ad });
+        if (res) {
+          render();
+          toast(`${EL[k].n} set complete: ${rwTxt(res.reward)}`);
+        }
+      });
     burst(b, EL[k].c1, 18);
-    if (ONLINE()) {
-      const res = await act('cd_claim_element_set', { p_set: si, p_el: k, p_ad: false });
-      if (res) {
-        render();
-        toast(`${EL[k].n} set complete: ${rwTxt(res.reward)}`);
-      }
-      return;
-    }
     S.claimed.push(key);
     const rw = setRw(si);
     give(rw);
@@ -212,6 +216,17 @@ const A = {
     render();
   },
   ascgo: () => ascGo(),
+  adclaim: v => adClaim(v),
+  adfree: () => adFreePack(),
+  adduel: async () => {
+    if (!D || D.out !== 'win' || D.adDone || !(await showRewardAd('double_duel'))) return;
+    const res = await act('cd_duel_ad_bonus');
+    if (res) {
+      D.adDone = true;
+      render();
+      toast('Doubled: ' + rwTxt(res.reward));
+    }
+  },
   chatroom: v => chatOpen(v),
   delaccask: () => deleteAccountModal(),
   chatmenu: v => chatMenu(v),
