@@ -250,7 +250,8 @@ function vMarket() {
   const d = dupes(),
     tot = d.reduce((s, x) => s + value(x.c, x.x.g), 0),
     low = d.filter(x => x.c.ri <= 1),
-    lt = low.reduce((s, x) => s + value(x.c, x.x.g), 0);
+    lt = low.reduce((s, x) => s + value(x.c, x.x.g), 0),
+    pg = mkPage(d.length);
   return `<div class="vh"><h2>Market</h2><span class="mute">Your best copy of each card is always kept.</span></div>
   <div class="panel sum"><div class="big">${d.length}<small> duplicates · ${fmt(tot)} coins</small></div>
   <button data-a="sellcu" ${low.length ? '' : 'disabled'}>Sell Common & Uncommon (${fmt(lt)})</button><button class="gold" data-a="sellall" ${d.length ? '' : 'disabled'}>Sell all duplicates</button></div>
@@ -259,7 +260,29 @@ function vMarket() {
   )
     .map(st => `${st.n} cards sell for ${st.mult}×`)
     .join(', ')}. If you pull a better copy, your old best becomes a duplicate.</p>
-  <div class="rows">${d.map(({ c, x }, i) => `<div class="row" style="--i:${Math.min(i, 20)}">${thumb(c)}<div><b>${c.name}</b><small>${SETS[c.set].n} · ${RAR[c.ri].n} · Grade ${x.g} ${tier(x.g)}</small></div><span class="v"><span class="coin"></span>${fmt(value(c, x.g))}</span><button data-a="sellc" data-v="${c.id}:${x.u}">Sell</button></div>`).join('') || '<div class="panel mute">No duplicates yet. Open packs and extra copies will show up here.</div>'}</div>`;
+  ${pg.html}<div class="rows">${
+    d
+      .slice(pg.from, pg.to)
+      .map(
+        ({ c, x }, i) =>
+          `<div class="row" style="--i:${Math.min(i, 20)}">${thumb(c)}<div><b>${c.name}</b><small>${SETS[c.set].n} · ${RAR[c.ri].n} · Grade ${x.g} ${tier(x.g)}</small></div><span class="v"><span class="coin"></span>${fmt(value(c, x.g))}</span><button data-a="sellc" data-v="${c.id}:${x.u}">Sell</button></div>`,
+      )
+      .join('') ||
+    '<div class="panel mute">No duplicates yet. Open packs and extra copies will show up here.</div>'
+  }</div>${pg.html}`;
+}
+
+const MK = { pg: 0, per: 50 };
+function mkPage(n) {
+  const pages = Math.max(1, Math.ceil(n / MK.per));
+  MK.pg = Math.min(Math.max(0, MK.pg), pages - 1);
+  const from = MK.pg * MK.per,
+    to = Math.min(n, from + MK.per);
+  const html =
+    pages > 1
+      ? `<div class="pager"><button data-a="mkpg" data-v="${MK.pg - 1}" ${MK.pg ? '' : 'disabled'}>‹ Prev</button><span class="mute">Page ${MK.pg + 1} of ${pages} · ${fmt(from + 1)}–${fmt(to)} of ${fmt(n)}</span><button data-a="mkpg" data-v="${MK.pg + 1}" ${MK.pg < pages - 1 ? '' : 'disabled'}>Next ›</button></div>`
+      : '';
+  return { from, to, html };
 }
 
 function incomeHTML() {

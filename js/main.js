@@ -78,11 +78,17 @@ const A = {
       setTimeout(go, 300);
     } else go();
   },
+  mkpg: v => {
+    MK.pg = +v;
+    render();
+    $('.pager')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  },
   sellall: () => {
     const d = dupes();
     if (d.length)
       outAll('.row', async () => {
         await sell(d);
+        MK.pg = 0;
         render();
       });
   },

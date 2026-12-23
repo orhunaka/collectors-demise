@@ -356,6 +356,20 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '3.0.1',
+    date: '2026-12-23',
+    title: 'Hotfix: Market pages',
+    intro: 'The Market now loads quickly, however many duplicates you have.',
+    groups: [
+      [
+        'Fixes',
+        [
+          'Duplicates in the Market are split into pages of 50, with Prev and Next buttons above and below the list.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '3.0',
     date: '2026-12-23',
     title: "Creator's Dashboard",
