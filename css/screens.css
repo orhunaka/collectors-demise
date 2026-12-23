@@ -2094,3 +2094,75 @@ button.trmini::after {
     min-height: 320px;
   }
 }
+
+/* Delete account */
+.dellnk {
+  display: block;
+  margin-top: 14px;
+  color: #ff8a9c;
+  font-size: 14px;
+}
+.delacc h2 {
+  margin-top: 0;
+}
+.delacc ul {
+  margin: 6px 0 12px;
+  padding-left: 20px;
+}
+.delacc input {
+  width: 100%;
+  box-sizing: border-box;
+  letter-spacing: 0.12em;
+}
+button.danger {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #fff;
+}
+/* Vibration switch (iOS app) */
+.tgl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  font-weight: 700;
+}
+.tgl small {
+  display: block;
+  font-weight: 400;
+  font-size: 13px;
+}
+.tgl input {
+  width: 22px;
+  height: 22px;
+  accent-color: #b8a4ff;
+}
+/* Offline screen */
+.offline {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(10, 6, 18, 0.88);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.offline.hide {
+  display: none;
+}
+.offbox {
+  max-width: 360px;
+  text-align: center;
+}
+.offbox svg {
+  width: 54px;
+  height: 54px;
+  color: #b8a4ff;
+}
+.offbox h3 {
+  margin: 10px 0 6px;
+  font-size: 24px;
+}

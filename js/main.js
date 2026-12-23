@@ -213,6 +213,15 @@ const A = {
   },
   ascgo: () => ascGo(),
   chatroom: v => chatOpen(v),
+  delaccask: () => deleteAccountModal(),
+  delacc: () => deleteAccount(),
+  retryonline: () => {
+    if (navigator.onLine) {
+      showOffline(false);
+      if (ONLINE()) refresh();
+    } else toast('Still offline. Check your connection.');
+  },
+  haptics: (v, el) => setHaptics(el.checked),
   chatsend: () => chatSend(),
   chatdel: v => chatDelete(v),
   upsel: v => upPick(v),

@@ -1824,6 +1824,21 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- ---------- delete account ----------
+-- Removes the player's login and, through the cascades on game.players, every bit of their game data
+-- (cards, friends, trades, chat, designs...). The game deletes their uploaded images through Storage first.
+create or replace function public.cd_delete_account(p_confirm text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me();
+begin
+  if p_confirm is distinct from 'DELETE' then raise exception 'Type DELETE to confirm.'; end if;
+  delete from game.admins where user_id = u;
+  delete from auth.users where id = u;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.cd_delete_account(text) from public, anon;
+grant execute on function public.cd_delete_account(text) to authenticated;
+
 -- ---------- Gametester badge during early access ----------
 -- Every new player gets the Gametester badge while the game is in early access.
 -- At full launch, make game.tester_open() return false: new players stop getting it, everyone keeps theirs.
