@@ -1715,3 +1715,9 @@ button.dgslot.pc:not(:disabled):hover .card {
 .dgamb.guard {
   color: #ff7a8a;
 }
+.dggrw {
+  color: var(--acc);
+  font-weight: 700;
+  font-size: 14px;
+  margin: 4px auto 0 !important;
+}

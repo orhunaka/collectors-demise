@@ -1977,9 +1977,37 @@ end $$;
 create or replace function game.dg_depth(u uuid, d game.dungeon) returns void language sql set search_path = '' as $$
   update game.players set dg_best = greatest(dg_best, d.tier * 10 + d.floor) where user_id = u $$;
 
+-- A shrine's blessing, applied to the run; returns what happened
+create or replace function game.dg_shrine(u uuid) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare v_kind text := (array['heal','might','el'])[1 + floor(random() * 3)::int]; v_el text;
+begin
+  if v_kind = 'heal' then
+    update game.dungeon set party = (select jsonb_agg(case when (x ->> 'hp')::int > 0 then x || jsonb_build_object('hp', x -> 'mx') else x end order by i)
+                                       from jsonb_array_elements(party) with ordinality t(x, i)) where user_id = u;
+  elsif v_kind = 'might' then
+    update game.dungeon set buff = buff + 3 where user_id = u;
+  else
+    select game.dg_el(x) into v_el from game.dungeon d, jsonb_array_elements(d.party) x where d.user_id = u order by random() limit 1;
+    update game.dungeon set ebuf = jsonb_set(ebuf, array[v_el], to_jsonb(coalesce((ebuf ->> v_el)::int, 0) + 8)) where user_id = u;
+  end if;
+  return jsonb_build_object('node', 's', 'kind', v_kind, 'el', v_el);
+end $$;
+-- A random event for this floor: a chest, an altar or a healer (who charges by depth)
+create or replace function game.dg_event_pick(d game.dungeon) returns jsonb language plpgsql volatile set search_path = '' as $$
+declare v_kind text := (array['chest','altar','merchant'])[1 + floor(random() * 3)::int];
+begin
+  return jsonb_build_object('node', 'e', 'kind', v_kind,
+    'cost', case when v_kind = 'merchant' then round(20 * d.floor * game.dg_mult(d.tier))::int end);
+end $$;
+-- 30% of treasure, shrines and events are guarded: monsters first, and the reward comes with the win
+create or replace function game.dg_ambush(u uuid, d game.dungeon, p_after text, p_trw jsonb) returns void language sql set search_path = '' as $$
+  update game.dungeon set phase = 'fight', foes = game.dg_foes(d.floor, d.tier),
+         info = jsonb_build_object('node', 'm', 'ambush', true, 'after', p_after) || case when p_trw is null then '{}'::jsonb else jsonb_build_object('trw', p_trw) end
+   where user_id = u $$;
+
 create or replace function public.cd_dg_go(p_opt int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; d game.dungeon; k text; v_rw jsonb; v_kind text; v_el text; v_cost int;
+declare u uuid := game.me(); pl game.players; d game.dungeon; k text; v_rw jsonb; v_info jsonb;
 begin
   pl := game.lock_player(u);
   d := game.dg_lock(u, 'path');
@@ -1991,33 +2019,22 @@ begin
   elsif k = 't' then
     v_rw := jsonb_build_object('c', round((30 + 10 * d.floor) * game.dg_mult(d.tier))::int);
     if random() < 0.15 then v_rw := v_rw || jsonb_build_object((array['basic','premium','elite'])[least(d.tier, 2) + 1], 1); end if;
-    -- 30% of treasure is guarded: beat the monsters first, and the treasure comes with the win
     if random() < 0.3 then
-      update game.dungeon set phase = 'fight', foes = game.dg_foes(d.floor, d.tier),
-             info = jsonb_build_object('node', 'm', 'ambush', true, 'trw', v_rw) where user_id = u;
+      perform game.dg_ambush(u, d, 't', v_rw);
       return jsonb_build_object('state', game.state(u));
     end if;
     perform game.give(u, v_rw);
     update game.dungeon set phase = 'rest', loot = game.dg_sum(loot, v_rw), info = jsonb_build_object('node', 't', 'rw', v_rw)
      where user_id = u;
     perform game.dg_depth(u, d);
+  elsif random() < 0.3 then
+    perform game.dg_ambush(u, d, k, null);
   elsif k = 's' then
-    v_kind := (array['heal','might','el'])[1 + floor(random() * 3)::int];
-    if v_kind = 'heal' then
-      update game.dungeon set party = (select jsonb_agg(case when (x ->> 'hp')::int > 0 then x || jsonb_build_object('hp', x -> 'mx') else x end order by i)
-                                         from jsonb_array_elements(party) with ordinality t(x, i)) where user_id = u;
-    elsif v_kind = 'might' then
-      update game.dungeon set buff = buff + 3 where user_id = u;
-    else
-      select game.dg_el(x) into v_el from jsonb_array_elements(d.party) x order by random() limit 1;
-      update game.dungeon set ebuf = jsonb_set(ebuf, array[v_el], to_jsonb(coalesce((ebuf ->> v_el)::int, 0) + 8)) where user_id = u;
-    end if;
-    update game.dungeon set phase = 'rest', info = jsonb_build_object('node', 's', 'kind', v_kind, 'el', v_el) where user_id = u;
+    v_info := game.dg_shrine(u);
+    update game.dungeon set phase = 'rest', info = v_info where user_id = u;
     perform game.dg_depth(u, d);
   else
-    v_kind := (array['chest','altar','merchant'])[1 + floor(random() * 3)::int];
-    v_cost := case when v_kind = 'merchant' then round(20 * d.floor * game.dg_mult(d.tier))::int end;
-    update game.dungeon set phase = 'event', info = jsonb_build_object('node', 'e', 'kind', v_kind, 'cost', v_cost) where user_id = u;
+    update game.dungeon set phase = 'event', info = game.dg_event_pick(d) where user_id = u;
   end if;
   return jsonb_build_object('state', game.state(u));
 end $$;
@@ -2099,7 +2116,7 @@ create or replace function public.cd_dg_attack(p_slot int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; d game.dungeon; c jsonb; f jsonb; v_cel text; v_fel text;
   v_base int; v_adv int; v_bf int; v_sg int; v_pp int; v_fadv int; v_fsg int; v_fp int; v_d int;
-  v_df int := 0; v_dc int := 0; v_ward boolean := false; v_thorn boolean := false; v_kill boolean := false; v_rw jsonb; v_clash jsonb;
+  v_df int := 0; v_dc int := 0; v_ward boolean := false; v_thorn boolean := false; v_kill boolean := false; v_rw jsonb; v_clash jsonb; v_info jsonb;
 begin
   pl := game.lock_player(u);
   d := game.dg_lock(u, 'fight');
@@ -2153,7 +2170,14 @@ begin
       perform game.give(u, v_rw);
       update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, loot = game.dg_sum(loot, v_rw),
              phase = 'rest', info = d.info || jsonb_build_object('rw', v_rw) where user_id = u;
-      perform game.dg_depth(u, d);
+      -- a guarded shrine blesses you now; a guarded event begins now
+      if d.info ->> 'after' = 's' then
+        v_info := game.dg_shrine(u) || jsonb_build_object('rw', v_rw, 'guarded', true);
+        update game.dungeon set info = v_info where user_id = u;
+      elsif d.info ->> 'after' = 'e' then
+        update game.dungeon set phase = 'event', info = game.dg_event_pick(d) || jsonb_build_object('grw', v_rw) where user_id = u;
+      end if;
+      if d.info ->> 'after' is distinct from 'e' then perform game.dg_depth(u, d); end if;
     end if;
   elsif game.dg_alive(d.party) = 0 then
     update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, phase = 'end', out = 'fall' where user_id = u;
