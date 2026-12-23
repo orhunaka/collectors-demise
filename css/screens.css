@@ -517,7 +517,7 @@
   line-height: 1.6;
 }
 
-/* Each major version has its own color: v1.x purple, v2.x gold */
+/* Each major version has its own color: v1.x purple, v2.x gold, v3.x teal */
 .uera {
   display: flex;
   align-items: center;
@@ -572,6 +572,33 @@
 }
 .upd.v2 li::marker {
   color: var(--gold);
+}
+.uera.v3 {
+  color: #3fe0c0;
+}
+.upd.v3 {
+  border-color: rgba(63, 224, 192, 0.55);
+  border-left: 3px solid #3fe0c0;
+  background:
+    radial-gradient(600px 220px at 0% 0%, rgba(63, 224, 192, 0.14), transparent 70%),
+    linear-gradient(180deg, #102a28, var(--pan) 70%);
+  box-shadow:
+    0 0 0 1px rgba(63, 224, 192, 0.12),
+    0 14px 40px rgba(63, 224, 192, 0.08);
+}
+.upd.v3 .uver {
+  background: linear-gradient(135deg, #b8fff0, #3fe0c0 55%, #1a9c84);
+  border-color: transparent;
+  color: #032a22;
+}
+.upd.v3 h3 {
+  color: #b8fff0;
+}
+.upd.v3 h4 {
+  color: #3fe0c0;
+}
+.upd.v3 li::marker {
+  color: #3fe0c0;
 }
 
 /* Coin income: Profile panel and Pack Shop note */
@@ -1222,5 +1249,187 @@ button.trmini::after {
   .bdg.holo,
   .bdname {
     animation: none;
+  }
+}
+
+/* Creator's Dashboard */
+.ccard {
+  --rc: #c18bff;
+  --c1: #c18bff;
+  --c2: #2a1a40;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(165deg, #2a1a40, #0b0812 90%) padding-box,
+    linear-gradient(135deg, #ffcf4a, #ff5c93, #c18bff, #4fd6ff) border-box;
+}
+.ccard .cart img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ccard .cempty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font:
+    700 8cqw 'Nunito Sans',
+    sans-serif;
+  color: #ffffff66;
+}
+.ccard .crr,
+.ccard .cg {
+  color: #ffffffaa;
+}
+.ccard .cg {
+  padding: 0 4cqw;
+  border-radius: 99px;
+  background: #ffffff1a;
+}
+.crhow {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.crhow > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.crhow p {
+  margin: 0;
+  font-size: 14px;
+}
+.crnew,
+.crwin {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 14px;
+}
+.crwin {
+  border-color: rgba(255, 207, 74, 0.55);
+  background: radial-gradient(500px 240px at 15% 30%, rgba(255, 207, 74, 0.14), transparent 70%), var(--pan);
+}
+.crform h3,
+.crwininfo h3 {
+  margin: 0 0 10px;
+  font-size: 22px;
+}
+.crcrown {
+  font-weight: 800;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+.crfile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.crfile .pri {
+  flex: none;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: var(--acc);
+  color: #07211b;
+  font-weight: 800;
+  font-size: 15px;
+}
+#crname,
+#crcoins {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-weight: 700;
+  font-size: 17px;
+  margin-bottom: 10px;
+}
+.crdupes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 8px;
+  max-height: 230px;
+  overflow: auto;
+  margin: 6px 0 12px;
+  padding: 4px;
+}
+.crgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  gap: 16px 12px;
+  margin-bottom: 8px;
+}
+.crd {
+  display: grid;
+  gap: 6px;
+}
+.listin .crd {
+  animation: rise 0.4s both;
+  animation-delay: calc(min(var(--i), 12) * 40ms);
+}
+.crby {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  min-width: 0;
+}
+.crby span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crweek {
+  font-size: 12px;
+  color: var(--gold);
+  font-weight: 700;
+}
+.crtools {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.crup {
+  flex: 1;
+  min-height: 38px;
+  font-size: 16px;
+}
+.crup.on {
+  background: var(--acc);
+  color: #07211b;
+  border-color: transparent;
+}
+.crrep {
+  min-height: 38px;
+  padding: 0 12px;
+  color: var(--mute);
+}
+.crrep.arm {
+  background: var(--bad);
+  color: #fff;
+}
+@media (max-width: 760px) {
+  .crnew,
+  .crwin {
+    grid-template-columns: 1fr;
+  }
+  .crprev,
+  .crwincard {
+    max-width: 200px;
+    margin: 0 auto;
+  }
+  .crgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

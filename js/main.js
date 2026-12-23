@@ -204,6 +204,17 @@ const A = {
   gfhit: () => gfHit(),
   gfstand: () => gfStand(),
   gfquick: v => gfQuick(v),
+  crload: () => loadCreators(),
+  crsubmit: () => crSubmit(),
+  crvote: v => crVote(v),
+  crrep: v => crReport(v),
+  crdel: v => crDelete(v),
+  crrestore: v => crRestore(v),
+  crpick: v => {
+    CR.pick = v;
+    render();
+  },
+  crswitch: () => crSwitch(),
   testsnd: () => {
     sfx.swipe();
     setTimeout(() => sfx.chime(4), 250);
@@ -330,6 +341,8 @@ document.addEventListener('input', e => {
   if (e.target.dataset?.sw === 'coins') return swSlide(e.target.value);
   if (e.target.dataset?.cf === 'bet') return cfBet(e.target.value);
   if (e.target.dataset?.gf === 'bet') return gfBetInput(e.target.value);
+  if (e.target.dataset?.cr === 'name') return void (CR.name = e.target.value);
+  if (e.target.dataset?.cr === 'coins') return crCoinsInput(e.target.value);
   if (e.target.dataset?.fr === 'code') return void (FR.code = e.target.value);
   if (e.target.dataset?.tr) return tradeCoins(e.target.dataset.tr, e.target.value);
   const k = e.target.dataset?.vol;
@@ -345,6 +358,9 @@ document.addEventListener('change', e => {
     F[f] = e.target.value;
     render(true);
   }
+});
+document.addEventListener('change', e => {
+  if (e.target.matches && e.target.matches('[data-crfile]')) crPickFile(e.target);
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'frcode') {

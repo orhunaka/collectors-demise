@@ -356,6 +356,36 @@ const BOTS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '3.0',
+    date: '2026-12-23',
+    title: "Creator's Dashboard",
+    intro: 'Design your own card, vote for your favorites, and win the most loved design of the week.',
+    groups: [
+      [
+        "Creator's Dashboard",
+        [
+          'A new page in the menu, shared by every player. Upload a JPG or PNG and give it a name, and it becomes a card.',
+          'Creator cards show ~ for rarity and grade. One design per player each week.',
+          'Monday to Saturday, give a thumbs up to every design you like. No thumbs down.',
+          'Sunday is results day: no new designs or votes, and the design with the most thumbs up wins.',
+          'The winning creator gets the new Weekly Creator badge, and past winners go to the Hall of Fame.',
+        ],
+      ],
+      [
+        'Win the creator card',
+        [
+          "On Sundays, anyone can try to win the winning card with a Card Switcher on the Creator's Dashboard.",
+          'Trade in a duplicate plus coins: rarer duplicates and more coins give a better chance.',
+          'Won creator cards appear in your collection of creator cards on the dashboard.',
+        ],
+      ],
+      [
+        'Keeping it friendly',
+        ['Any player can report a design. A design reported by 3 players is hidden and reviewed.'],
+      ],
+    ],
+  },
+  {
     v: '2.0.2',
     date: '2026-12-22',
     title: 'Grim Fifty',

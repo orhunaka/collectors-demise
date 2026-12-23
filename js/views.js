@@ -35,6 +35,11 @@ const MENU = [
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg>',
   ],
   [
+    'create',
+    "Creator's Dashboard",
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5l5 5L9 20H4v-5z"/><path d="M12.5 6.5l5 5"/></svg>',
+  ],
+  [
     'friends',
     'Friends',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/></svg>',
@@ -421,12 +426,14 @@ function render(anim) {
       settings: vSettings,
       lb: vLb,
       friends: vFriends,
+      create: vCreate,
       updates: vUpdates,
     }[view] || vCol
   )();
   // opening these pages refreshes them in the background ('data' redraws after a load don't)
   if (view === 'lb' && anim === true) setTimeout(() => loadLb(), 0);
   if (view === 'friends' && anim === true && FR.data) setTimeout(() => loadFriends(), 0);
+  if (view === 'create' && anim === true && CR.data) setTimeout(() => loadCreators(), 0);
   // Opening a page slides it in ('anim'); data that arrives afterwards only slides in its rows ('listin').
   // Plain redraws (a coin tick, a refresh with no changes) don't animate at all.
   v.classList.remove('anim', 'listin');

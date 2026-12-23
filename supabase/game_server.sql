@@ -1335,6 +1335,217 @@ begin
   return jsonb_build_object('state', game.state(u));
 end $$;
 
+-- ---------- Creator's Dashboard (v3.0) ----------
+-- Players design their own card: an image (stored in the "creations" storage bucket) and a name.
+-- The week runs Monday to Sunday, Turkey time. Monday to Saturday: one design per player and thumbs up
+-- (one per design per player, never your own). Sunday: no submissions or voting; the design with the most
+-- thumbs up wins (ties go to the earlier design), its creator gets the Weekly Creator badge, and everyone can
+-- try to win that card through a Card Switcher on the dashboard. A design reported by 3 players is hidden
+-- until an admin restores or deletes it. Creator cards have no rarity or grade and don't count toward score.
+create table if not exists game.designs (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references game.players (user_id) on delete cascade,
+  week       date not null,
+  name       text not null check (length(name) between 1 and 24),
+  path       text not null,
+  hidden     boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (user_id, week));
+create table if not exists game.design_votes (
+  design_id bigint not null references game.designs (id) on delete cascade,
+  user_id   uuid not null references game.players (user_id) on delete cascade,
+  primary key (design_id, user_id));
+create table if not exists game.design_reports (
+  design_id bigint not null references game.designs (id) on delete cascade,
+  user_id   uuid not null references game.players (user_id) on delete cascade,
+  primary key (design_id, user_id));
+create table if not exists game.design_winners (
+  week      date primary key,
+  design_id bigint references game.designs (id) on delete set null);
+create table if not exists game.creator_cards (
+  user_id   uuid not null references game.players (user_id) on delete cascade,
+  design_id bigint not null references game.designs (id) on delete cascade,
+  at        timestamptz not null default now(),
+  primary key (user_id, design_id));
+create table if not exists game.admins (user_id uuid primary key);
+do $$
+declare t text;
+begin
+  foreach t in array array['designs','design_votes','design_reports','design_winners','creator_cards','admins'] loop
+    execute format('alter table game.%I enable row level security', t);
+    execute format('revoke all on game.%I from public', t);
+    if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on game.%I from anon', t); end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('revoke all on game.%I from authenticated', t); end if;
+  end loop;
+end $$;
+
+-- Turkey time: the week starts on Monday; Sunday is results day
+create or replace function game.cd_local() returns timestamp language sql stable set search_path = '' as $$
+  select now() at time zone 'Europe/Istanbul' $$;
+create or replace function game.cd_week() returns date language sql stable set search_path = '' as $$
+  select date_trunc('week', game.cd_local())::date $$;
+create or replace function game.cd_sunday() returns boolean language sql stable set search_path = '' as $$
+  select extract(isodow from game.cd_local()) = 7 $$;
+create or replace function game.is_admin(u uuid) returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from game.admins where user_id = u) $$;
+
+-- Picks the week's winner (once, on Sunday or later) and gives its creator the Weekly Creator badge
+create or replace function game.cd_finalize(p_week date) returns bigint language plpgsql set search_path = '' as $$
+declare v_id bigint; v_user uuid;
+begin
+  select design_id into v_id from game.design_winners where week = p_week;
+  if found then return v_id; end if;
+  if game.cd_local()::date < p_week + 6 then return null; end if;
+  select d.id, d.user_id into v_id, v_user from game.designs d
+   where d.week = p_week and not d.hidden
+   order by (select count(*) from game.design_votes v where v.design_id = d.id) desc, d.created_at, d.id limit 1;
+  insert into game.design_winners (week, design_id) values (p_week, v_id) on conflict do nothing;
+  if v_user is not null then
+    update game.players set badges = badges || jsonb_build_object('wcreator', (extract(epoch from now()) * 1000)::bigint),
+                            stats = jsonb_set(stats, '{cwins}', to_jsonb(coalesce((stats ->> 'cwins')::int, 0) + 1))
+     where user_id = v_user;
+  end if;
+  return v_id;
+end $$;
+
+create or replace function game.design_json(d game.designs, u uuid) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', d.id, 'name', d.name, 'path', d.path, 'week', d.week,
+    'by', (select name from game.players where user_id = d.user_id),
+    'votes', (select count(*) from game.design_votes where design_id = d.id),
+    'voted', exists (select 1 from game.design_votes where design_id = d.id and user_id = u),
+    'reported', exists (select 1 from game.design_reports where design_id = d.id and user_id = u),
+    'reports', case when game.is_admin(u) then (select count(*) from game.design_reports where design_id = d.id) end,
+    'mine', d.user_id = u, 'hidden', d.hidden) $$;
+
+-- Everything the dashboard shows
+create or replace function public.cd_creators() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_week date := game.cd_week(); v_sun boolean := game.cd_sunday(); v_win bigint;
+begin
+  if v_sun then v_win := game.cd_finalize(v_week); end if;
+  -- make sure last week's winner is settled too
+  perform game.cd_finalize(v_week - 7);
+  return jsonb_build_object(
+    'week', v_week, 'sunday', v_sun, 'admin', game.is_admin(u),
+    -- when the current phase ends (ms): Sunday 00:00 during the week, Monday 00:00 on Sunday
+    'endsAt', (extract(epoch from ((v_week + case when v_sun then 7 else 6 end)::timestamp at time zone 'Europe/Istanbul')) * 1000)::bigint,
+    'submitted', exists (select 1 from game.designs where user_id = u and week = v_week),
+    'designs', coalesce((select jsonb_agg(game.design_json(d, u) order by
+                   (select count(*) from game.design_votes v where v.design_id = d.id) desc, d.created_at)
+                 from game.designs d where d.week = v_week and (not d.hidden or d.user_id = u)), '[]'::jsonb),
+    'winner', (select game.design_json(d, u) from game.designs d where d.id = v_win),
+    'won', exists (select 1 from game.creator_cards where user_id = u and design_id = v_win),
+    'owned', coalesce((select jsonb_agg(game.design_json(d, u) || jsonb_build_object('at', (extract(epoch from c.at) * 1000)::bigint) order by c.at desc)
+                 from game.creator_cards c join game.designs d on d.id = c.design_id where c.user_id = u), '[]'::jsonb),
+    'hall', coalesce((select jsonb_agg(game.design_json(d, u) order by w.week desc)
+                 from (select * from game.design_winners order by week desc limit 8) w
+                 join game.designs d on d.id = w.design_id), '[]'::jsonb),
+    'review', case when game.is_admin(u) then coalesce((select jsonb_agg(game.design_json(d, u) order by d.created_at desc)
+                 from game.designs d where d.hidden), '[]'::jsonb) end);
+end $$;
+
+-- Submit this week's design: the image is already uploaded to the player's own folder in "creations"
+create or replace function public.cd_creator_submit(p_name text, p_path text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_name text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+begin
+  perform game.lock_player(u);
+  if game.cd_sunday() then raise exception 'Sunday is results day. Submissions open again on Monday.'; end if;
+  if length(v_name) < 1 or length(v_name) > 24 then raise exception 'Give your card a name of 1 to 24 characters.'; end if;
+  if p_path is null or p_path !~ ('^' || u::text || '/[A-Za-z0-9_.-]+\.(jpg|jpeg|png|webp)$') then
+    raise exception 'Upload an image first.'; end if;
+  if exists (select 1 from game.designs where user_id = u and week = game.cd_week()) then
+    raise exception 'You already submitted a design this week.'; end if;
+  insert into game.designs (user_id, week, name, path) values (u, game.cd_week(), v_name, p_path);
+  return public.cd_creators();
+end $$;
+
+-- Thumbs up (or take it back). Not on your own design, not on Sunday.
+create or replace function public.cd_creator_vote(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); d game.designs;
+begin
+  select * into d from game.designs where id = p_id;
+  if not found or d.hidden then raise exception 'That design is not available.'; end if;
+  if d.week <> game.cd_week() or game.cd_sunday() then raise exception 'Voting for this week is closed.'; end if;
+  if d.user_id = u then raise exception 'You can''t give a thumbs up to your own design.'; end if;
+  if exists (select 1 from game.design_votes where design_id = p_id and user_id = u) then
+    delete from game.design_votes where design_id = p_id and user_id = u;
+  else
+    insert into game.design_votes (design_id, user_id) values (p_id, u);
+  end if;
+  return public.cd_creators();
+end $$;
+
+-- Report a design. Three reports from different players hide it.
+create or replace function public.cd_creator_report(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); d game.designs;
+begin
+  select * into d from game.designs where id = p_id;
+  if not found then raise exception 'That design is not available.'; end if;
+  if d.user_id = u then raise exception 'You can''t report your own design.'; end if;
+  insert into game.design_reports (design_id, user_id) values (p_id, u) on conflict do nothing;
+  if (select count(*) from game.design_reports where design_id = p_id) >= 3 then
+    update game.designs set hidden = true where id = p_id;
+  end if;
+  return public.cd_creators();
+end $$;
+
+-- Delete your own design (during the week), or any design as admin
+create or replace function public.cd_creator_delete(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); d game.designs;
+begin
+  select * into d from game.designs where id = p_id;
+  if not found then raise exception 'That design is not available.'; end if;
+  if not game.is_admin(u) then
+    if d.user_id <> u then raise exception 'You can only delete your own design.'; end if;
+    if d.week <> game.cd_week() or game.cd_sunday() then raise exception 'This week''s results are in. The design can''t be deleted now.'; end if;
+  end if;
+  delete from game.designs where id = p_id;
+  return public.cd_creators();
+end $$;
+
+-- Admin: bring back a hidden design and clear its reports
+create or replace function public.cd_creator_restore(p_id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me();
+begin
+  if not game.is_admin(u) then raise exception 'Only admins can do that.'; end if;
+  update game.designs set hidden = false where id = p_id;
+  delete from game.design_reports where design_id = p_id;
+  return public.cd_creators();
+end $$;
+
+-- Sunday only: trade in a duplicate plus coins for a chance at the week's winning card.
+-- The chance grows with the coins (100 to 10,000) up to a cap set by the duplicate's rarity.
+create or replace function public.cd_creator_switch(p_copy bigint, p_coins int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_win bigint; v_card int; v_r int; v_best bigint; v_chance numeric; v_ok boolean;
+begin
+  pl := game.lock_player(u);
+  if not game.cd_sunday() then raise exception 'The winning card can only be won on Sunday.'; end if;
+  v_win := game.cd_finalize(game.cd_week());
+  if v_win is null then raise exception 'There is no winning design this week.'; end if;
+  if exists (select 1 from game.creator_cards where user_id = u and design_id = v_win) then
+    raise exception 'You already have this week''s creator card.'; end if;
+  if p_coins is null or p_coins < 100 or p_coins > 10000 then raise exception 'Add between 100 and 10,000 coins.'; end if;
+  if pl.coins < p_coins then raise exception 'Not enough coins.'; end if;
+  select c.card_id, k.rarity into v_card, v_r from game.copies c join game.cards k on k.id = c.card_id
+   where c.id = p_copy and c.user_id = u;
+  if not found then raise exception 'That card is not yours.'; end if;
+  select id into v_best from game.copies where user_id = u and card_id = v_card order by grade desc, id limit 1;
+  if v_best = p_copy then raise exception 'Use a duplicate: your best copy of each card is always kept.'; end if;
+  v_chance := (array[.2,.24,.28,.32,.38,.45])[v_r + 1] * p_coins / 10000.0;
+  v_ok := random() < v_chance;
+  delete from game.copies where id = p_copy;
+  update game.players set coins = coins - p_coins where user_id = u;
+  perform game.stat_add(u, 'csw', 1);
+  if v_ok then insert into game.creator_cards (user_id, design_id) values (u, v_win); end if;
+  return jsonb_build_object('won', v_ok, 'chance', round(v_chance * 100, 1), 'state', game.state(u)) || jsonb_build_object('creators', public.cd_creators());
+end $$;
+
 -- ---------- permissions ----------
 revoke all on all functions in schema game from public;
 do $$

@@ -12,6 +12,8 @@ const BADGE_ICONS = {
   bm: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 7h6M9 10h4"/>',
   friend:
     '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/>',
+  wcreator:
+    '<path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   trade: '<path d="M3 9l4-4 4 4M7 5v10M21 15l-4 4-4-4M17 19V9"/>',
 };
 // [id, name, how it's earned, color, icon]
@@ -27,6 +29,13 @@ const BADGES = [
   ['gf', 'Grim Fifty', 'Played a hand of Grim Fifty', '#ff6b7a', 'gf'],
   ['friend', 'Friendly', 'Made a friend', '#4fd6ff', 'friend'],
   ['trade', 'Trader', 'Completed a trade with a friend', '#ff5c93', 'trade'],
+  [
+    'wcreator',
+    'Weekly Creator',
+    "Made the most liked design of a week on the Creator's Dashboard",
+    '#ffd84a',
+    'wcreator',
+  ],
 ];
 const BADGE = Object.fromEntries(BADGES.map(b => [b[0], b]));
 // The badges that offline play can earn (friends, trades and Gametester need an account)
