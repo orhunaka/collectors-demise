@@ -4,6 +4,28 @@
 'use strict';
 
 const DG_TIERS = ['Normal', 'Nightmare', 'Abyss'];
+// Past Abyss the tiers never end: Abyss II, III, ...
+const ROMAN = n =>
+  [
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I'],
+  ].reduce((s, [v, l]) => {
+    while (n >= v) {
+      s += l;
+      n -= v;
+    }
+    return s;
+  }, '');
+const tierName = t => (t < 2 ? DG_TIERS[t] : t === 2 ? 'Abyss' : `Abyss ${ROMAN(t - 1)}`);
+// Party budget: a card costs its rarity + 1 (Common 1 ... Mythic 6), and each tier has a rarity ceiling
+const dgCost = x => dgCard(x).ri + 1;
+const dgBudget = t => (t === 0 ? 16 : t === 1 ? 21 : 26);
+const dgMaxR = t => (t === 0 ? 3 : t === 1 ? 4 : 5);
+const dgOff = t => (t <= 2 ? 17 * t : 34 + 2 * (t - 2));
+const dgMult = t => 1 + Math.min(t, 2) + 0.25 * Math.max(t - 2, 0);
 const DG_HP = [2, 2, 3, 3, 4, 4];
 const DG_KEY = 400;
 const DG_ELS = ['ember', 'tide', 'grove', 'storm', 'stone', 'void'];
@@ -53,8 +75,8 @@ function DGS() {
 // "Nightmare · floor 7" for a best depth of 17
 const dgDepth = b => {
   if (!b) return 'Not yet';
-  const t = Math.min(2, Math.floor((b - 1) / 10));
-  return `${DG_TIERS[t]} · ${b - t * 10 === 10 ? 'cleared' : 'floor ' + (b - t * 10)}`;
+  const t = Math.floor((b - 1) / 10);
+  return `${tierName(t)} · ${b - t * 10 === 10 ? 'cleared' : 'floor ' + (b - t * 10)}`;
 };
 
 let DGU = { pick: [], tier: 0, clash: null, busy: false, leave: false, pg: 0 };
@@ -76,7 +98,13 @@ function dgFoes(f, t) {
     h = 1 + (f >= 4) + (f >= 8),
     o = [];
   for (let i = 0; i < n; i++)
-    o.push({ el: pick(DG_ELS), ni: ri(0, 2), p: Math.round(4 + 3.5 * f) + 17 * t + ri(0, 4), hp: h, mx: h });
+    o.push({
+      el: pick(DG_ELS),
+      ni: ri(0, 2),
+      p: Math.round(4 + 3.5 * f) + dgOff(t) + ri(0, 4),
+      hp: h,
+      mx: h,
+    });
   return o;
 }
 function hurt(p, strong, n) {
@@ -98,6 +126,10 @@ const LOCAL = {
     });
     if (party.some(x => !x) || new Set(party.map(x => x.id)).size !== 5)
       throw new Error('Your party needs 5 different cards from your binder.');
+    if (party.some(x => dgCard(x).ri > dgMaxR(p_tier)))
+      throw new Error(`${tierName(p_tier)} allows ${RAR[dgMaxR(p_tier)].n} cards at most.`);
+    if (party.reduce((a, x) => a + dgCost(x), 0) > dgBudget(p_tier))
+      throw new Error(`Your party is over the budget of ${dgBudget(p_tier)} points for this tier.`);
     if (o.day !== utcDay()) o.day = utcDay();
     else if (o.keys > 0) o.keys--;
     else throw new Error('You have no keys left. Buy one, or come back tomorrow for a free key.');
@@ -123,8 +155,8 @@ const LOCAL = {
       k = r.map[r.floor - 1][p_opt];
     if (k === 'm') Object.assign(r, { phase: 'fight', foes: dgFoes(r.floor, r.tier), info: { node: 'm' } });
     else if (k === 't') {
-      const rw = { c: (30 + 10 * r.floor) * (1 + r.tier) };
-      if (R() < 0.15) rw[['basic', 'premium', 'elite'][r.tier]] = 1;
+      const rw = { c: Math.round((30 + 10 * r.floor) * dgMult(r.tier)) };
+      if (R() < 0.15) rw[['basic', 'premium', 'elite'][Math.min(r.tier, 2)]] = 1;
       give(rw);
       addLoot(r, rw);
       Object.assign(r, { phase: 'rest', info: { node: 't', rw } });
@@ -144,7 +176,11 @@ const LOCAL = {
       const kind = pick(['chest', 'altar', 'merchant']);
       Object.assign(r, {
         phase: 'event',
-        info: { node: 'e', kind, cost: kind === 'merchant' ? 20 * r.floor * (1 + r.tier) : null },
+        info: {
+          node: 'e',
+          kind,
+          cost: kind === 'merchant' ? Math.round(20 * r.floor * dgMult(r.tier)) : null,
+        },
       });
     }
   },
@@ -156,7 +192,7 @@ const LOCAL = {
     if (p_take) {
       if (info.kind === 'chest') {
         if (R() < 0.6) {
-          rw = { c: (50 + 20 * r.floor) * (1 + r.tier) * 2 };
+          rw = { c: Math.round((50 + 20 * r.floor) * dgMult(r.tier) * 2) };
           give(rw);
           addLoot(r, rw);
           res = 'gold';
@@ -197,9 +233,9 @@ const LOCAL = {
             ni: 0,
             boss: true,
             rule: r.boss.rule,
-            p: 43 + 17 * r.tier,
-            hp: 5 + r.tier,
-            mx: 5 + r.tier,
+            p: 43 + dgOff(r.tier),
+            hp: 5 + Math.min(r.tier, 3),
+            mx: 5 + Math.min(r.tier, 3),
           },
         ],
       });
@@ -248,20 +284,21 @@ const LOCAL = {
     }
     if (!r.foes.length) {
       if (r.floor === 10) {
-        const rw = [
-          { c: 500, premium: 1 },
-          { c: 1200, elite: 1 },
-          { c: 3000, elite: 2 },
-        ][r.tier];
+        const rw =
+          r.tier === 0
+            ? { c: 500, premium: 1 }
+            : r.tier === 1
+              ? { c: 1200, elite: 1 }
+              : { c: 3000 + 500 * (r.tier - 2), elite: 2 };
         give(rw);
         addLoot(r, rw);
         Object.assign(r, { phase: 'end', out: 'clear', info: { ...r.info, rw } });
-        S.dgo.tier = Math.max(S.dgo.tier, Math.min(2, r.tier + 1));
+        S.dgo.tier = Math.max(S.dgo.tier, r.tier + 1);
         S.dgo.best = Math.max(S.dgo.best, r.tier * 10 + 10);
         dgStat('dgc');
-        dgStat('dgc' + r.tier);
+        dgStat('dgc' + Math.min(r.tier, 2));
       } else {
-        const rw = { c: (15 + 6 * r.floor) * (1 + r.tier) };
+        const rw = { c: Math.round((15 + 6 * r.floor) * dgMult(r.tier)) };
         give(rw);
         addLoot(r, rw);
         Object.assign(r, { phase: 'rest', info: { ...r.info, rw } });
@@ -311,14 +348,41 @@ function dgToggle(u) {
   u = +u;
   const i = DGU.pick.indexOf(u);
   if (i >= 0) DGU.pick.splice(i, 1);
-  else if (DGU.pick.length < 5) DGU.pick.push(u);
-  else toast('Your party is full. Tap a card to remove it.');
+  else if (DGU.pick.length >= 5) toast('Your party is full. Tap a card to remove it.');
+  else {
+    const pool = pickPool(),
+      x = pool.find(y => y.u === u),
+      used = DGU.pick.reduce((a, v) => a + dgCost(pool.find(y => y.u === v)), 0);
+    if (dgCard(x).ri > dgMaxR(DGU.tier))
+      toast(`${tierName(DGU.tier)} allows ${RAR[dgMaxR(DGU.tier)].n} cards at most.`);
+    else if (used + dgCost(x) > dgBudget(DGU.tier))
+      toast(`That would go over the budget of ${dgBudget(DGU.tier)} points.`);
+    else DGU.pick.push(u);
+  }
   render();
 }
+// The strongest party that fits the tier: a small knapsack over (cards picked, points spent)
+function bestParty(t) {
+  const pool = pickPool().filter(x => dgCard(x).ri <= dgMaxR(t)),
+    B = dgBudget(t);
+  const dp = Array.from({ length: 6 }, () => Array(B + 1).fill(null));
+  dp[0][0] = { v: 0, a: [] };
+  for (const x of pool) {
+    const c = dgCost(x),
+      v = dgPow(x) + 3 * DG_HP[dgCard(x).ri];
+    for (let k = 4; k >= 0; k--)
+      for (let b = B - c; b >= 0; b--) {
+        const p = dp[k][b];
+        if (p && (!dp[k + 1][b + c] || dp[k + 1][b + c].v < p.v + v))
+          dp[k + 1][b + c] = { v: p.v + v, a: [...p.a, x.u] };
+      }
+  }
+  const best = dp[5].filter(Boolean).sort((a, b) => b.v - a.v)[0];
+  return best ? best.a : [];
+}
 function dgAuto() {
-  DGU.pick = pickPool()
-    .slice(0, 5)
-    .map(x => x.u);
+  DGU.pick = bestParty(DGU.tier);
+  if (DGU.pick.length < 5) toast('You need 5 different cards that fit this tier.');
   render();
 }
 async function dgStart() {
@@ -426,8 +490,15 @@ function lobbyHTML(G) {
   const pool = pickPool();
   DGU.pick = DGU.pick.filter(u => pool.some(x => x.u === u));
   if (DGU.tier > G.tier) DGU.tier = G.tier;
+  const T = DGU.tier,
+    maxR = dgMaxR(T),
+    budget = dgBudget(T);
+  // cards above the tier's rarity ceiling leave the party when the tier changes
+  DGU.pick = DGU.pick.filter(u => dgCard(pool.find(x => x.u === u)).ri <= maxR);
+  const used = DGU.pick.reduce((a, u) => a + dgCost(pool.find(x => x.u === u)), 0),
+    over = used > budget;
   const boss = G.boss,
-    canEnter = DGU.pick.length === 5 && (G.free || G.keys > 0);
+    canEnter = DGU.pick.length === 5 && !over && (G.free || G.keys > 0);
   const nextFree = new Date(new Date().setUTCHours(24, 0, 0, 0)).toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
@@ -440,7 +511,7 @@ function lobbyHTML(G) {
       const u = DGU.pick[i],
         x = u != null && pool.find(y => y.u === u);
       return x
-        ? `<button class="dgslot on" data-a="dgpick" data-v="${u}" aria-label="Remove ${dgCard(x).name}">${cardHTML(dgCard(x), x.g)}<small>⚔ ${dgPow(x)} · ${hpPips(DG_HP[dgCard(x).ri], DG_HP[dgCard(x).ri])}</small></button>`
+        ? `<button class="dgslot on" data-a="dgpick" data-v="${u}" aria-label="Remove ${dgCard(x).name}">${cardHTML(dgCard(x), x.g)}<small>⚔ ${dgPow(x)} · ◆ ${dgCost(x)} · ${hpPips(DG_HP[dgCard(x).ri], DG_HP[dgCard(x).ri])}</small></button>`
         : `<div class="dgslot empty"><span>${i + 1}</span></div>`;
     })
     .join('');
@@ -449,7 +520,8 @@ function lobbyHTML(G) {
     .map(x => {
       const c = dgCard(x),
         on = DGU.pick.includes(x.u);
-      return `<button class="dgc ${on ? 'on' : ''}" data-a="dgpick" data-v="${x.u}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${dgPow(x)} · ♥ ${DG_HP[c.ri]}</small></button>`;
+      const no = !on && (c.ri > maxR || used + dgCost(x) > budget || DGU.pick.length >= 5);
+      return `<button class="dgc ${on ? 'on' : ''} ${no ? 'no' : ''}" data-a="dgpick" data-v="${x.u}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${dgPow(x)} · ◆ ${dgCost(x)} · ♥ ${DG_HP[c.ri]}</small></button>`;
     })
     .join('');
   return `<div class="dgwrap">
@@ -457,14 +529,19 @@ function lobbyHTML(G) {
    <div class="dgkbtns"><button data-a="dgbuy" ${S.coins >= DG_KEY ? '' : 'disabled'}>Buy a key · ${fmt(DG_KEY)}</button>${ONLINE() && canAd() ? '<button class="adbtn" data-a="dgad">▶ Watch an ad for a key</button>' : ''}</div></div>
    <div class="dgboss" style="--c1:${EL[boss.el].c1};--c2:${EL[boss.el].c2}">${foeArt(boss.el, true)}<div><span class="mute">Boss of the week</span><b>${BOSS_N[boss.el]}</b><small>${EL[boss.el].n} · ${DG_RULE[boss.rule](boss.el)}</small><small class="mute">A new boss every Monday.</small></div></div></div>
   <div class="panel how"><div><h3>How the Dungeon works</h3><p style="margin:0">Take a party of 5 cards down 10 floors. On each floor, choose your path: fight monsters, grab treasure, pray at a shrine or risk an event. In a fight, tap a card to attack the first monster. Power is rarity + grade ÷ 10, +8 with element advantage, plus a surge of 0–6. Win the clash to hurt the monster; lose and your card takes the hit. Beat the boss on floor 10 to clear the tier.</p></div>
-  <div><h3>Rules</h3><p class="mute" style="margin:0;font-size:14px">Cards have 2–4 HP by rarity and are never lost, even if they fall. Coins and packs you find are yours the moment you get them. Each run needs a key: one is free every day.</p></div></div>
-  <h3 class="frh">Tier</h3><div class="dgtiers">${DG_TIERS.map(
-    (n, t) =>
-      `<button class="dgtier t${t} ${DGU.tier === t ? 'on' : ''}" data-a="dgtier" data-v="${t}" ${t > G.tier ? 'disabled' : ''}><b>${t > G.tier ? '🔒 ' : ''}${n}</b><small>${t > G.tier ? `Clear ${DG_TIERS[t - 1]} to unlock` : ['For Rare and Epic parties', 'For Legendary parties', 'For Mythic parties'][t]}</small></button>`,
-  ).join('')}</div>
+  <div><h3>Rules</h3><p class="mute" style="margin:0;font-size:14px">Cards have 2–4 HP by rarity and are never lost, even if they fall. Coins and packs you find are yours the moment you get them. Each run needs a key: one is free every day. Every tier has a party budget, so you'll need to build your party, not just bring your rarest cards.</p></div></div>
+  <h3 class="frh">Tier</h3><div class="dgtiers">${DG_TIERS.map((n, t) => {
+    const on = t === 2 ? T >= 2 : T === t,
+      v = t === 2 && T >= 2 ? T : t;
+    return `<button class="dgtier t${t} ${on ? 'on' : ''}" data-a="dgtier" data-v="${v}" ${t > G.tier ? 'disabled' : ''}><b>${t > G.tier ? '🔒 ' : ''}${n}</b><small>${t > G.tier ? `Clear ${DG_TIERS[t - 1]} to unlock` : `${dgBudget(t)} points · ${t === 2 ? 'any rarity' : 'up to ' + RAR[dgMaxR(t)].n}`}</small></button>`;
+  }).join('')}</div>
+  ${T >= 2 && G.tier > 2 ? `<div class="dgabyss"><button data-a="dgtier" data-v="${T - 1}" ${T > 2 ? '' : 'disabled'} aria-label="Shallower">‹</button><div><b>${tierName(T)}</b><small class="mute">Monsters +${dgOff(T) - dgOff(2)} power · loot ×${dgMult(T)}</small></div><button data-a="dgtier" data-v="${T + 1}" ${T < G.tier ? '' : 'disabled'} aria-label="Deeper">›</button></div>` : ''}
+  ${T >= 2 ? '<p class="mute" style="font-size:14px;margin:8px 0 0">The Abyss never ends: every clear opens a deeper level.</p>' : ''}
   <h3 class="frh">Your party <span class="mute" style="font-size:14px;font-family:inherit">${DGU.pick.length}/5</span></h3>
+  <div class="dgbudget ${over ? 'over' : ''}"><div class="bar"><i style="width:${Math.min(100, (used / budget) * 100)}%"></i></div><span>Budget <b>${used}</b> / ${budget} points${T < 2 ? ` · up to ${RAR[maxR].n}` : ''}</span></div>
+  <p class="mute" style="font-size:13px;margin:4px 0 10px">Each card costs points by rarity: Common 1 · Uncommon 2 · Rare 3 · Epic 4 · Legendary 5 · Mythic 6.</p>
   <div class="dgparty">${slots}</div>
-  <div class="dgenter"><button data-a="dgauto" ${pool.length >= 5 ? '' : 'disabled'}>Auto-pick strongest</button><button class="gold" data-a="dgstart" ${canEnter ? '' : 'disabled'}>Enter ${DG_TIERS[DGU.tier]} · ${G.free ? 'free key' : '1 key'}</button></div>
+  <div class="dgenter"><button data-a="dgauto" ${pool.length >= 5 ? '' : 'disabled'}>Auto-pick strongest</button><button class="gold" data-a="dgstart" ${canEnter ? '' : 'disabled'}>Enter ${tierName(T)} · ${G.free ? 'free key' : '1 key'}</button></div>${over ? `<p class="dgwarn">Your party is over the budget. Swap a card for a cheaper one.</p>` : ''}
   ${pool.length < 5 ? `<div class="panel">You need 5 different cards to form a party. You have ${pool.length}. Open some packs first.</div>` : `<p class="mute" style="font-size:14px;margin:14px 0 8px">Your best copy of each card, strongest first. Tap to add or remove.</p><div class="dglist">${list}</div>${pages > 1 ? `<div class="pager"><button data-a="dgpg" data-v="${DGU.pg - 1}" ${DGU.pg ? '' : 'disabled'}>‹ Prev</button><span class="mute">Page ${DGU.pg + 1} of ${pages}</span><button data-a="dgpg" data-v="${DGU.pg + 1}" ${DGU.pg < pages - 1 ? '' : 'disabled'}>Next ›</button></div>` : ''}`}
   <div class="panel dgstats"><div class="kv"><span>Deepest</span><span>${dgDepth(G.best)}</span><span>Runs</span><span>${fmt(S.stats.dgr || 0)}</span><span>Cleared</span><span>${fmt(S.stats.dgc || 0)}</span><span>Monsters defeated</span><span>${fmt(S.stats.dgk || 0)}</span></div></div></div>`;
 }
@@ -490,7 +567,7 @@ function partyHTML(r, fight) {
 }
 
 function runHTML(G, r) {
-  const T = DG_TIERS[r.tier],
+  const T = tierName(r.tier),
     boss = r.boss,
     bufs = [
       r.buff ? `All cards +${r.buff}` : '',
@@ -544,8 +621,8 @@ function runHTML(G, r) {
     body = `<div class="panel dgres">${restTxt(r)}<div class="ract"><button class="pri" data-a="dgnext">${r.floor >= 9 ? `Face ${BOSS_N[boss.el]}` : `Descend to floor ${r.floor + 1}`}</button></div></div>`;
   } else {
     const win = r.out === 'clear',
-      unlocked = win && r.tier < 2 && G.tier === r.tier + 1;
-    body = `<div class="panel dgend ${win ? 'win' : 'fall'}"><h2>${win ? 'Dungeon cleared' : 'Your party has fallen'}</h2><p>${win ? `You defeated ${BOSS_N[boss.el]}.` : `You reached floor ${r.floor} of ${T}.`} ${r.kills} monster${r.kills === 1 ? '' : 's'} defeated.</p><p><b>Loot: ${lootTxt(r.loot)}</b></p>${unlocked ? `<p class="dgunl">${DG_TIERS[r.tier + 1]} is now unlocked.</p>` : ''}${DGU.clash ? clashHTML(r, DGU.clash, true) : ''}<div class="ract"><button class="pri" data-a="dgleave">Back to the Dungeon</button></div></div>`;
+      unlocked = win && G.tier === r.tier + 1;
+    body = `<div class="panel dgend ${win ? 'win' : 'fall'}"><h2>${win ? 'Dungeon cleared' : 'Your party has fallen'}</h2><p>${win ? `You defeated ${BOSS_N[boss.el]}.` : `You reached floor ${r.floor} of ${T}.`} ${r.kills} monster${r.kills === 1 ? '' : 's'} defeated.</p><p><b>Loot: ${lootTxt(r.loot)}</b></p>${unlocked ? `<p class="dgunl">${tierName(r.tier + 1)} is now unlocked.</p>` : ''}${DGU.clash ? clashHTML(r, DGU.clash, true) : ''}<div class="ract"><button class="pri" data-a="dgleave">Back to the Dungeon</button></div></div>`;
   }
   return `<div class="dgwrap run">${head}${body}<h3 class="frh">Your party</h3>${partyHTML(r, r.phase === 'fight')}</div>`;
 }

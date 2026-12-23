@@ -663,7 +663,7 @@ create or replace function game.chat_unread(u uuid) returns jsonb language sql s
 
 -- ---------- Dungeon (v5.0) ----------
 -- A roguelike run of 10 floors with a party of 5 cards. Floors 1-9 offer 2-3 paths (monster, treasure,
--- shrine, event); floor 10 is the boss of the week. Three tiers: 0 Normal, 1 Nightmare, 2 Abyss.
+-- shrine, event); floor 10 is the boss of the week. Tiers: 0 Normal, 1 Nightmare, 2 Abyss, then Abyss II, III, ... forever.
 -- Every roll happens here, so runs can't be cheated.
 alter table game.players add column if not exists dg_keys int not null default 0;   -- bought or ad keys
 alter table game.players add column if not exists dg_free date;                     -- day the free key was used
@@ -712,13 +712,24 @@ begin
   end loop;
   return v;
 end $$;
+-- Party budget by tier: cards cost their rarity + 1 (Common 1 ... Mythic 6), with a rarity ceiling
+create or replace function game.dg_budget(t int) returns int language sql immutable set search_path = '' as $$
+  select case t when 0 then 16 when 1 then 21 else 26 end $$;
+create or replace function game.dg_maxr(t int) returns int language sql immutable set search_path = '' as $$
+  select case t when 0 then 3 when 1 then 4 else 5 end $$;
+-- Monster power added by the tier. Past Abyss (tier 2) the tiers never end: Abyss II, III, ... each +2.
+create or replace function game.dg_off(t int) returns int language sql immutable set search_path = '' as $$
+  select case when t <= 2 then 17 * t else 34 + 2 * (t - 2) end $$;
+-- Loot multiplier: x1 Normal, x2 Nightmare, x3 Abyss, +0.25 for each Abyss level after that
+create or replace function game.dg_mult(t int) returns numeric language sql immutable set search_path = '' as $$
+  select 1 + least(t, 2) + 0.25 * greatest(t - 2, 0) $$;
 -- Monsters for a floor: 1-3 of them, stronger and tougher deeper down and in higher tiers
 create or replace function game.dg_foes(f int, t int) returns jsonb language plpgsql volatile set search_path = '' as $$
 declare v jsonb := '[]'; i int; n int := 1 + (f >= 3)::int + (f >= 6)::int; h int := 1 + (f >= 4)::int + (f >= 8)::int;
 begin
   for i in 1 .. n loop
     v := v || jsonb_build_object('el', (array['ember','tide','grove','storm','stone','void'])[1 + floor(random() * 6)::int],
-      'ni', floor(random() * 3)::int, 'p', round(4 + 3.5 * f)::int + 17 * t + floor(random() * 5)::int, 'hp', h, 'mx', h);
+      'ni', floor(random() * 3)::int, 'p', round(4 + 3.5 * f)::int + game.dg_off(t) + floor(random() * 5)::int, 'hp', h, 'mx', h);
   end loop;
   return v;
 end $$;
@@ -1927,6 +1938,13 @@ begin
     raise exception 'Finish or leave your current run first.'; end if;
   if p_tier is null or p_tier < 0 or p_tier > pl.dg_tier then raise exception 'That tier is still locked.'; end if;
   if p_cards is null or array_length(p_cards, 1) <> 5 then raise exception 'Pick 5 cards for your party.'; end if;
+  if (select max(k.rarity) from game.copies c join game.cards k on k.id = c.card_id
+       where c.user_id = u and c.id = any(p_cards)) > game.dg_maxr(p_tier) then
+    raise exception '% allows % cards at most.', case when p_tier = 0 then 'Normal' else 'Nightmare' end,
+      game.rar_name(game.dg_maxr(p_tier)); end if;
+  if (select sum(k.rarity + 1) from game.copies c join game.cards k on k.id = c.card_id
+       where c.user_id = u and c.id = any(p_cards)) > game.dg_budget(p_tier) then
+    raise exception 'Your party is over the budget of % points for this tier.', game.dg_budget(p_tier); end if;
   select count(distinct c.card_id), jsonb_agg(jsonb_build_object('u', c.id, 'id', c.card_id, 'g', c.grade,
            'hp', (array[2,2,3,3,4,4])[k.rarity + 1], 'mx', (array[2,2,3,3,4,4])[k.rarity + 1])
            order by array_position(p_cards, c.id))
@@ -1970,8 +1988,8 @@ begin
     update game.dungeon set phase = 'fight', foes = game.dg_foes(d.floor, d.tier), info = jsonb_build_object('node', 'm')
      where user_id = u;
   elsif k = 't' then
-    v_rw := jsonb_build_object('c', (30 + 10 * d.floor) * (1 + d.tier));
-    if random() < 0.15 then v_rw := v_rw || jsonb_build_object((array['basic','premium','elite'])[d.tier + 1], 1); end if;
+    v_rw := jsonb_build_object('c', round((30 + 10 * d.floor) * game.dg_mult(d.tier))::int);
+    if random() < 0.15 then v_rw := v_rw || jsonb_build_object((array['basic','premium','elite'])[least(d.tier, 2) + 1], 1); end if;
     perform game.give(u, v_rw);
     update game.dungeon set phase = 'rest', loot = game.dg_sum(loot, v_rw), info = jsonb_build_object('node', 't', 'rw', v_rw)
      where user_id = u;
@@ -1991,7 +2009,7 @@ begin
     perform game.dg_depth(u, d);
   else
     v_kind := (array['chest','altar','merchant'])[1 + floor(random() * 3)::int];
-    v_cost := case when v_kind = 'merchant' then 20 * d.floor * (1 + d.tier) end;
+    v_cost := case when v_kind = 'merchant' then round(20 * d.floor * game.dg_mult(d.tier))::int end;
     update game.dungeon set phase = 'event', info = jsonb_build_object('node', 'e', 'kind', v_kind, 'cost', v_cost) where user_id = u;
   end if;
   return jsonb_build_object('state', game.state(u));
@@ -2019,7 +2037,7 @@ begin
   if p_take then
     if v_kind = 'chest' then
       if random() < 0.6 then
-        v_rw := jsonb_build_object('c', (50 + 20 * d.floor) * (1 + d.tier) * 2);
+        v_rw := jsonb_build_object('c', round((50 + 20 * d.floor) * game.dg_mult(d.tier) * 2)::int);
         perform game.give(u, v_rw);
         d.loot := game.dg_sum(d.loot, v_rw); v_res := 'gold';
       else
@@ -2058,7 +2076,7 @@ begin
     -- the boss: one big foe with this week's rule
     update game.dungeon set floor = 10, phase = 'fight', info = jsonb_build_object('node', 'b'),
       foes = jsonb_build_array(jsonb_build_object('el', d.boss ->> 'el', 'ni', 0, 'boss', true, 'rule', d.boss ->> 'rule',
-               'p', 43 + 17 * d.tier, 'hp', 5 + d.tier, 'mx', 5 + d.tier))
+               'p', 43 + game.dg_off(d.tier), 'hp', 5 + least(d.tier, 3), 'mx', 5 + least(d.tier, 3)))
      where user_id = u;
   else
     update game.dungeon set floor = floor + 1, phase = 'path', info = null, foes = '[]' where user_id = u;
@@ -2113,16 +2131,17 @@ begin
   v_clash := v_clash || jsonb_build_object('kill', v_kill);
   if jsonb_array_length(d.foes) = 0 then
     if d.floor = 10 then
-      v_rw := (array['{"c":500,"premium":1}', '{"c":1200,"elite":1}', '{"c":3000,"elite":2}'])[d.tier + 1]::jsonb;
+      v_rw := case d.tier when 0 then '{"c":500,"premium":1}'::jsonb when 1 then '{"c":1200,"elite":1}'::jsonb
+                else jsonb_build_object('c', 3000 + 500 * (d.tier - 2), 'elite', 2) end;
       perform game.give(u, v_rw);
       update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, loot = game.dg_sum(loot, v_rw),
              phase = 'end', out = 'clear', info = d.info || jsonb_build_object('rw', v_rw) where user_id = u;
-      update game.players set dg_tier = greatest(dg_tier, least(2, d.tier + 1)), dg_best = greatest(dg_best, d.tier * 10 + 10)
+      update game.players set dg_tier = greatest(dg_tier, d.tier + 1), dg_best = greatest(dg_best, d.tier * 10 + 10)
        where user_id = u;
       perform game.stat_add(u, 'dgc', 1);
-      perform game.stat_add(u, 'dgc' || d.tier, 1);
+      perform game.stat_add(u, 'dgc' || least(d.tier, 2), 1);
     else
-      v_rw := jsonb_build_object('c', (15 + 6 * d.floor) * (1 + d.tier));
+      v_rw := jsonb_build_object('c', round((15 + 6 * d.floor) * game.dg_mult(d.tier))::int);
       perform game.give(u, v_rw);
       update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, loot = game.dg_sum(loot, v_rw),
              phase = 'rest', info = d.info || jsonb_build_object('rw', v_rw) where user_id = u;

@@ -344,7 +344,9 @@ const UPDATES = [
       [
         'Tiers and keys',
         [
-          'Three tiers: Normal, Nightmare and Abyss. Clear one to unlock the next. The deeper you go, the better the loot.',
+          'Tiers: Normal, Nightmare and Abyss. Clear one to unlock the next. The deeper you go, the better the loot.',
+          'The Abyss never ends. Every clear opens a deeper level: Abyss II, III and beyond, each a little stronger.',
+          'Every tier has a party budget. Cards cost points by rarity, and Normal and Nightmare cap the rarity you can bring. Build your party, don’t just bring your rarest cards.',
           'Every run needs a key. You get one free key every day, and can buy more with coins.',
           'Coins and packs you find are yours the moment you get them, even if your party falls.',
         ],
@@ -353,7 +355,7 @@ const UPDATES = [
         'Everything else',
         [
           'Duels & Minigames is now Dungeon & Minigames.',
-          'The Duel wins leaderboard is now Dungeon depth, and duel quests are now Dungeon quests.',
+          'The Duel wins leaderboard is now Dungeon depth, counting how far down the Abyss you have gone. Duel quests are now Dungeon quests.',
           'New badges: Dungeon Conqueror, Nightmare Slayer and the holographic Abyss Sovereign. Duelist is now Delver.',
           'Your duel record from before v5.0 stays on your Profile.',
         ],
