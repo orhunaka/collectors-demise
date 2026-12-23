@@ -416,6 +416,7 @@ begin
       ('dgc2', coalesce((pl.stats ->> 'dgc2')::int, 0)),
       ('switch', coalesce((pl.stats ->> 'sw')::int, 0)), ('flip', coalesce((pl.stats ->> 'cf')::int, 0)),
       ('bm', coalesce((pl.stats ->> 'bm')::int, 0)), ('gf', coalesce((pl.stats ->> 'gf')::int, 0)),
+      ('gd', coalesce((pl.stats ->> 'gd')::int, 0)),
       ('trade', coalesce((pl.stats ->> 'tr')::int, 0)), ('upg', coalesce((pl.stats ->> 'up')::int, 0)),
       ('asc', coalesce((pl.stats ->> 'asc')::int, 0)),
       ('friend', game.friend_count(u))) x(k, n)
@@ -745,6 +746,28 @@ create or replace function game.dg_state(u uuid) returns jsonb language sql stab
   from game.players p where p.user_id = u $$;
 
 
+-- ---------- Guess the Demise (minigame) ----------
+-- One card is shown without its name or number; pick its name from three options within 10 seconds.
+-- The bet is paid up front; a right answer pays it back doubled. 20 rounds a day.
+alter table game.players add column if not exists gd_day date;
+alter table game.players add column if not exists gd_n int not null default 0;
+create table if not exists game.guess (
+  user_id uuid primary key references game.players (user_id) on delete cascade,
+  card int not null, opts int[] not null, bet int not null,
+  at timestamptz not null default clock_timestamp(), done boolean not null default false);
+alter table game.guess enable row level security;
+create or replace function game.gd_left(u uuid) returns int language sql stable set search_path = '' as $$
+  select case when gd_day = current_date then greatest(0, 20 - gd_n) else 20 end from game.players where user_id = u $$;
+-- What the game may see of a round: the options and what the card looks like, never which one it is
+create or replace function game.gd_json(g game.guess) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('opts', to_jsonb(g.opts), 'bet', g.bet, 'at', (extract(epoch from g.at) * 1000)::bigint,
+    'set', k.set_idx, 'el', k.element, 'r', k.rarity)
+  from game.cards k where k.id = g.card $$;
+create or replace function game.gd_state(u uuid) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('left', game.gd_left(u),
+    'round', (select game.gd_json(g) from game.guess g where g.user_id = u and not g.done
+                and g.at > clock_timestamp() - interval '11 seconds')) $$;
+
 create or replace function game.state(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object(
     -- when this copy of the state was made (microseconds), so the game can ignore replies that arrive late
@@ -773,7 +796,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'quests', coalesce((select jsonb_agg(jsonb_build_object('id', q.qid, 'slot', q.slot, 't', q.t, 'n', q.n,
         'x', q.x, 'p', q.p, 'txt', q.txt, 'rw', q.rw) order by q.slot)
         from game.quests q where q.user_id = u), '[]'::jsonb),
-    'dg', game.dg_state(u))
+    'dg', game.dg_state(u), 'gd', game.gd_state(u))
   from game.players p where p.user_id = u $$;
 
 create or replace function game.fresh_packs() returns jsonb language sql immutable set search_path = '' as $$
@@ -2240,4 +2263,65 @@ begin
            where n.nspname = 'game' and p.proname like 'dg\_%' loop
     execute format('revoke all on function %s from public', f);
   end loop;
+end $$;
+
+-- ---------- Guess the Demise: actions ----------
+create or replace function public.cd_gd_start(p_bet int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_card int; v_set int; v_el text; v_r int; v_opts int[];
+begin
+  pl := game.lock_player(u);
+  if p_bet is null or p_bet < 10 or p_bet > 2000 then raise exception 'Bet between 10 and 2,000 coins.'; end if;
+  if pl.coins < p_bet then raise exception 'Not enough coins.'; end if;
+  if game.gd_left(u) <= 0 then raise exception 'That''s all 20 rounds for today. Come back tomorrow!'; end if;
+  -- an unanswered round counts as lost (its bet was already paid)
+  if exists (select 1 from game.guess where user_id = u and not done) then
+    perform game.stat_add(u, 'gdNet', -(select bet from game.guess where user_id = u)); end if;
+  select c.id, c.set_idx, c.element, c.rarity into v_card, v_set, v_el, v_r
+    from game.cards c where game.unlocked(u, c.set_idx) order by random() limit 1;
+  -- two other cards from the same set that look different (another element or rarity), so it can be told apart
+  select array_agg(id order by random()) into v_opts from (
+    select v_card id
+    union all
+    (select c.id from game.cards c where c.set_idx = v_set and c.id <> v_card and (c.element <> v_el or c.rarity <> v_r)
+      order by random() limit 2)) x;
+  update game.players set coins = coins - p_bet,
+         gd_n = case when gd_day = current_date then gd_n + 1 else 1 end, gd_day = current_date
+   where user_id = u;
+  delete from game.guess where user_id = u;
+  insert into game.guess (user_id, card, opts, bet) values (u, v_card, v_opts, p_bet);
+  perform game.stat_add(u, 'gd', 1);
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+create or replace function public.cd_gd_guess(p_card int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; g game.guess; v_late boolean; v_win boolean;
+begin
+  pl := game.lock_player(u);
+  select * into g from game.guess where user_id = u for update;
+  if not found or g.done then raise exception 'There is no round to answer.'; end if;
+  -- 10 seconds, plus one for the network
+  v_late := clock_timestamp() > g.at + interval '11 seconds';
+  v_win := not v_late and p_card = g.card;
+  update game.guess set done = true where user_id = u;
+  if v_win then
+    update game.players set coins = coins + 2 * g.bet where user_id = u;
+    perform game.stat_add(u, 'gdWon', 1);
+  end if;
+  perform game.stat_add(u, 'gdNet', case when v_win then g.bet else -g.bet end);
+  return jsonb_build_object('state', game.state(u), 'card', g.card, 'win', v_win, 'late', v_late, 'bet', g.bet);
+end $$;
+
+revoke all on function game.gd_left(uuid) from public;
+revoke all on function game.gd_json(game.guess) from public;
+revoke all on function game.gd_state(uuid) from public;
+revoke all on function public.cd_gd_start(int) from public;
+revoke all on function public.cd_gd_guess(int) from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on function public.cd_gd_start(int) from anon; revoke all on function public.cd_gd_guess(int) from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    grant execute on function public.cd_gd_start(int) to authenticated; grant execute on function public.cd_gd_guess(int) to authenticated; end if;
 end $$;

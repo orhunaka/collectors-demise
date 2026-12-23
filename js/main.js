@@ -285,6 +285,9 @@ const A = {
     render();
   },
   cfquick: v => cfQuick(v),
+  gdgo: () => gdStart(),
+  gdpick: v => gdGuess(v),
+  gdquick: v => gdQuick(v),
   cfgo: () => flipGo(),
   bmstart: () => bmStart(),
   dgpick: v => dgToggle(v),
@@ -388,6 +391,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   if (e.target.dataset?.sw === 'coins') return swSlide(e.target.value);
   if (e.target.dataset?.cf === 'bet') return cfBet(e.target.value);
+  if (e.target.dataset?.gd === 'bet') return gdBet(e.target.value);
   if (e.target.dataset?.gf === 'bet') return gfBetInput(e.target.value);
   if (e.target.dataset?.cr === 'name') return void (CR.name = e.target.value);
   if (e.target.dataset?.cr === 'coins') return crCoinsInput(e.target.value);

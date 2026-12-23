@@ -9,6 +9,7 @@ function vDuel() {
     ['flip', 'Coinflip'],
     ['bm', 'Binder Maker'],
     ['gf', 'Grim Fifty'],
+    ['gd', 'Guess the Demise'],
   ]
     .map(
       ([k, l]) =>
@@ -19,6 +20,7 @@ function vDuel() {
   if (SW.tab === 'flip') return tabs + flipHTML();
   if (SW.tab === 'bm') return tabs + binderHTML();
   if (SW.tab === 'gf') return tabs + fiftyHTML();
+  if (SW.tab === 'gd') return tabs + guessHTML();
   // during a run the Dungeon takes the whole page, so the tabs can't be switched by accident
   const r = DGS().run;
   return r ? dungeonHTML() : tabs + dungeonHTML();

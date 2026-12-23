@@ -326,6 +326,24 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '5.1',
+    date: '2026-12-23',
+    title: 'Guess the Demise',
+    intro: 'A new minigame in Dungeon & Minigames. How well do you know your cards?',
+    groups: [
+      [
+        'Guess the Demise',
+        [
+          'A card appears with its name hidden. You can see its set, element and rarity.',
+          'Pick its name from three options before the 10 seconds run out.',
+          'Bet first, from 10 to 2,000 coins. Guess right and your bet comes back doubled.',
+          'Up to 20 rounds a day.',
+          'A new badge for your first round: Seer.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '5.0',
     date: '2026-12-23',
     title: 'The Dungeon',
