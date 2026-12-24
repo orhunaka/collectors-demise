@@ -135,34 +135,17 @@ async function buyOpen(k) {
     Math.max(0, 950 - (performance.now() - t0)),
   );
 }
-// Every card deals in, one after another. When they don't all fit (phones), the list scrolls down to follow the
-// newest card; touching or scrolling the list hands control back to the player.
+// Every card deals in, one after another, without any scrolling: about 1.3 s when they all fit on screen,
+// a little slower when the list is longer than the screen (phones), so cards are still dealing as you scroll down.
 function dealOnScroll(g) {
   const cards = [...g.querySelectorAll('.sumc.wait')];
   if (!cards.length) return;
-  const over = g.scrollHeight > g.clientHeight + 4,
-    // --i is in steps of 90 ms: about 1.3 s for a whole screen of cards, a little slower while the list scrolls
-    d = over ? 0.6 : Math.min(0.5, 14 / cards.length);
+  // --i is in steps of 90 ms
+  const d = g.scrollHeight > g.clientHeight + 4 ? 0.6 : Math.min(0.5, 14 / cards.length);
   cards.forEach((c, i) => {
     c.style.setProperty('--i', i * d);
     c.classList.remove('wait');
   });
-  if (!over) return;
-  let user = false;
-  const stop = () => (user = true);
-  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(ev =>
-    g.addEventListener(ev, stop, { once: true, passive: true }),
-  );
-  const t0 = performance.now(),
-    step = d * 90;
-  (function follow() {
-    if (user || !g.isConnected) return;
-    const k = Math.min(cards.length - 1, Math.floor((performance.now() - t0) / step)),
-      gb = g.getBoundingClientRect(),
-      want = g.scrollTop + cards[k].getBoundingClientRect().bottom - gb.bottom + 24;
-    if (want > g.scrollTop + 1) g.scrollTop += Math.max(1, (want - g.scrollTop) * 0.18);
-    if (k < cards.length - 1 || want > g.scrollTop + 2) requestAnimationFrame(follow);
-  })();
 }
 function bulkSummary(k, n, pulls, gain) {
   const P = PACKS[k],
