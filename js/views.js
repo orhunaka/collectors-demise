@@ -350,7 +350,8 @@ function vProfile() {
     all = CARDS.flatMap(c => copies(c.id).map(x => x.g)),
     cv = CARDS.reduce((s, c) => s + (best(c.id) != null ? value(c, best(c.id)) : 0), 0);
   const prog = rk.next ? ((sc - RANKS[rk.i][0]) / (rk.next[0] - RANKS[rk.i][0])) * 100 : 100;
-  return `<div class="vh"><h2>${esc(S.name)}</h2><span class="mute">Collector profile</span></div>
+  return `<div class="vh"><h2>Profile</h2><span class="mute">Collector profile</span></div>
+  ${profileHead()}
   <div class="pgrid"><div class="panel"><div class="mute">Rank</div><div class="big" style="font-size:clamp(30px,5vw,44px)">${rk.n}</div><div class="bar" style="margin:12px 0 6px"><i style="width:${prog}%"></i></div><small class="mute">${rk.next ? `${fmt(sc)} / ${fmt(rk.next[0])} to ${rk.next[1]}` : 'Top rank reached'}</small>
    <h3 style="margin:18px 0 8px;font-size:18px">Collection score</h3><div class="kv">${SETS.map((s, si) => {
      const p = scoreParts(si);

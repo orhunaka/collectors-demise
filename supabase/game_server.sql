@@ -763,6 +763,12 @@ create or replace function game.dg_state(u uuid) returns jsonb language sql stab
 -- The bet is paid up front; a right answer pays it back doubled. 20 rounds a day.
 alter table game.players add column if not exists gd_day date;
 alter table game.players add column if not exists gd_n int not null default 0;
+-- Profile: an in-game picture and frame (0 = the starter ones every new player gets) and a short "about me"
+alter table game.players add column if not exists avatar int not null default 0;
+alter table game.players add column if not exists frame int not null default 0;
+alter table game.players add column if not exists bio text not null default '';
+-- Pictures and frames unlocked later (e.g. from a season pass), as 'av5', 'fr3'; the starter ones are always owned
+alter table game.players add column if not exists cos_own text[] not null default '{}';
 create table if not exists game.guess (
   user_id uuid primary key references game.players (user_id) on delete cascade,
   card int not null, opts int[] not null, bet int not null,
@@ -792,6 +798,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'friendCode', p.friend_code,
     'badges', p.badges,
     'asc', p.asc_level, 'perks', p.perks, 'ascOffer', game.asc_offer(u), 'legacy', p.legacy,
+    'avatar', p.avatar, 'frame', p.frame, 'bio', p.bio, 'cosOwn', to_jsonb(p.cos_own),
     'chatUnread', game.chat_unread(u),
     'friendReqs', (select count(*) from game.friends f where f.b = u and f.accepted_at is null),
     'tradeReqs', (select count(*) from game.trades t where t.b = u),
@@ -1219,7 +1226,7 @@ create or replace function game.friend_card(u uuid) returns jsonb language sql s
     'w', coalesce((p.stats ->> 'w')::int, 0), 'l', coalesce((p.stats ->> 'l')::int, 0),
     'd', coalesce((p.stats ->> 'd')::int, 0), 'dgb', p.dg_best, 'dgc', coalesce((p.stats ->> 'dgc')::int, 0), 'packs', coalesce((p.stats ->> 'packs')::int, 0),
     'best', p.stats -> 'best', 'bm', game.bm_level(u), 'rate', (game.income(u) ->> 'rate')::int,
-    'badges', p.badges,
+    'badges', p.badges, 'avatar', p.avatar, 'frame', p.frame, 'bio', p.bio,
     'since', (extract(epoch from p.created_at) * 1000)::bigint)
   from game.players p where p.user_id = u $$;
 
@@ -2398,4 +2405,26 @@ do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_upgrade_batch(int[], int[]) from anon; end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_upgrade_batch(int[], int[]) to authenticated; end if;
+end $$;
+
+-- Profile picture, frame and "about me". Pictures 0-4 and frames 0-2 are owned by everyone; later ones need unlocking.
+create or replace function public.cd_set_profile(p_avatar int, p_frame int, p_bio text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_bio text;
+begin
+  pl := game.lock_player(u);
+  v_bio := trim(regexp_replace(coalesce(p_bio, ''), '\s+', ' ', 'g'));
+  if char_length(v_bio) > 150 then raise exception 'Your About me can be up to 150 characters.'; end if;
+  if p_avatar is null or p_avatar < 0 or (p_avatar > 4 and not ('av' || p_avatar) = any(pl.cos_own)) then
+    raise exception 'You have not unlocked that picture.'; end if;
+  if p_frame is null or p_frame < 0 or (p_frame > 2 and not ('fr' || p_frame) = any(pl.cos_own)) then
+    raise exception 'You have not unlocked that frame.'; end if;
+  update game.players set avatar = p_avatar, frame = p_frame, bio = v_bio where user_id = u;
+  return jsonb_build_object('state', game.state(u));
+end $$;
+revoke all on function public.cd_set_profile(int, int, text) from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_set_profile(int, int, text) from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_set_profile(int, int, text) to authenticated; end if;
 end $$;

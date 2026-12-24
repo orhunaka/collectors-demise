@@ -326,6 +326,24 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '5.3',
+    date: '2026-12-24',
+    title: 'Profiles',
+    intro: 'Make your profile your own.',
+    groups: [
+      [
+        'Your profile',
+        [
+          'Every collector now has a profile picture and a frame. New players start with The Collector in a Plain Silver frame.',
+          'Pick from five pictures and three frames, all drawn in the game: The Collector, Crowned Skull, Ember Wyrm, Void Eye and Tide Moon, framed in Plain Silver, Gilded Thorns or Runic Seal.',
+          'Write a short About me, up to 150 characters.',
+          'Your friends see your picture, frame and About me on your friend card.',
+          'More pictures and frames will be added as rewards in the future.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '5.2',
     date: '2026-12-24',
     title: 'Holo and Alt Art',

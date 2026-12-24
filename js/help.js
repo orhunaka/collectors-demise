@@ -161,6 +161,7 @@ function helpTopics() {
       'Your stats, coin income and badges.',
       [
         'Your binder earns coins every hour: 1,000, plus 50 per card found, plus 1 per score point, with bonuses from Bindermaker levels and friends. It keeps earning for up to 8 hours while you are away.',
+        'Tap <b>Edit profile</b> to choose your profile picture and frame, all drawn in the game, and write a short About me (up to 150 characters). Your friends see them on your friend card.',
         'Badges are earned once and kept forever. Some are holographic and very rare.',
         'Your score breakdown shows exactly where every point comes from.',
       ],

@@ -2678,3 +2678,127 @@ button.danger {
   margin-top: 8px;
   font-size: 13px;
 }
+
+/* Profile pictures and frames */
+.av {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+}
+.av .avpic {
+  position: absolute;
+  inset: 11.5%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #120a1e;
+}
+.av .avpic svg,
+.av .avfr {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.phead {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+.phinfo {
+  flex: 1;
+  min-width: 0;
+}
+.phname {
+  font:
+    900 26px Cinzel,
+    Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+.phbio {
+  margin: 8px 0 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.frtop > .av {
+  margin-top: -2px;
+}
+.frbio {
+  margin: 6px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.pfed h2 {
+  margin: 0 0 12px;
+}
+.pfed h4 {
+  margin: 16px 0 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.pfprev {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.pfprev b {
+  display: block;
+  font:
+    900 21px Cinzel,
+    Georgia,
+    serif;
+}
+.pfgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 8px;
+}
+.pfopt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  min-height: 0;
+  border-radius: 14px;
+}
+.pfopt small {
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+}
+.pfopt.on {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px var(--acc) inset;
+}
+#pfbio {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  background: var(--pan2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+#pfbio:focus-visible {
+  outline: 3px solid var(--acc);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .phead {
+    flex-wrap: wrap;
+  }
+  .phead > button {
+    width: 100%;
+  }
+  .phname {
+    font-size: 22px;
+  }
+}
