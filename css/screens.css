@@ -1328,9 +1328,26 @@ button.trmini::after {
 }
 .frbadges {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 6px;
-  margin-top: 8px;
+  margin: -6px -6px -4px;
+  padding: 4px 6px;
+  overflow: hidden;
+}
+.frbadges .bdg {
+  flex: none;
+}
+.bmore {
+  flex: none;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--mute);
+  background: var(--pan2);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  padding: 3px 9px;
+  cursor: default;
 }
 @media (prefers-reduced-motion: reduce) {
   .bdg.holo,

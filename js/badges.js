@@ -131,11 +131,36 @@ function badgesHTML() {
       .join('')}${left.map(b => item(b, false)).join('')}</div></div>`;
 }
 
-// Small row of earned badges, for friend cards
+// Small row of earned badges, for friend cards: one line, with "+N" for the ones that don't fit
 const badgeRow = got =>
   BADGES.filter(b => got && got[b[0]])
     .map(b => badgeIcon(b[0], 's'))
-    .join('');
+    .join('') + '<span class="bmore" hidden></span>';
+function fitBadges() {
+  for (const row of $$('.frbadges')) {
+    const icons = [...row.querySelectorAll('.bdg')],
+      more = row.querySelector('.bmore');
+    icons.forEach(i => (i.style.display = ''));
+    if (!more) continue;
+    more.hidden = true;
+    if (row.scrollWidth <= row.clientWidth + 1) continue;
+    more.hidden = false;
+    const gone = [];
+    for (let i = icons.length - 1; i > 0; i--) {
+      icons[i].style.display = 'none';
+      gone.unshift(icons[i].title);
+      more.textContent = `+${gone.length}`;
+      if (row.scrollWidth <= row.clientWidth + 1) break;
+    }
+    more.title = gone.join(', ');
+    more.setAttribute('aria-label', `${gone.length} more badges: ${gone.join(', ')}`);
+  }
+}
+let fitT;
+window.addEventListener('resize', () => {
+  clearTimeout(fitT);
+  fitT = setTimeout(fitBadges, 120);
+});
 
 // Tell the player about badges they just earned
 function newBadges(before, after) {

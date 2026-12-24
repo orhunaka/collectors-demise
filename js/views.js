@@ -533,6 +533,7 @@ function render(anim) {
     clearTimeout(render.t);
     render.t = setTimeout(() => v.classList.remove('anim', 'listin'), 1600);
   }
+  if (view === 'friends') fitBadges();
   if (view === 'col' && anim === true) {
     const c = $('.cu');
     c && countUp(c, +c.dataset.to, 150, 800);
