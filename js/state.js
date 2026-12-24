@@ -33,16 +33,44 @@ const varIn = (si, v) => {
   const cs = setCards(si).filter(c => c.ri >= 3);
   return [cs.filter(c => copies(c.id).some(x => x.v === v)).length, cs.length];
 };
-const fodder = id =>
-  sorted(id)
-    .slice(1)
-    .filter(x => !x.v);
+// The copies the binder keeps: the best of each version (regular, Holo, Alt Art)
+const kept = id => {
+  const k = new Set(),
+    seen = new Set();
+  for (const x of sorted(id))
+    if (!seen.has(x.v || 0)) {
+      seen.add(x.v || 0);
+      k.add(x.u);
+    }
+  return k;
+};
+const fodder = id => {
+  const k = kept(id);
+  return sorted(id).filter(x => !x.v && !k.has(x.u));
+};
+// From Ascension 3 (or once a variant is found) the binder has Holo and Alt Art slots too
+const vOn = si => ascLevel() >= 3 || varIn(si, 1)[0] > 0 || varIn(si, 2)[0] > 0;
+// Binder slots filled / total: regular versions, plus Holo and Alt Art when they are on
+const binderN = si => {
+  const cs = setCards(si);
+  let n = cs.filter(c => copies(c.id).some(x => !x.v)).length,
+    t = cs.length;
+  if (vOn(si))
+    for (const v of [1, 2]) {
+      const [a, b] = varIn(si, v);
+      n += a;
+      t += b;
+    }
+  return [n, t];
+};
 function dupes() {
   const o = [];
-  for (const c of CARDS)
+  for (const c of CARDS) {
+    const k = kept(c.id);
     sorted(c.id)
-      .slice(1)
+      .filter(x => !k.has(x.u))
       .forEach(x => o.push({ c, x }));
+  }
   return o.sort((a, b) => value(b.c, b.x.g) - value(a.c, a.x.g));
 }
 const setDone = (si, k) =>

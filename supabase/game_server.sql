@@ -957,14 +957,20 @@ begin
   return public.cd_open_packs(p_pack, p_n);
 end $$;
 
--- sells the listed copies; the best copy of each card is always kept
+-- The copy the binder keeps: the best of each version (regular, Holo, Alt Art) of a card
+create or replace function game.kept(u uuid, p_copy bigint) returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from game.copies c where c.id = p_copy and c.user_id = u
+    and c.id = (select x.id from game.copies x where x.user_id = u and x.card_id = c.card_id and x.v = c.v
+                order by x.grade desc, x.id asc limit 1)) $$;
+
+-- sells the listed copies; the best copy of each version of a card is always kept
 create or replace function public.cd_sell(p_ids bigint[]) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; v_total int; v_cnt int; v_ids bigint[];
 begin
   pl := game.lock_player(u);
   with best as (
-    select distinct on (card_id) id from game.copies where user_id = u order by card_id, grade desc, id asc),
+    select distinct on (card_id, v) id from game.copies where user_id = u order by card_id, v, grade desc, id asc),
   sel as (
     select c.id, c.card_id, c.grade, c.v from game.copies c
      where c.user_id = u and c.id = any(p_ids) and c.id not in (select id from best))
@@ -1081,7 +1087,7 @@ begin
   pl := game.lock_player(u);
   select k.* into v_card from game.copies c join game.cards k on k.id = c.card_id where c.id = p_copy and c.user_id = u;
   if not found then raise exception 'That card is not in your binder.'; end if;
-  if p_copy = (select id from game.copies where user_id = u and card_id = v_card.id order by grade desc, id asc limit 1) then
+  if game.kept(u, p_copy) then
     raise exception 'Your best copy of each card is always kept. Pick a duplicate.'; end if;
   if not exists (select 1 from game.cards k where k.set_idx = v_card.set_idx
                    and not exists (select 1 from game.copies x where x.user_id = u and x.card_id = k.id)) then
@@ -1649,7 +1655,7 @@ begin
    where c.id = p_copy and c.user_id = u;
   if not found then raise exception 'That card is not yours.'; end if;
   select id into v_best from game.copies where user_id = u and card_id = v_card order by grade desc, id limit 1;
-  if v_best = p_copy then raise exception 'Use a duplicate: your best copy of each card is always kept.'; end if;
+  if game.kept(u, p_copy) then raise exception 'Use a duplicate: your best copy of each card is always kept.'; end if;
   v_chance := (array[.2,.24,.28,.32,.38,.45])[v_r + 1] * p_coins / 10000.0;
   v_ok := random() < v_chance;
   delete from game.copies where id = p_copy;
@@ -1714,7 +1720,7 @@ begin
   select * into b from game.copies where user_id = u and card_id = p_card order by grade desc, id asc limit 1;
   if not found then raise exception 'You do not own this card yet.'; end if;
   if b.grade >= 100 then raise exception 'This card is already Pristine 100.'; end if;
-  select * into d from game.copies where user_id = u and card_id = p_card and id <> b.id and v = 0 order by grade asc, id asc limit 1;
+  select * into d from game.copies where user_id = u and card_id = p_card and id <> b.id and v = 0 and not game.kept(u, id) order by grade asc, id asc limit 1;
   if not found then raise exception 'You need a duplicate of this card to upgrade it (Holo and Alt Art copies are never used up).'; end if;
   v_cost := game.up_cost(p_card, b.grade);
   if (select coins from game.players where user_id = u) < v_cost then raise exception 'You need % coins for this upgrade.', v_cost; end if;
@@ -1762,8 +1768,7 @@ begin
       if v_g is null then v_stop := 'none'; exit; end if;
       if v_g >= 100 then v_stop := 'max'; exit; end if;
       if not exists (select 1 from game.copies c where c.user_id = u and c.card_id = p_cards[i] and c.v = 0
-                       and c.id <> (select id from game.copies x where x.user_id = u and x.card_id = p_cards[i]
-                                     order by grade desc, id asc limit 1)) then v_stop := 'dups'; exit; end if;
+                       and not game.kept(u, c.id)) then v_stop := 'dups'; exit; end if;
       if (select coins from game.players where user_id = u) < game.up_cost(p_cards[i], v_g) then v_stop := 'coins'; exit; end if;
       r := game.forge_once(u, p_cards[i]);
       v_tries := v_tries + 1; v_cost := v_cost + (r ->> 'cost')::int; v_to := (r ->> 'to')::int;

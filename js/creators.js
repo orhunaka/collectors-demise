@@ -145,7 +145,7 @@ const crDupes = () =>
   CARDS.filter(c => copies(c.id).length > 1)
     .flatMap(c =>
       sorted(c.id)
-        .slice(1)
+        .filter(x => !kept(c.id).has(x.u))
         .map(x => ({ c, u: x.u, g: x.g })),
     )
     .sort((a, b) => a.c.ri - b.c.ri || a.g - b.g);

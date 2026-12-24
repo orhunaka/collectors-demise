@@ -56,7 +56,12 @@ const A = {
     render();
     toast(`Free ${PACKS[k].n} claimed`);
   },
-  card: v => detail(+v),
+  card: v => detail(...String(v).split(':').map(Number)),
+  vmiss: v => {
+    const [id, k] = v.split(':').map(Number),
+      c = CARDS[id - 1];
+    toast(`${VAR[k]} ${cno(c)} undiscovered · can drop from ${RAR[c.ri].n} pulls from Ascension 3`);
+  },
   miss: v => {
     const c = CARDS[v - 1];
     toast(`${cno(c)} undiscovered · ${RAR[c.ri].n} ${EL[c.el].n} card`);
@@ -65,7 +70,7 @@ const A = {
     const [id, u] = v.split(':').map(Number),
       c = CARDS[id - 1],
       cs = sorted(id);
-    if (cs.length < 2 || cs[0].u === u) return;
+    if (cs.length < 2 || kept(id).has(u)) return;
     const go = async () => {
       await sell([{ c, x: cs.find(y => y.u === u) }]);
       if (!$('#modal').classList.contains('hide')) copies(id).length > 1 ? detail(id) : closeModal();

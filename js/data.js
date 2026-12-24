@@ -336,7 +336,7 @@ const UPDATES = [
         [
           'From Ascension 3, any Epic, Legendary or Mythic you pull can come out as a Holo (a full rainbow foil) or an Alt Art (a sketchbook drawing).',
           'Holo copies sell for 2× and Alt Art for 3×. Sell-all buttons and the Grade Forge never use them up.',
-          'Your binder shows off your fanciest version of each card.',
+          'Your binder has its own slot for the regular, Holo and Alt Art version of each Epic, Legendary and Mythic, so a set holds 68 slots. Your best copy of each version is always kept. Set completion still counts the 50 cards.',
           'Each set in your binder counts the Holo and Alt Art versions you have found. Find them all for the Prism and Sketchbook badges.',
         ],
       ],

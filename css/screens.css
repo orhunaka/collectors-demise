@@ -2633,3 +2633,26 @@ button.danger {
     grid-column: 2;
   }
 }
+
+/* Binder: empty Holo and Alt Art slots, and the set-completion line */
+.miss.vmiss1 {
+  border-color: rgba(140, 220, 255, 0.55);
+  background:
+    linear-gradient(135deg, rgba(255, 90, 160, 0.1), rgba(90, 200, 255, 0.1), rgba(160, 255, 140, 0.1)),
+    repeating-linear-gradient(45deg, #1a1326 0 8px, #160f20 8px 16px);
+}
+.miss.vmiss1 small {
+  color: #9fe3ff;
+}
+.miss.vmiss2 {
+  border-color: rgba(230, 210, 170, 0.5);
+  background: repeating-linear-gradient(-45deg, #211b16 0 8px, #1b1611 8px 16px);
+}
+.miss.vmiss2 small {
+  color: #e8d6ae;
+}
+.bsub {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+}

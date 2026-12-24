@@ -152,7 +152,7 @@ const mobileSelect = (opts, cur, act, label) =>
     .map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${l}</option>`)
     .join('')}</select></label>`;
 const setTabs = (cur, act, mobile) => {
-  const label = si => `${unlocked(si) ? '' : '🔒 '}${SETS[si].n} · ${uniqIn(si)}/50`;
+  const label = si => `${unlocked(si) ? '' : '🔒 '}${SETS[si].n} · ${binderN(si).join('/')}`;
   return `<div class="tabs ${mobile ? 'mhide' : ''}">${SETS.map((st, si) => `<button class="${si === cur ? 'on' : ''}" data-a="${act}" data-v="${si}">${label(si)}</button>`).join('')}</div>${
     mobile
       ? mobileSelect(
@@ -173,14 +173,11 @@ function vCol() {
   if (!unlocked(si))
     return `<div class="vh"><h2>${st.n} Collection</h2></div>${setTabs(si, 'cset')}${lockHTML(si)}`;
   const u = uniqIn(si),
+    [bn, bt] = binderN(si),
+    vs = vOn(si),
     sc = score(),
     rk = rank(sc);
-  let list = setCards(si).filter(
-    c =>
-      (F.el === 'all' || c.el === F.el) &&
-      (F.r === 'all' || c.r === F.r) &&
-      (F.own === 'all' || (F.own === 'own') === !!copies(c.id).length),
-  );
+  let list = setCards(si).filter(c => (F.el === 'all' || c.el === F.el) && (F.r === 'all' || c.r === F.r));
   if (F.sort === 'rar') list.sort((a, b) => b.ri - a.ri || a.id - b.id);
   if (F.sort === 'grade') list.sort((a, b) => (best(b.id) ?? -1) - (best(a.id) ?? -1));
   if (F.sort === 'count') list.sort((a, b) => copies(b.id).length - copies(a.id).length);
@@ -188,7 +185,7 @@ function vCol() {
     `<select data-f="${id}" aria-label="${id}">${arr.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   return `<div class="vh"><h2>${st.n} Collection</h2></div>
   ${setTabs(si, 'cset')}
-  <div class="hero"><div class="panel"><div class="big"><span class="cu" data-to="${u}">${u}</span><small> / 50 discovered</small></div><div class="bar" style="margin-top:12px"><i style="width:${u * 2}%"></i></div>
+  <div class="hero"><div class="panel"><div class="big"><span class="cu" data-to="${bn}">${bn}</span><small> / ${bt} ${vs ? 'collected' : 'discovered'}</small></div><div class="bar" style="margin-top:12px"><i style="width:${(bn / bt) * 100}%"></i></div>${vs ? `<small class="mute bsub">${u} / 50 cards discovered for set completion. Holo and Alt Art slots are extra.</small>` : ''}
    <div class="ms">${MS.map(m => {
      const k = pre(si) + 'm' + m.n,
        ok = S.claimed.includes(k),
@@ -220,11 +217,19 @@ function vCol() {
   )}</div>
   <div class="grid">${
     list
-      .map((c, i) => {
-        const n = copies(c.id).length,
+      .flatMap(c => (vs && c.ri >= 3 ? [0, 1, 2] : [vs ? 0 : null]).map(v => ({ c, v })))
+      .filter(({ c, v }) => {
+        const has = v == null ? copies(c.id).length : copies(c.id).some(x => (x.v || 0) === v);
+        return F.own === 'all' || (F.own === 'own') === !!has;
+      })
+      .map(({ c, v }, i) => {
+        const cs = v == null ? sorted(c.id) : sorted(c.id).filter(x => (x.v || 0) === v),
+          n = cs.length,
           st = `style="--i:${Math.min(i, 40)}"`;
-        return n
-          ? `<button class="slot" ${st} data-a="card" data-v="${c.id}" aria-label="${c.name}">${n > 1 ? `<span class="cnt">×${n}</span>` : ''}${cardHTML(c, best(c.id), showCopy(c.id).v)}</button>`
+        if (n)
+          return `<button class="slot" ${st} data-a="card" data-v="${c.id}${v == null ? '' : ':' + v}" aria-label="${v ? VAR[v] + ' ' : ''}${c.name}">${n > 1 ? `<span class="cnt">×${n}</span>` : ''}${cardHTML(c, cs[0].g, v == null ? showCopy(c.id).v : v)}</button>`;
+        return v
+          ? `<button class="slot" ${st} data-a="vmiss" data-v="${c.id}:${v}" aria-label="Undiscovered ${VAR[v]} ${cno(c)}"><div class="miss r${c.r} vmiss${v}"><span>${cno(c)}</span><small>${VAR[v]}</small></div></button>`
           : `<button class="slot" ${st} data-a="miss" data-v="${c.id}" aria-label="Undiscovered card ${cno(c)}"><div class="miss r${c.r}"><span>${cno(c)}</span><small>${RAR[c.ri].n}</small></div></button>`;
       })
       .join('') || '<p class="mute">No cards match these filters.</p>'
@@ -540,17 +545,19 @@ function render(anim) {
   }
 }
 
-function detail(id) {
+function detail(id, v) {
   const c = CARDS[id - 1],
     cs = sorted(id),
     E = EL[c.el],
-    b = cs[0];
-  modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g, showCopy(id).v)}</div></div><div><span class="mute">${SETS[c.set].n} ${cno(c)} · ${E.n} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
+    k = kept(id),
+    b = (v != null && cs.find(x => (x.v || 0) === v)) || cs[0],
+    shownV = v != null && cs.some(x => (x.v || 0) === v) ? v : showCopy(id).v;
+  modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g, shownV)}</div></div><div><span class="mute">${SETS[c.set].n} ${cno(c)} · ${E.n} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
   <div class="slab"><span>Grade ${b.g}</span><span>${tier(b.g)}</span></div>
-  ${cs.length > 1 && b.g < 100 ? `<button class="upbtn" data-a="upfrom" data-v="${id}">Upgrade in the Grade Forge · ${Math.round(upOdds(b.g) * 100)}%</button>` : ''}
+  ${fodder(id).length && cs[0].g < 100 ? `<button class="upbtn" data-a="upfrom" data-v="${id}">Upgrade in the Grade Forge · ${Math.round(upOdds(cs[0].g) * 100)}%</button>` : ''}
   <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span><span>Dungeon power</span><span>${RP[c.ri] + Math.round(b.g / 10)} + surge</span><span>Strong against</span><span>${EL[BEATS[c.el]].n}</span><span>Score contribution</span><span>${fmt(RAR[c.ri].pts * SETS[c.set].pts * (0.4 + (0.6 * b.g) / 100))}</span></div>
   <p class="flv">${c.fl}</p><b>Your copies (${cs.length})</b>
-  <div class="cps">${cs.map((x, i) => `<div class="cp"><span>${x.v ? `<b class="vtag ${x.v === 2 ? 'alt' : ''}">${VAR[x.v]}</b> ` : ''}Grade <b>${x.g}</b> · ${tier(x.g)}</span>${i === 0 ? '<span class="chip" style="min-height:30px">Kept in binder</span>' : `<button data-a="sellc" data-v="${id}:${x.u}">Sell · ${fmt(sellValue(c, x.g, x.v))}</button>`}</div>`).join('')}</div></div></div>`);
+  <div class="cps">${cs.map((x, i) => `<div class="cp"><span>${x.v ? `<b class="vtag ${x.v === 2 ? 'alt' : ''}">${VAR[x.v]}</b> ` : ''}Grade <b>${x.g}</b> · ${tier(x.g)}</span>${k.has(x.u) ? '<span class="chip" style="min-height:30px">Kept in binder</span>' : `<button data-a="sellc" data-v="${id}:${x.u}">Sell · ${fmt(sellValue(c, x.g, x.v))}</button>`}</div>`).join('')}</div></div></div>`);
   const t = $('.tilt');
   t.addEventListener('pointermove', e => {
     const r = t.getBoundingClientRect(),

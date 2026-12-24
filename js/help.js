@@ -31,7 +31,7 @@ function helpTopics() {
       'col',
       'Your collection, set by set.',
       [
-        'Every card you have found is shown with the grade of your best copy. Cards you have not found yet are dark slots with their number.',
+        'Every card you have found is shown with the grade of your best copy. Cards you have not found yet are dark slots with their number. From Ascension 3, each Epic, Legendary and Mythic also gets a Holo and an Alt Art slot, so a set has 68 slots. Set completion still counts the 50 cards.',
         'Tap a card to see its details: its stats, what it is strong against and every copy you own. You can sell spare copies from there.',
         'Use the filters to find cards by element or rarity, or to show only what you are missing.',
         'Reach card-count milestones and finish element sets (every card of one element) to claim coins and packs right on this page.',
@@ -94,7 +94,7 @@ function helpTopics() {
       'market',
       'Sell your duplicates for coins.',
       [
-        'Your best copy of each card is always kept, so only true duplicates are listed.',
+        'Your best copy of each card is always kept (and your best Holo and Alt Art copy too), so only true duplicates are listed.',
         'Price depends on rarity, grade and set: Mint 90+ sells for 2.5×, Gem Mint 95+ for 4× and a Pristine 100 for 12×.',
         'Sell one card at a time, every Common and Uncommon at once, or all duplicates at once.',
       ],
