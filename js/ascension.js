@@ -170,7 +170,7 @@ function vAscend() {
     <div class="perks">${offer.map(k => perkCard(k, { offer: true, on: ASC.pick === k })).join('')}</div>
     ${
       ASC.pick
-        ? `<div class="ascwarn"><b>What happens when you ascend</b><ul><li>All your cards are removed, and the sets start over.</li><li>Your packs are cleared and your coins reset to ${fmt(500 + 20000 * head)}, with 3 starter packs${head ? ` and ${head} Elite pack${head === 1 ? '' : 's'}` : ''}.</li><li>Open trades, a Grim Fifty hand, a duel and a binder in progress end.</li><li>You keep your badges, friends, stats, creator cards and every perk.</li></ul></div>
+        ? `<div class="ascwarn"><b>What happens when you ascend</b><ul><li>All your cards are removed, and the sets start over.</li><li>Your packs are cleared and your coins reset to ${fmt(500 + 20000 * head)}, with 3 starter packs${head ? ` and ${head} Elite pack${head === 1 ? '' : 's'}` : ''}.</li><li>Open trades, a Dungeon run and a binder in progress end.</li><li>You keep your badges, friends, stats, creator cards and every perk.</li></ul></div>
     <button class="ascgo ${ASC.armed ? 'armed' : ''}" data-a="ascgo" ${ASC.busy ? 'disabled' : ''}>${ASC.busy ? 'Ascending…' : ASC.armed ? `Tap again to ascend with ${PERK[ASC.pick][1]}` : `Ascend with ${PERK[ASC.pick][1]}`}</button>`
         : ''
     }</div>`

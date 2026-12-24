@@ -257,21 +257,12 @@ const A = {
     render(true);
     window.scrollTo(0, 0);
   },
-  gfdeal: () => gfDeal(),
-  gfhit: () => gfHit(),
-  gfstand: () => gfStand(),
-  gfquick: v => gfQuick(v),
   crload: () => loadCreators(),
   crsubmit: () => crSubmit(),
   crvote: v => crVote(v),
   crrep: v => crReport(v),
   crdel: v => crDelete(v),
   crrestore: v => crRestore(v),
-  crpick: v => {
-    CR.pick = v;
-    render();
-  },
-  crswitch: () => crSwitch(),
   testsnd: () => {
     sfx.swipe();
     setTimeout(() => sfx.chime(4), 250);
@@ -280,17 +271,6 @@ const A = {
     SW.tab = v;
     render(true);
   },
-  swpick: v => {
-    SW.sel = v;
-    render();
-  },
-  swgo: () => switchGo(),
-  cfside: v => {
-    if (CF.busy) return;
-    CF.side = v;
-    render();
-  },
-  cfquick: v => cfQuick(v),
   helpgo: v => helpGo(v),
   pfedit: () => pfOpen(),
   pfav: v => pfPick('av', v),
@@ -304,10 +284,6 @@ const A = {
     render();
   },
   upbatch: () => upBatch(),
-  gdgo: () => gdStart(),
-  gdpick: v => gdGuess(v),
-  gdquick: v => gdQuick(v),
-  cfgo: () => flipGo(),
   bmstart: () => bmStart(),
   dgpick: v => dgToggle(v),
   dgauto: () => dgAuto(),
@@ -330,10 +306,6 @@ const A = {
   bmin: v => bmIn(v),
   bmout: v => bmOut(v),
   bmfinish: () => bmFinish(),
-  swagain: () => {
-    SW.tab = gameShown('switch') ? 'switch' : 'dg';
-    closeModal();
-  },
   reset: async () => {
     if (!armReset) {
       armReset = true;
@@ -412,12 +384,7 @@ document.addEventListener('click', e => {
   A[a]?.(b.dataset.v, b);
 });
 document.addEventListener('input', e => {
-  if (e.target.dataset?.sw === 'coins') return swSlide(e.target.value);
-  if (e.target.dataset?.cf === 'bet') return cfBet(e.target.value);
-  if (e.target.dataset?.gd === 'bet') return gdBet(e.target.value);
-  if (e.target.dataset?.gf === 'bet') return gfBetInput(e.target.value);
   if (e.target.dataset?.cr === 'name') return void (CR.name = e.target.value);
-  if (e.target.dataset?.cr === 'coins') return crCoinsInput(e.target.value);
   if (e.target.dataset?.fr === 'code') return void (FR.code = e.target.value);
   if (e.target.dataset?.tr) return tradeCoins(e.target.dataset.tr, e.target.value);
   const k = e.target.dataset?.vol;

@@ -360,7 +360,7 @@ create or replace function game.friend_count(u uuid) returns int language sql st
 --   set0/1/2  completed Genesis / Eclipse / Requiem (all 50 cards at once)
 --   perf0/1/2  every card of Genesis / Eclipse / Requiem at Pristine 100 (adds a big score bonus, see game.perf_bonus)
 --   duel  entered the Dungeon (or fought a duel before v5.0) · dgc0/1/2  cleared Normal / Nightmare / Abyss
---   switch  used Card Switcher · flip  flipped a coin · bm  finished a binder · gf  played Grim Fifty
+--   bm  finished a binder
 --   friend  made a friend · trade  completed a trade · upg  used the Grade Forge
 alter table game.players add column if not exists badges jsonb not null default '{}';
 
@@ -426,9 +426,7 @@ begin
                + coalesce((pl.stats ->> 'dgr')::int, 0)),
       ('dgc0', coalesce((pl.stats ->> 'dgc0')::int, 0)), ('dgc1', coalesce((pl.stats ->> 'dgc1')::int, 0)),
       ('dgc2', coalesce((pl.stats ->> 'dgc2')::int, 0)),
-      ('switch', coalesce((pl.stats ->> 'sw')::int, 0)), ('flip', coalesce((pl.stats ->> 'cf')::int, 0)),
-      ('bm', coalesce((pl.stats ->> 'bm')::int, 0)), ('gf', coalesce((pl.stats ->> 'gf')::int, 0)),
-      ('gd', coalesce((pl.stats ->> 'gd')::int, 0)),
+      ('bm', coalesce((pl.stats ->> 'bm')::int, 0)),
       ('trade', coalesce((pl.stats ->> 'tr')::int, 0)), ('upg', coalesce((pl.stats ->> 'up')::int, 0)),
       ('asc', coalesce((pl.stats ->> 'asc')::int, 0)),
       ('friend', game.friend_count(u))) x(k, n)
@@ -475,81 +473,6 @@ create trigger badges_friends after insert or update on game.friends
 update game.players set badges = jsonb_build_object('tester', (extract(epoch from now()) * 1000)::bigint) || badges
  where not badges ? 'tester';
 select game.award_badges(user_id) from game.players;
-
--- ---------- Grim Fifty minigame (v2.0.2) ----------
--- Like 21, but to 50. A card is worth its grade / 5 (rounded up, 1-20) plus 3 per rarity step
--- (Common +0 ... Mythic +15), so better cards count for more. The player is dealt from the cards they own
--- (the best copy of each, never the same card twice in a hand); the dealer deals itself pack-style cards
--- (Wanderer Pack odds, grade 40-99) and draws until it has 40 or more.
--- Win pays 2x the bet, exactly 50 pays 2.5x, a tie returns the bet.
-create table if not exists game.fifty (
-  user_id    uuid primary key references game.players (user_id) on delete cascade,
-  bet        int not null,
-  hand       jsonb not null default '[]',
-  dealer     jsonb not null default '[]',
-  done       boolean not null default false,
-  out        text,
-  payout     int not null default 0,
-  created_at timestamptz not null default now());
-alter table game.fifty enable row level security;
-revoke all on game.fifty from public;
-do $$ begin
-  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on game.fifty from anon; end if;
-  if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on game.fifty from authenticated; end if;
-end $$;
-
-create or replace function game.gf_value(p_card int, p_grade int) returns int language sql stable set search_path = '' as $$
-  select ceil(p_grade / 5.0)::int + 3 * (select rarity from game.cards where id = p_card) $$;
-create or replace function game.gf_sum(h jsonb) returns int language sql stable set search_path = '' as $$
-  select coalesce(sum(game.gf_value((x ->> 'id')::int, (x ->> 'g')::int)), 0)::int from jsonb_array_elements(h) x $$;
-
--- A random card the player owns (best copy) that isn't in the hand yet
-create or replace function game.gf_player_card(u uuid, h jsonb) returns jsonb language sql volatile set search_path = '' as $$
-  select jsonb_build_object('id', c.card_id, 'g', max(c.grade))
-    from game.copies c
-   where c.user_id = u and not exists (select 1 from jsonb_array_elements(h) x where (x ->> 'id')::int = c.card_id)
-   group by c.card_id order by random() limit 1 $$;
-
--- A pack-style card for the dealer, from the sets the player has unlocked
-create or replace function game.gf_dealer_card(u uuid) returns jsonb language plpgsql volatile set search_path = '' as $$
-declare r int := game.pick_rarity('{62,25,9.5,2.8,0.6,0.1}'); v_id int;
-begin
-  select id into v_id from game.cards
-   where rarity = r and game.unlocked(u, set_idx) order by random() limit 1;
-  if v_id is null then select id into v_id from game.cards where rarity = r and set_idx = 0 order by random() limit 1; end if;
-  return jsonb_build_object('id', v_id, 'g', 40 + floor(random() * 60)::int);
-end $$;
-
--- What the player may see: the dealer's second card stays face down until the hand is over
-create or replace function game.gf_json(f game.fifty) returns jsonb language sql stable set search_path = '' as $$
-  select jsonb_build_object('bet', f.bet, 'hand', f.hand, 'sum', game.gf_sum(f.hand),
-    'dealer', case when f.done then f.dealer else jsonb_build_array(f.dealer -> 0) end,
-    'dealerN', jsonb_array_length(f.dealer),
-    'dsum', case when f.done then game.gf_sum(f.dealer) else game.gf_sum(jsonb_build_array(f.dealer -> 0)) end,
-    'done', f.done, 'out', f.out, 'payout', f.payout) $$;
-
--- Dealer plays out its hand and the bet is settled
-create or replace function game.gf_finish(u uuid) returns void language plpgsql set search_path = '' as $$
-declare f game.fifty; ps int; ds int; v_out text; v_pay int;
-begin
-  select * into f from game.fifty where user_id = u for update;
-  ps := game.gf_sum(f.hand);
-  if ps <= 50 then
-    while game.gf_sum(f.dealer) < 40 loop f.dealer := f.dealer || game.gf_dealer_card(u); end loop;
-  end if;
-  ds := game.gf_sum(f.dealer);
-  v_out := case when ps > 50 then 'bust'
-                when ps = 50 and ds <> 50 then 'fifty'
-                when ds > 50 or ps > ds then 'win'
-                when ps = ds then 'push'
-                else 'loss' end;
-  v_pay := case v_out when 'fifty' then floor(f.bet * 2.5)::int when 'win' then 2 * f.bet when 'push' then f.bet else 0 end;
-  update game.fifty set dealer = f.dealer, done = true, out = v_out, payout = v_pay where user_id = u;
-  update game.players set coins = coins + v_pay where user_id = u;
-  perform game.stat_add(u, 'gf', 1);
-  if v_out in ('win', 'fifty') then perform game.stat_add(u, 'gfWon', 1); end if;
-  perform game.stat_add(u, 'gfNet', v_pay - f.bet);
-end $$;
 
 -- Perfect-set badges add 5,000 x set weight to the collection score each, and stay once earned.
 create or replace function game.perf_bonus(b jsonb) returns int language sql immutable set search_path = '' as $$
@@ -758,33 +681,13 @@ create or replace function game.dg_state(u uuid) returns jsonb language sql stab
   from game.players p where p.user_id = u $$;
 
 
--- ---------- Guess the Demise (minigame) ----------
--- One card is shown without its name or number; pick its name from three options within 10 seconds.
--- The bet is paid up front; a right answer pays it back doubled. 20 rounds a day.
-alter table game.players add column if not exists gd_day date;
-alter table game.players add column if not exists gd_n int not null default 0;
 -- Profile: an in-game picture and frame (0 = the starter ones every new player gets) and a short "about me"
 alter table game.players add column if not exists avatar int not null default 0;
 alter table game.players add column if not exists frame int not null default 0;
 alter table game.players add column if not exists bio text not null default '';
 -- Pictures and frames unlocked later (e.g. from a season pass), as 'av5', 'fr3'; the starter ones are always owned
 alter table game.players add column if not exists cos_own text[] not null default '{}';
-create table if not exists game.guess (
-  user_id uuid primary key references game.players (user_id) on delete cascade,
-  card int not null, opts int[] not null, bet int not null,
-  at timestamptz not null default clock_timestamp(), done boolean not null default false);
-alter table game.guess enable row level security;
-create or replace function game.gd_left(u uuid) returns int language sql stable set search_path = '' as $$
-  select case when gd_day = current_date then greatest(0, 20 - gd_n) else 20 end from game.players where user_id = u $$;
 -- What the game may see of a round: the options and what the card looks like, never which one it is
-create or replace function game.gd_json(g game.guess) returns jsonb language sql stable set search_path = '' as $$
-  select jsonb_build_object('opts', to_jsonb(g.opts), 'bet', g.bet, 'at', (extract(epoch from g.at) * 1000)::bigint,
-    'set', k.set_idx, 'el', k.element, 'r', k.rarity)
-  from game.cards k where k.id = g.card $$;
-create or replace function game.gd_state(u uuid) returns jsonb language sql stable set search_path = '' as $$
-  select jsonb_build_object('left', game.gd_left(u),
-    'round', (select game.gd_json(g) from game.guess g where g.user_id = u and not g.done
-                and g.at > clock_timestamp() - interval '11 seconds')) $$;
 
 create or replace function game.state(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object(
@@ -806,7 +709,6 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
         'startedAt', (extract(epoch from b.started_at) * 1000)::bigint,
         'readyAt', (extract(epoch from b.ready_at) * 1000)::bigint)
         from game.binders b where b.user_id = u),
-    'fifty', (select game.gf_json(f) from game.fifty f where f.user_id = u),
     'income', game.income(u),
     'adsLeft', case when p.ads_day = current_date then greatest(0, 10 - p.ads_n) else 10 end,
     'cards', coalesce((select jsonb_object_agg(z.card_id::text, z.arr) from (
@@ -815,7 +717,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'quests', coalesce((select jsonb_agg(jsonb_build_object('id', q.qid, 'slot', q.slot, 't', q.t, 'n', q.n,
         'x', q.x, 'p', q.p, 'txt', q.txt, 'rw', q.rw) order by q.slot)
         from game.quests q where q.user_id = u), '[]'::jsonb),
-    'dg', game.dg_state(u), 'gd', game.gd_state(u))
+    'dg', game.dg_state(u))
   from game.players p where p.user_id = u $$;
 
 create or replace function game.fresh_packs() returns jsonb language sql immutable set search_path = '' as $$
@@ -1067,12 +969,10 @@ declare u uuid := game.me(); pl game.players;
 begin
   pl := game.lock_player(u);
   delete from game.trades where a = u or b = u;
-  delete from game.fifty where user_id = u;
   delete from game.copies where user_id = u;
   delete from game.quests where user_id = u;
   delete from game.dungeon where user_id = u;
   delete from game.binders where user_id = u;
-  delete from game.guess where user_id = u;
   delete from game.creator_cards where user_id = u;
   -- A full wipe, Ascension included. Kept: one-time badges (The "Reis", Gametester, Weekly Creator),
   -- unlocked profile pictures and frames, the profile itself, friends and chat.
@@ -1080,92 +980,10 @@ begin
     badges = coalesce((select jsonb_object_agg(b.key, b.value) from jsonb_each(pl.badges) b
                         where b.key in ('reis', 'tester', 'wcreator')), '{}'::jsonb),
     asc_level = 0, perks = '{}', legacy = 0,
-    dg_keys = 0, dg_free = null, dg_tier = 0, dg_best = 0, gd_day = null, gd_n = 0
+    dg_keys = 0, dg_free = null, dg_tier = 0, dg_best = 0
   where user_id = u;
   perform game.fill_quests(u);
   return jsonb_build_object('state', game.state(u));
-end $$;
-
--- ---------- Card Switcher minigame ----------
--- Trade in a duplicate plus some coins for a chance at a card you are missing from the same set.
--- The chance grows with every coin but levels off: cap x (1 - e^(-coins / scale)).
--- The cap depends on the duplicate's rarity (20% for a Common up to 45% for a Mythic); scale = 500 x set multiplier.
-create or replace function game.switch_chance(p_rarity int, p_set int, p_coins int) returns numeric
-language sql immutable set search_path = '' as $$
-  select round(((array[0.20,0.24,0.28,0.32,0.38,0.45])[p_rarity + 1]
-         * (1 - exp(-greatest(p_coins, 0) / (500 * game.set_mult(p_set)))))::numeric, 4) $$;
-
-create or replace function public.cd_switch(p_copy bigint, p_coins int) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; v_card game.cards; v_chance numeric; v_max int; v_w float8[];
-  r int; v_new int; v_el text; g int; v_win boolean := false; v_best jsonb; v_unl jsonb := '[]';
-begin
-  pl := game.lock_player(u);
-  select k.* into v_card from game.copies c join game.cards k on k.id = c.card_id where c.id = p_copy and c.user_id = u;
-  if not found then raise exception 'That card is not in your binder.'; end if;
-  if game.kept(u, p_copy) then
-    raise exception 'Your best copy of each card is always kept. Pick a duplicate.'; end if;
-  if not exists (select 1 from game.cards k where k.set_idx = v_card.set_idx
-                   and not exists (select 1 from game.copies x where x.user_id = u and x.card_id = k.id)) then
-    raise exception 'You already have every card in that set.'; end if;
-  v_max := round(1500 * game.set_mult(v_card.set_idx))::int;
-  if p_coins is null or p_coins < 10 or p_coins > v_max then
-    raise exception 'Add between 10 and % coins.', v_max; end if;
-  if pl.coins < p_coins then raise exception 'Not enough coins.'; end if;
-  v_chance := game.switch_chance(v_card.rarity, v_card.set_idx, p_coins);
-  update game.players set coins = coins - p_coins where user_id = u;
-  delete from game.copies where id = p_copy and user_id = u;
-  perform game.stat_add(u, 'sw', 1);
-  perform game.stat_add(u, 'swSpent', p_coins);
-  if random() < v_chance then
-    v_win := true;
-    -- rarity follows a Wanderer Pack's odds, among the rarities you are still missing
-    select array_agg(case when exists (select 1 from game.cards k where k.set_idx = v_card.set_idx and k.rarity = i - 1
-                          and not exists (select 1 from game.copies x where x.user_id = u and x.card_id = k.id))
-                     then o else 0 end order by i)
-      into v_w from unnest(array[62,25,9.5,2.8,0.6,0.1]::float8[]) with ordinality t(o, i);
-    r := game.pick_rarity(v_w);
-    select k.id, k.element into v_new, v_el from game.cards k
-     where k.set_idx = v_card.set_idx and k.rarity = r
-       and not exists (select 1 from game.copies x where x.user_id = u and x.card_id = k.id)
-     order by random() limit 1;
-    if v_new is null then
-      select k.id, k.element, k.rarity into v_new, v_el, r from game.cards k
-       where k.set_idx = v_card.set_idx and not exists (select 1 from game.copies x where x.user_id = u and x.card_id = k.id)
-       order by random() limit 1;
-    end if;
-    g := game.roll_grade(0.03);
-    insert into game.copies (user_id, card_id, grade) values (u, v_new, g);
-    perform game.stat_add(u, 'swWon', 1);
-    perform game.qev(u, 'pull', jsonb_build_object('r', r, 'g', g, 'el', v_el, 'isNew', true, 'set', v_card.set_idx));
-    select stats -> 'best' into v_best from game.players where user_id = u;
-    if v_best is null or jsonb_typeof(v_best) <> 'object'
-       or game.value(v_new, g) > game.value((v_best ->> 'id')::int, (v_best ->> 'g')::int) then
-      update game.players set stats = jsonb_set(stats, '{best}', jsonb_build_object('id', v_new, 'g', g)) where user_id = u;
-    end if;
-    v_unl := game.check_unlocks(u);
-  end if;
-  return jsonb_build_object('state', game.state(u), 'win', v_win, 'chance', v_chance,
-    'card', case when v_win then jsonb_build_object('id', v_new, 'g', g) end, 'unlocked', v_unl);
-end $$;
-
--- ---------- Coinflip minigame ----------
--- Bet coins on the Eye or the Skull. A fair 50/50 flip: win doubles the bet, lose and it is gone.
-create or replace function public.cd_coinflip(p_bet int, p_side text) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; v_res text; v_win boolean;
-begin
-  pl := game.lock_player(u);
-  if p_side is null or p_side not in ('eye', 'skull') then raise exception 'Pick the Eye or the Skull.'; end if;
-  if p_bet is null or p_bet < 10 or p_bet > 10000 then raise exception 'Bet between 10 and 10,000 coins.'; end if;
-  if pl.coins < p_bet then raise exception 'Not enough coins.'; end if;
-  v_res := case when random() < 0.5 then 'eye' else 'skull' end;
-  v_win := v_res = p_side;
-  update game.players set coins = coins + case when v_win then p_bet else -p_bet end where user_id = u;
-  perform game.stat_add(u, 'cf', 1);
-  if v_win then perform game.stat_add(u, 'cfWon', 1); end if;
-  perform game.stat_add(u, 'cfNet', case when v_win then p_bet else -p_bet end);
-  return jsonb_build_object('state', game.state(u), 'result', v_res, 'win', v_win, 'bet', p_bet);
 end $$;
 
 -- ---------- Binder Maker minigame ----------
@@ -1423,58 +1241,15 @@ begin
   return jsonb_build_object('friends', game.friends_list(u), 'state', game.state(u));
 end $$;
 
-create or replace function public.cd_fifty_start(p_bet int) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; f game.fifty; h jsonb := '[]';
-begin
-  pl := game.lock_player(u);
-  select * into f from game.fifty where user_id = u;
-  if found and not f.done then raise exception 'Finish the hand you are playing first.'; end if;
-  if p_bet is null or p_bet < 10 or p_bet > 25000 then raise exception 'Bet between 10 and 25,000 coins.'; end if;
-  if pl.coins < p_bet then raise exception 'Not enough coins.'; end if;
-  if (select count(distinct card_id) from game.copies where user_id = u) < 10 then
-    raise exception 'You need at least 10 different cards to play Grim Fifty.'; end if;
-  update game.players set coins = coins - p_bet where user_id = u;
-  h := h || game.gf_player_card(u, h); h := h || game.gf_player_card(u, h);
-  insert into game.fifty (user_id, bet, hand, dealer) values (u, p_bet, h, jsonb_build_array(game.gf_dealer_card(u), game.gf_dealer_card(u)))
-  on conflict (user_id) do update set bet = excluded.bet, hand = excluded.hand, dealer = excluded.dealer,
-                                      done = false, out = null, payout = 0, created_at = now();
-  if game.gf_sum(h) >= 50 then perform game.gf_finish(u); end if;
-  return jsonb_build_object('state', game.state(u));
-end $$;
 
 -- Take another card. Going over 50 loses at once; landing on 50 stands automatically.
-create or replace function public.cd_fifty_hit() returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); f game.fifty; c jsonb;
-begin
-  perform game.lock_player(u);
-  select * into f from game.fifty where user_id = u for update;
-  if not found or f.done then raise exception 'Deal a new hand first.'; end if;
-  c := game.gf_player_card(u, f.hand);
-  if c is null then raise exception 'You have no more cards to draw. Stand instead.'; end if;
-  update game.fifty set hand = hand || c where user_id = u;
-  if game.gf_sum(f.hand || c) >= 50 then perform game.gf_finish(u); end if;
-  return jsonb_build_object('state', game.state(u));
-end $$;
 
-create or replace function public.cd_fifty_stand() returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); f game.fifty;
-begin
-  perform game.lock_player(u);
-  select * into f from game.fifty where user_id = u;
-  if not found or f.done then raise exception 'Deal a new hand first.'; end if;
-  perform game.gf_finish(u);
-  return jsonb_build_object('state', game.state(u));
-end $$;
 
 -- ---------- Creator's Dashboard (v3.0) ----------
 -- Players design their own card: an image (stored in the "creations" storage bucket) and a name.
 -- The week runs Monday to Sunday, Turkey time. Monday to Saturday: one design per player and thumbs up
 -- (one per design per player, never your own). Sunday: no submissions or voting; the design with the most
--- thumbs up wins (ties go to the earlier design), its creator gets the Weekly Creator badge, and everyone can
--- try to win that card through a Card Switcher on the dashboard. A design reported by 3 players is hidden
+-- thumbs up wins (ties go to the earlier design), its creator gets the Weekly Creator badge. A design reported by 3 players is hidden
 -- until an admin restores or deletes it. Creator cards have no rarity or grade and don't count toward score.
 create table if not exists game.designs (
   id         bigint generated always as identity primary key,
@@ -1655,31 +1430,6 @@ end $$;
 
 -- Sunday only: trade in a duplicate plus coins for a chance at the week's winning card.
 -- The chance grows with the coins (100 to 10,000) up to a cap set by the duplicate's rarity.
-create or replace function public.cd_creator_switch(p_copy bigint, p_coins int) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; v_win bigint; v_card int; v_r int; v_best bigint; v_chance numeric; v_ok boolean;
-begin
-  pl := game.lock_player(u);
-  if not game.cd_sunday() then raise exception 'The winning card can only be won on Sunday.'; end if;
-  v_win := game.cd_finalize(game.cd_week());
-  if v_win is null then raise exception 'There is no winning design this week.'; end if;
-  if exists (select 1 from game.creator_cards where user_id = u and design_id = v_win) then
-    raise exception 'You already have this week''s creator card.'; end if;
-  if p_coins is null or p_coins < 100 or p_coins > 10000 then raise exception 'Add between 100 and 10,000 coins.'; end if;
-  if pl.coins < p_coins then raise exception 'Not enough coins.'; end if;
-  select c.card_id, k.rarity into v_card, v_r from game.copies c join game.cards k on k.id = c.card_id
-   where c.id = p_copy and c.user_id = u;
-  if not found then raise exception 'That card is not yours.'; end if;
-  select id into v_best from game.copies where user_id = u and card_id = v_card order by grade desc, id limit 1;
-  if game.kept(u, p_copy) then raise exception 'Use a duplicate: your best copy of each card is always kept.'; end if;
-  v_chance := (array[.2,.24,.28,.32,.38,.45])[v_r + 1] * p_coins / 10000.0;
-  v_ok := random() < v_chance;
-  delete from game.copies where id = p_copy;
-  update game.players set coins = coins - p_coins where user_id = u;
-  perform game.stat_add(u, 'csw', 1);
-  if v_ok then insert into game.creator_cards (user_id, design_id) values (u, v_win); end if;
-  return jsonb_build_object('won', v_ok, 'chance', round(v_chance * 100, 1), 'state', game.state(u)) || jsonb_build_object('creators', public.cd_creators());
-end $$;
 
 -- ---------- Ascension ----------
 -- With every card of every set owned (all sets in game.cards, so new sets count too), a player can ascend: their cards and packs are cleared and coins
@@ -1706,7 +1456,6 @@ begin
   v_head := game.perk(u, 'head');
   -- the fresh start: cards, packs, open trades and games in progress go; badges, friends, stats and perks stay
   delete from game.trades where a = u or b = u;
-  delete from game.fifty where user_id = u;
   delete from game.dungeon where user_id = u;
   delete from game.binders where user_id = u;
   delete from game.copies where user_id = u;
@@ -2347,67 +2096,6 @@ begin
   end loop;
 end $$;
 
--- ---------- Guess the Demise: actions ----------
-create or replace function public.cd_gd_start(p_bet int) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; v_card int; v_set int; v_el text; v_r int; v_opts int[];
-begin
-  pl := game.lock_player(u);
-  if p_bet is null or p_bet < 10 or p_bet > 2000 then raise exception 'Bet between 10 and 2,000 coins.'; end if;
-  if pl.coins < p_bet then raise exception 'Not enough coins.'; end if;
-  if game.gd_left(u) <= 0 then raise exception 'That''s all 20 rounds for today. Come back tomorrow!'; end if;
-  -- an unanswered round counts as lost (its bet was already paid)
-  if exists (select 1 from game.guess where user_id = u and not done) then
-    perform game.stat_add(u, 'gdNet', -(select bet from game.guess where user_id = u)); end if;
-  select c.id, c.set_idx, c.element, c.rarity into v_card, v_set, v_el, v_r
-    from game.cards c where game.unlocked(u, c.set_idx) order by random() limit 1;
-  -- two other cards from the same set that look different (another element or rarity), so it can be told apart
-  select array_agg(id order by random()) into v_opts from (
-    select v_card id
-    union all
-    (select c.id from game.cards c where c.set_idx = v_set and c.id <> v_card and (c.element <> v_el or c.rarity <> v_r)
-      order by random() limit 2)) x;
-  update game.players set coins = coins - p_bet,
-         gd_n = case when gd_day = current_date then gd_n + 1 else 1 end, gd_day = current_date
-   where user_id = u;
-  delete from game.guess where user_id = u;
-  insert into game.guess (user_id, card, opts, bet) values (u, v_card, v_opts, p_bet);
-  perform game.stat_add(u, 'gd', 1);
-  return jsonb_build_object('state', game.state(u));
-end $$;
-
-create or replace function public.cd_gd_guess(p_card int) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; g game.guess; v_late boolean; v_win boolean;
-begin
-  pl := game.lock_player(u);
-  select * into g from game.guess where user_id = u for update;
-  if not found or g.done then raise exception 'There is no round to answer.'; end if;
-  -- 10 seconds, plus one for the network
-  v_late := clock_timestamp() > g.at + interval '11 seconds';
-  v_win := not v_late and p_card = g.card;
-  update game.guess set done = true where user_id = u;
-  if v_win then
-    update game.players set coins = coins + 2 * g.bet where user_id = u;
-    perform game.stat_add(u, 'gdWon', 1);
-  end if;
-  perform game.stat_add(u, 'gdNet', case when v_win then g.bet else -g.bet end);
-  return jsonb_build_object('state', game.state(u), 'card', g.card, 'win', v_win, 'late', v_late, 'bet', g.bet);
-end $$;
-
-revoke all on function game.gd_left(uuid) from public;
-revoke all on function game.gd_json(game.guess) from public;
-revoke all on function game.gd_state(uuid) from public;
-revoke all on function public.cd_gd_start(int) from public;
-revoke all on function public.cd_gd_guess(int) from public;
-do $$
-begin
-  if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on function public.cd_gd_start(int) from anon; revoke all on function public.cd_gd_guess(int) from anon; end if;
-  if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    grant execute on function public.cd_gd_start(int) to authenticated; grant execute on function public.cd_gd_guess(int) to authenticated; end if;
-end $$;
-
 revoke all on function game.forge_once(uuid, int) from public;
 revoke all on function public.cd_upgrade_batch(int[], int[]) from public;
 do $$
@@ -2437,3 +2125,29 @@ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_set_profile(int, int, text) from anon; end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_set_profile(int, int, text) to authenticated; end if;
 end $$;
+
+-- ---------- Removed in v5.3: the chance-for-coins games (Card Switcher, Coinflip, Grim Fifty, Guess the Demise,
+-- the Sunday creator-card switch) and their badges ----------
+drop function if exists game.gf_value(int, int);
+drop function if exists game.gf_sum(jsonb);
+drop function if exists game.gf_player_card(uuid, jsonb);
+drop function if exists game.gf_dealer_card(uuid);
+drop function if exists game.gf_json(game.fifty);
+drop function if exists game.gf_finish(uuid);
+drop function if exists game.gd_left(uuid);
+drop function if exists game.gd_json(game.guess);
+drop function if exists game.gd_state(uuid);
+drop function if exists game.switch_chance(int, int, int);
+drop function if exists public.cd_switch(bigint, int);
+drop function if exists public.cd_coinflip(int, text);
+drop function if exists public.cd_fifty_start(int);
+drop function if exists public.cd_fifty_hit();
+drop function if exists public.cd_fifty_stand();
+drop function if exists public.cd_creator_switch(bigint, int);
+drop function if exists public.cd_gd_start(int);
+drop function if exists public.cd_gd_guess(int);
+drop table if exists game.fifty;
+drop table if exists game.guess;
+alter table game.players drop column if exists gd_day;
+alter table game.players drop column if exists gd_n;
+update game.players set badges = badges - array['switch', 'flip', 'gf', 'gd'] where badges ?| array['switch', 'flip', 'gf', 'gd'];

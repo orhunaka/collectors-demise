@@ -14,12 +14,11 @@ async function checkUpdate() {
   } catch (e) {}
 }
 
-// Waits until nothing is in progress (a server call, an open window, a Dungeon clash, a guessing round)
+// Waits until nothing is in progress (a server call, an open window, a Dungeon clash)
 function updateWhenCalm(build) {
   const busy = () =>
     (typeof BUSY !== 'undefined' && BUSY) ||
     (typeof DGU !== 'undefined' && DGU.busy) ||
-    (typeof S !== 'undefined' && S && typeof gdInfo === 'function' && gdInfo().round) ||
     !$('#modal').classList.contains('hide');
   if (busy()) return setTimeout(() => updateWhenCalm(build), 3000);
   try {

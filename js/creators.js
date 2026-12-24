@@ -1,6 +1,6 @@
 // Creator's Dashboard: players design their own card (an image and a name), give thumbs up to others'
 // designs Monday to Saturday, and on Sunday the most liked design wins: its creator gets the Weekly Creator
-// badge and everyone can try to win that card with a Card Switcher here. Global, so it needs an account.
+// badge. Global, so it needs an account.
 // Creator cards have no rarity or grade ("~") and don't count toward sets or collection score.
 'use strict';
 
@@ -12,9 +12,6 @@ let CR = {
   file: null,
   preview: null,
   busy: false,
-  pick: null,
-  coins: 1000,
-  last: null,
 };
 const CR_MAX = 24;
 const crURL = p =>
@@ -138,36 +135,6 @@ function crRestore(id) {
   crAct('cd_creator_restore', { p_id: +id }, () => 'Design restored');
 }
 
-// ---- Sunday: Card Switcher for the winning card
-const CR_CAP = [0.2, 0.24, 0.28, 0.32, 0.38, 0.45];
-const crChance = (ri, coins) => (CR_CAP[ri] * Math.max(0, Math.min(10000, coins))) / 10000;
-const crDupes = () =>
-  CARDS.filter(c => copies(c.id).length > 1)
-    .flatMap(c =>
-      sorted(c.id)
-        .filter(x => !kept(c.id).has(x.u))
-        .map(x => ({ c, u: x.u, g: x.g })),
-    )
-    .sort((a, b) => a.c.ri - b.c.ri || a.g - b.g);
-async function crSwitch() {
-  return; // switched off: no chance-for-coins games
-  const p = CR.pick && crDupes().find(x => String(x.u) === String(CR.pick));
-  if (!p) return toast('Pick a duplicate first');
-  if (CR.coins < 100 || CR.coins > 10000) return toast('Add between 100 and 10,000 coins');
-  if (CR.coins > S.coins) return toast('Not enough coins');
-  const res = await act('cd_creator_switch', { p_copy: +p.u, p_coins: CR.coins });
-  if (!res) return;
-  CR.data = res.creators;
-  CR.pick = null;
-  CR.last = res.won;
-  render();
-  if (res.won) {
-    sfx.chime(5);
-    flash('#ffcf4a');
-    toast('You won this week’s creator card!');
-  } else toast(`No luck this time (${res.chance}% chance)`);
-}
-
 function crCountdown(ms) {
   const s = Math.max(0, Math.floor((ms - Date.now()) / 1000)),
     d = Math.floor(s / 86400),
@@ -216,12 +183,9 @@ function vCreate() {
     if (!w)
       top = `<div class="panel lock"><p class="mute">No designs were submitted this week. Submissions open again on Monday.</p></div>`;
     else {
-      const dupes = crDupes(),
-        p = CR.pick && dupes.find(x => String(x.u) === String(CR.pick));
-      const ch = p ? crChance(p.c.ri, CR.coins) : 0;
       top = `<div class="panel crwin"><div class="crwincard">${creatorCardHTML(w)}</div><div class="crwininfo"><div class="crcrown">🏆 This week's winner</div><h3>${esc(w.name)}</h3><p class="mute" style="margin:2px 0 12px">by <b>${esc(w.by)}</b> · 👍 ${w.votes}</p>${
         d.won
-          ? `<div class="gfres win"><b>It's yours!</b><span>You won this week's creator card.</span></div>`
+          ? `<div class="crwon"><b>It's yours!</b><span>You won this week's creator card.</span></div>`
           : `<p class="mute" style="margin:0">Congratulations to this week's creator!</p>`
       }</div></div>`;
     }
@@ -250,13 +214,4 @@ function vCreate() {
       ? `<h3 class="frh">Hidden after reports <span class="bd">${d.review.length}</span></h3><div class="crgrid">${d.review.map((x, i) => designHTML(x, i, { review: true })).join('')}</div>`
       : '';
   return head + how + top + review + gallery + owned + hall;
-}
-
-// typing in the coins box updates the chance without redrawing the page
-function crCoinsInput(v) {
-  CR.coins = Math.floor(+v || 0);
-  const p = CR.pick && crDupes().find(x => String(x.u) === String(CR.pick)),
-    b = $('#crgo');
-  if (b && p)
-    b.textContent = `Try for ${fmt(CR.coins)} coins · ${(crChance(p.c.ri, CR.coins) * 100).toFixed(1)}% chance`;
 }

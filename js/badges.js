@@ -9,9 +9,6 @@ const BADGE_ICONS = {
     '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/><circle cx="10.5" cy="17" r=".8" fill="currentColor"/><circle cx="13.5" cy="18.5" r=".6" fill="currentColor"/>',
   set: '<rect x="7" y="3" width="11" height="15" rx="2"/><path d="M5 6.5v12a2 2 0 0 0 2 2h9"/><path d="M12.5 7.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',
   duel: '<path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 14l3 3-3 3-3-3zM17 14l-3 3 3 3 3-3z"/>',
-  switch: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
-  flip: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12c1.2-2 5.8-2 7 0-1.2 2-5.8 2-7 0z"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
-  gf: '<rect x="3" y="6" width="10" height="14" rx="2"/><rect x="11" y="3" width="10" height="14" rx="2"/><path d="M14.5 10h3M16 8.5v3"/>',
   bm: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 7h6M9 10h4"/>',
   friend:
     '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/>',
@@ -21,7 +18,6 @@ const BADGE_ICONS = {
   asc: '<path d="M12 3l3 6-3 3-3-3z"/><path d="M5 14l7 7 7-7"/><path d="M8 11l-3 3M16 11l3 3"/>',
   upg: '<path d="M4 10h11l5-3v4l-4 2v2H8v-2c-2 0-4-1-4-3z"/><path d="M9 15l-1 5M15 15l1 5M6 20h12"/>',
   trade: '<path d="M3 9l4-4 4 4M7 5v10M21 15l-4 4-4-4M17 19V9"/>',
-  gd: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   dg: '<path d="M4 21V10a8 8 0 0 1 16 0v11"/><path d="M8 21v-9a4 4 0 0 1 8 0v9M3 21h18"/>',
   skull:
     '<path d="M12 3a8 8 0 0 0-8 8c0 3 1.5 4.6 3 5.5V20h10v-3.5c1.5-.9 3-2.5 3-5.5a8 8 0 0 0-8-8z"/><circle cx="9" cy="11.5" r="1.6"/><circle cx="15" cy="11.5" r="1.6"/><path d="M10 20v-2M14 20v-2"/>',
@@ -31,8 +27,6 @@ const PERF_BONUS = 5000;
 // Holographic badges, shown in the spotlight at the top of the panel
 const SPECIAL = ['reis', 'tester', 'asc', 'perf0', 'perf1', 'perf2', 'dgc2'];
 // [id, name, how it's earned, color, icon]
-// The badges of the switched-off chance games (Switcher, Coinflipper, Grim Fifty, Seer) are left out,
-// so they no longer show anywhere, even for players who earned them.
 const BADGES = [
   ['reis', 'The “Reis”', 'The boss. A title given by the creator of Collector’s Demise.', '#ff3b3b', 'reis'],
   ['tester', 'Gametester', "Played Collector's Demise in its early days. Thank you!", '#ffcf4a', 'tester'],

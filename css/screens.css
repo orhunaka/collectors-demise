@@ -2286,101 +2286,6 @@ button.danger {
   justify-content: flex-end;
 }
 
-/* Guess the Demise */
-.gdplay {
-  max-width: 560px;
-  margin: 0 auto;
-}
-.gdclock {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.gdclock .bar {
-  flex: 1;
-  margin: 0;
-}
-.gdclock .bar i {
-  background: linear-gradient(90deg, #ff4d6d, #ffcf4a, #3fe0c0);
-  transition: width 0.1s linear;
-}
-.gdclock b {
-  font:
-    800 26px Cinzel,
-    serif;
-  width: 34px;
-  text-align: center;
-  color: var(--gold);
-}
-.gdcard {
-  width: min(180px, 40vw);
-  margin: 0 auto;
-}
-.gdcard.small {
-  width: 120px;
-  margin: 0;
-  flex: none;
-}
-.gdmyst .cn {
-  letter-spacing: 0.2em;
-}
-.gdopts {
-  display: grid;
-  gap: 10px;
-}
-.gdopt {
-  font:
-    700 18px Cinzel,
-    serif;
-  padding: 14px;
-  height: auto;
-}
-.gdopts.mini {
-  gap: 6px;
-}
-.gdopts.mini .gdopt {
-  display: block;
-  font-size: 14px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: #1c1528;
-}
-.gdopt.right {
-  border-color: var(--acc) !important;
-  color: var(--acc);
-}
-.gdopt.wrongp {
-  border-color: #ff4d6d !important;
-  color: #ff7a8a;
-  text-decoration: line-through;
-}
-.gdreveal {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  max-width: 560px;
-  margin: 0 auto 14px;
-}
-.gdreveal h3 {
-  font-size: 22px;
-  margin: 0 0 6px;
-}
-.gdreveal.win {
-  border-color: rgba(255, 207, 74, 0.6);
-}
-.gdreveal.win h3 {
-  color: var(--gold);
-}
-.gdreveal.loss h3 {
-  color: #ff7a8a;
-}
-.gdbet {
-  max-width: 560px;
-  margin: 0 auto;
-}
-
 /* The "Reis": one of a kind, a crimson and gold holographic ring */
 .bdg.holo.reis {
   color: #fff;
@@ -2831,4 +2736,16 @@ button.danger {
   display: block;
   margin-top: 8px;
   font-size: 13px;
+}
+.crwon {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(63, 224, 192, 0.12);
+  border: 1px solid rgba(63, 224, 192, 0.45);
+}
+.crwon b {
+  color: var(--acc);
+  font-size: 18px;
 }
