@@ -394,7 +394,7 @@ create or replace function game.luck_odds(odds float8[], l int) returns float8[]
 
 create or replace function game.award_badges(u uuid) returns void language plpgsql set search_path = '' as $$
 declare pl game.players; v_new jsonb := '{}'; v_now jsonb := to_jsonb((extract(epoch from now()) * 1000)::bigint);
-        k text; s int;
+        k text; s int; vv int;
 begin
   select * into pl from game.players where user_id = u;
   if not found then return; end if;
@@ -410,6 +410,16 @@ begin
                                where c.user_id = u and g.set_idx = s and c.grade = 100)
                               >= (select count(*) from game.cards where set_idx = s) then
       v_new := v_new || jsonb_build_object(k, v_now); end if;
+  end loop;
+  -- Holo and Alt Art collections (v5.2): every Epic, Legendary and Mythic of a set in that version
+  for s in 0 .. 2 loop
+    for vv in 1 .. 2 loop
+      k := (array['holo', 'alt'])[vv] || s;
+      if not pl.badges ? k and (select count(distinct c.card_id) from game.copies c join game.cards g on g.id = c.card_id
+                                 where c.user_id = u and g.set_idx = s and c.v = vv)
+                                >= (select count(*) from game.cards where set_idx = s and rarity >= 3) then
+        v_new := v_new || jsonb_build_object(k, v_now); end if;
+    end loop;
   end loop;
   for k in select x.k from (values
       ('duel', coalesce((pl.stats ->> 'w')::int, 0) + coalesce((pl.stats ->> 'l')::int, 0) + coalesce((pl.stats ->> 'd')::int, 0)

@@ -2,6 +2,8 @@
 'use strict';
 
 const BADGE_ICONS = {
+  prism: '<path d="M12 3l8 15H4z"/><path d="M12 3v15M7.5 12h9"/><path d="M20 18l2 2M4 18l-2 2"/>',
+  pencil: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3M4 20l1-4"/>',
   reis: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/><path d="M5 21h14"/><circle cx="12" cy="13.5" r="1.3" fill="currentColor"/>',
   tester:
     '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/><circle cx="10.5" cy="17" r=".8" fill="currentColor"/><circle cx="13.5" cy="18.5" r=".6" fill="currentColor"/>',
@@ -40,6 +42,20 @@ const BADGES = [
   ['perf1', 'Total Eclipse', 'Every Eclipse card at Pristine 100', '#c9d2ff', 'perf'],
   ['perf2', 'Requiem Eternal', 'Every Requiem card at Pristine 100', '#ff3b5c', 'perf'],
   ['dgc2', 'Abyss Sovereign', 'Cleared the Dungeon on Abyss', '#ff3b5c', 'skull'],
+  ...SETS.map((st, si) => [
+    'holo' + si,
+    `${st.n} Prism`,
+    `Every ${st.n} Epic, Legendary and Mythic as a Holo`,
+    '#9af4ff',
+    'prism',
+  ]),
+  ...SETS.map((st, si) => [
+    'alt' + si,
+    `${st.n} Sketchbook`,
+    `Every ${st.n} Epic, Legendary and Mythic as an Alt Art`,
+    '#efe6d2',
+    'pencil',
+  ]),
   ['duel', 'Delver', 'Entered the Dungeon', '#ff8a3d', 'dg'],
   ['dgc0', 'Dungeon Conqueror', 'Cleared the Dungeon on Normal', '#ffb347', 'skull'],
   ['dgc1', 'Nightmare Slayer', 'Cleared the Dungeon on Nightmare', '#c18bff', 'skull'],
@@ -77,6 +93,12 @@ const LOCAL_BADGES = [
   'bm',
   'gf',
   'gd',
+  'holo0',
+  'holo1',
+  'holo2',
+  'alt0',
+  'alt1',
+  'alt2',
 ];
 
 function badgeIcon(id, size = 'm') {
@@ -92,6 +114,8 @@ function badgesHTML() {
       b =>
         !got[b[0]] &&
         b[0] !== 'reis' &&
+        // the Holo and Alt Art badges appear once variants can drop (Ascension 3)
+        !(/^(holo|alt)\d$/.test(b[0]) && ascLevel() < 3) &&
         (ONLINE() || LOCAL_BADGES.includes(b[0])) &&
         !(IN_APP() && BET_GAMES.includes(b[0])),
     );
@@ -150,6 +174,8 @@ function awardLocal() {
   SETS.forEach((_, si) => {
     earned['set' + si] = uniqIn(si) >= setCards(si).length;
     earned['perf' + si] = setCards(si).every(c => best(c.id) === 100);
+    earned['holo' + si] = varIn(si, 1)[0] === varIn(si, 1)[1];
+    earned['alt' + si] = varIn(si, 2)[0] === varIn(si, 2)[1];
   });
   for (const k in earned) if (earned[k] && !got[k]) got[k] = now;
   newBadges(before, got);

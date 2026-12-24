@@ -28,6 +28,11 @@ const sorted = id => [...copies(id)].sort((a, b) => b.g - a.g);
 // The copy to show off: an Alt Art first, then a Holo, then the best grade
 const showCopy = id => [...copies(id)].sort((a, b) => (b.v || 0) - (a.v || 0) || b.g - a.g)[0];
 // Duplicates the Grade Forge may use up: never the best copy, never a Holo or Alt Art
+// Holo (v 1) or Alt Art (v 2) found for a set's Epic, Legendary and Mythic cards: [found, total]
+const varIn = (si, v) => {
+  const cs = setCards(si).filter(c => c.ri >= 3);
+  return [cs.filter(c => copies(c.id).some(x => x.v === v)).length, cs.length];
+};
 const fodder = id =>
   sorted(id)
     .slice(1)

@@ -195,6 +195,7 @@ function vCol() {
        ready = !ok && u >= m.n;
      return `<button class="chip ${ok ? 'ok' : ready ? 'ready' : ''}" data-a="ms" data-v="${si}:${m.n}" ${ready ? '' : 'disabled'} title="${rwTxt(msRw(m, si))}">${m.n} cards${ok ? ' ✓' : ready ? ' · Claim' : ''}</button>`;
    }).join('')}</div>
+   ${ascLevel() >= 3 || varIn(si, 1)[0] || varIn(si, 2)[0] ? `<div class="vcount"><span><b class="vtag">Holo</b> ${varIn(si, 1)[0]} / ${varIn(si, 1)[1]}</span><span><b class="vtag alt">Alt Art</b> ${varIn(si, 2)[0]} / ${varIn(si, 2)[1]}</span><small class="mute">Epic, Legendary and Mythic cards</small></div>` : ''}
    <p class="mute" style="margin:12px 0 0;font-size:14px">Score counts every card you own, weighted by rarity and the grade of your best copy. Full element sets and pristine 100s add bonuses.${si ? ` ${SETS[si].n} cards count ${SETS[si].pts}× as much as Genesis cards.` : ''}</p></div>
   <div class="panel els">${ELK.map(k => {
     const all = setCards(si).filter(c => c.el === k),

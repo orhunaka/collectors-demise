@@ -2552,3 +2552,17 @@ button.danger {
     flex: none;
   }
 }
+
+/* Binder: Holo and Alt Art found in this set */
+.vcount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+  font-weight: 800;
+}
+.vcount small {
+  font-weight: 600;
+  font-size: 13px;
+}
