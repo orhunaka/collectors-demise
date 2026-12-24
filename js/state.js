@@ -48,8 +48,8 @@ const fodder = id => {
   const k = kept(id);
   return sorted(id).filter(x => !x.v && !k.has(x.u));
 };
-// From Ascension 3 (or once a variant is found) the binder has Holo and Alt Art slots too
-const vOn = si => ascLevel() >= 3 || varIn(si, 1)[0] > 0 || varIn(si, 2)[0] > 0;
+// Once Ascension unlocks the set's variants (or once one is found) the binder has Holo and Alt Art slots too
+const vOn = si => ascLevel() >= varAsc(si) || varIn(si, 1)[0] > 0 || varIn(si, 2)[0] > 0;
 // Binder slots filled / total: regular versions, plus Holo and Alt Art when they are on
 const binderN = si => {
   const cs = setCards(si);
@@ -89,7 +89,7 @@ function scoreParts(si) {
     if (b === 100) pr += 50 * st.pts;
   }
   for (const k of ELK) if (setDone(si, k)) sets += 150 * st.pts;
-  const full = uniqIn(si) === 50 ? 1000 * st.pts : 0;
+  const full = uniqIn(si) === setCards(si).length ? 1000 * st.pts : 0;
   // Perfect-set badge (every card at Pristine 100): a big bonus that stays once earned
   const perf = S.badges && S.badges['perf' + si] ? PERF_BONUS * st.pts : 0;
   base = Math.round(base);

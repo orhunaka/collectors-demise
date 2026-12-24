@@ -39,6 +39,16 @@ const SYM = [
       'M50 18C68 18 78 30 78 46C78 57 71 62 66 64L66 80L34 80L34 64C29 62 22 57 22 46C22 30 32 18 50 18ZM39 38A8 8 0 1 0 39.1 38ZM61 38A8 8 0 1 0 61.1 38ZM50 56L45 64L55 64Z',
     void: 'M50 14C71 14 81 36 81 58C81 72 75 84 75 84L25 84C25 84 19 72 19 58C19 36 29 14 50 14ZM50 40C41 40 34 49 34 60L66 60C66 49 59 40 50 40Z',
   },
+  // Zenith: a blazing sun, the moon over a wave, a lotus, a comet, a crystal cluster, a radiant star
+  {
+    ember: star(16, 35, 24),
+    tide: 'M58 16A20 20 0 1 0 58 54A15 15 0 1 1 58 16ZM24 66C32 58 42 58 50 66C58 74 68 74 76 66L76 78C68 86 58 86 50 78C42 70 32 70 24 78Z',
+    grove:
+      'M50 18C60 32 60 48 50 62C40 48 40 32 50 18ZM50 62C38 58 26 48 22 34C36 36 46 46 50 62ZM50 62C62 58 74 48 78 34C64 36 54 46 50 62ZM26 72C40 64 60 64 74 72C60 80 40 80 26 72Z',
+    storm: 'M68 18A12 12 0 1 1 67.9 18ZM58 38L20 82L33 60L24 62L54 32Z',
+    stone: 'M50 14L60 34L56 84L44 84L40 34ZM31 40L38 53L36 84L26 84L24 53ZM69 40L76 53L74 84L64 84L62 53Z',
+    void: star(8, 37, 13) + 'M50 45A7 7 0 1 0 50.1 45Z',
+  },
 ];
 const artCache = {};
 function art(c) {
@@ -48,8 +58,13 @@ function art(c) {
     s = mul(c.id * 7919),
     rot = (s() * 24 - 12).toFixed(1),
     sc = (0.8 + s() * 0.22).toFixed(2),
-    sym = SYM[c.set || 0][c.el];
-  let p = '';
+    sym = SYM[c.set || 0][c.el],
+    // Fusion cards: the second element's symbol glows behind, and the main symbol blends both colours
+    E2 = c.el2 && EL[c.el2],
+    fill = E2 ? `url(#fz${c.id})` : E.c1;
+  let p = E2
+    ? `<defs><linearGradient id="fz${c.id}" x1="0" y1="0" x2="1" y2="1"><stop offset=".15" stop-color="${E.c1}"/><stop offset=".85" stop-color="${E2.c1}"/></linearGradient></defs><path d="${SYM[c.set][c.el2]}" fill="${E2.c1}" opacity=".38" fill-rule="evenodd" transform="translate(50 52) rotate(${(s() * 50 + 20).toFixed(0)}) scale(1.28) translate(-50 -52)"/>`
+    : '';
   for (let i = 0; i < 7 + c.ri * 4; i++)
     p += `<circle cx="${(s() * 100).toFixed(1)}" cy="${(s() * 100).toFixed(1)}" r="${(0.5 + s() * 1.6).toFixed(1)}" fill="#fff" opacity="${(0.15 + s() * 0.55).toFixed(2)}"/>`;
   if (c.set === 1)
@@ -68,6 +83,15 @@ function art(c) {
       p += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}L${mx.toFixed(1)} ${my.toFixed(1)}L${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="#000" stroke-width="1.3" opacity=".7"/>`;
     }
   }
+  if (c.set === 3) {
+    // Zenith: a soft dawn glow, a golden halo and thin rays of light
+    p += `<circle cx="50" cy="52" r="46" fill="#fff6d6" opacity=".1"/><circle cx="50" cy="52" r="40" fill="none" stroke="#ffe08a" stroke-opacity=".7" stroke-width="1.3"/><circle cx="50" cy="52" r="43" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".5"/>`;
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8 + 0.2,
+        l = i % 2 ? 52 : 60;
+      p += `<line x1="${(50 + Math.cos(a) * 45).toFixed(1)}" y1="${(52 + Math.sin(a) * 45).toFixed(1)}" x2="${(50 + Math.cos(a) * l).toFixed(1)}" y2="${(52 + Math.sin(a) * l).toFixed(1)}" stroke="#ffe08a" stroke-width="${i % 2 ? 0.6 : 1.1}" opacity=".55"/>`;
+    }
+  }
   for (let i = 0; i < c.ri; i++)
     p += `<circle cx="50" cy="52" r="${31 + i * 6}" fill="none" stroke="#fff" stroke-opacity="${(0.3 - i * 0.04).toFixed(2)}" stroke-width=".7"${i % 2 ? ' stroke-dasharray="2 3"' : ''}/>`;
   const v = Math.floor(s() * 4);
@@ -83,7 +107,7 @@ function art(c) {
   if (v === 3)
     d = `<circle cx="${(18 + s() * 10).toFixed(0)}" cy="30" r="5" fill="${E.c1}" opacity=".9"/><circle cx="${(72 + s() * 10).toFixed(0)}" cy="76" r="3.5" fill="${E.c1}" opacity=".9"/>`;
   return (artCache[key] =
-    `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${p}${d}<g transform="translate(50 52) rotate(${rot}) scale(${sc}) translate(-50 -52)"><path d="${sym}" fill="${E.c1}" fill-opacity=".92" fill-rule="evenodd" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="${sym}" fill="#fff" fill-rule="evenodd" opacity=".28" transform="translate(50 52) scale(.5) translate(-50 -48)"/></g></svg>`);
+    `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${p}${d}<g transform="translate(50 52) rotate(${rot}) scale(${sc}) translate(-50 -52)"><path d="${sym}" fill="${fill}" fill-opacity=".92" fill-rule="evenodd" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="${sym}" fill="#fff" fill-rule="evenodd" opacity=".28" transform="translate(50 52) scale(.5) translate(-50 -48)"/></g></svg>`);
 }
 // Alt Art (v5.2): the same card as a pencil sketch on paper, with a watercolour wash in its element colour
 const sketchCache = {};
@@ -123,8 +147,9 @@ function artSketch(c) {
 // v: the copy's variant. 1 Holo (full-card rainbow foil), 2 Alt Art (sketchbook)
 const VAR = { 1: 'Holo', 2: 'Alt Art' };
 function cardHTML(c, g, v) {
-  const E = EL[c.el];
-  return `<div class="card r${c.r} s${c.set} ${v === 1 ? 'vholo' : v === 2 ? 'valt' : ''}" style="--c1:${E.c1};--c2:${E.c2}"><div class="ctop"><span class="cn">${c.name}</span><span class="cno">${cno(c)}</span></div><div class="cart">${v === 2 ? artSketch(c) : art(c)}</div><div class="cbot"><span class="crr">${v ? `<b class="vtag">${VAR[v]}</b> ` : ''}${RAR[c.ri].n}</span>${g != null ? `<span class="cg ${gcls(g)}">${g}</span>` : ''}</div></div>`;
+  const E = EL[c.el],
+    F = c.el2 && EL[c.el2];
+  return `<div class="card r${c.r} s${c.set} ${F ? 'fus' : ''} ${v === 1 ? 'vholo' : v === 2 ? 'valt' : ''}" style="--c1:${E.c1};--c2:${E.c2}${F ? `;--f1:${F.c1};--f2:${F.c2}` : ''}">${F ? '<span class="fustag" aria-label="Fusion card">⟡</span>' : ''}<div class="ctop"><span class="cn">${c.name}</span><span class="cno">${cno(c)}</span></div><div class="cart">${v === 2 ? artSketch(c) : art(c)}</div><div class="cbot"><span class="crr">${v ? `<b class="vtag">${VAR[v]}</b> ` : ''}${RAR[c.ri].n}</span>${g != null ? `<span class="cg ${gcls(g)}">${g}</span>` : ''}</div></div>`;
 }
 const thumb = (c, v) =>
-  `<div class="thumb r${c.r} ${v === 1 ? 'vholo' : v === 2 ? 'valt' : ''}" style="--c1:${EL[c.el].c1};--c2:${EL[c.el].c2}">${v === 2 ? artSketch(c) : art(c)}</div>`;
+  `<div class="thumb r${c.r} ${v === 1 ? 'vholo' : v === 2 ? 'valt' : ''}" style="--c1:${EL[c.el].c1};--c2:${c.el2 ? EL[c.el2].c2 : EL[c.el].c2}">${v === 2 ? artSketch(c) : art(c)}</div>`;

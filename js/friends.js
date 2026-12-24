@@ -110,7 +110,7 @@ function friendCardHTML(f, i) {
     arm = FR.rm === f.id;
   const sets = SETS.map(
     (s, si) =>
-      `<div class="frset"><span>${s.n}</span><div class="bar"><i style="width:${((f.sets[si] || 0) / 50) * 100}%"></i></div><b>${f.sets[si] || 0}/50</b></div>`,
+      `<div class="frset"><span>${s.n}</span><div class="bar"><i style="width:${((f.sets[si] || 0) / setCards(si).length) * 100}%"></i></div><b>${f.sets[si] || 0}/${setCards(si).length}</b></div>`,
   ).join('');
   return `<article class="panel frcard" style="--i:${i}">
     <div class="frtop">${avatarHTML(f.avatar || 0, f.frame || 0, 60, f.name + "'s profile picture")}<div><b class="frname">${esc(f.name)}${f.asc ? ` <span class="ascmk">✦${f.asc}</span>` : ''}</b><div class="mute">${rk.n} · <span class="frc">${f.code}</span></div>${f.bio ? `<p class="frbio">${esc(clean(f.bio))}</p>` : ''}</div><div class="frsc">★ ${fmt(f.score)}</div></div>${f.badges && Object.keys(f.badges).length ? `<div class="frbadges">${badgeRow(f.badges)}</div>` : ''}

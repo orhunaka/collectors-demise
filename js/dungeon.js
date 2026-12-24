@@ -257,13 +257,14 @@ const LOCAL = {
       c = r.party[p_slot],
       f = r.foes[0];
     if (!c || c.hp <= 0) throw new Error('That card has fallen.');
-    const cel = dgCard(c).el,
+    const dc0 = dgCard(c),
+      cel = dc0.el,
       base = dgPow(c),
-      adv = BEATS[cel] === f.el ? 8 : 0,
+      adv = hits(dc0, f.el) ? 8 : 0,
       bf = r.buff + (r.ebuf[cel] || 0),
       sg = ri(0, 6),
       pp = base + adv + bf + sg,
-      fadv = BEATS[f.el] === cel ? 8 : 0,
+      fadv = hits(f.el, dc0) ? 8 : 0,
       fsg = ri(0, 6),
       fp = f.p + fadv + fsg,
       d = pp - fp;
@@ -274,7 +275,7 @@ const LOCAL = {
     if (d > 0) df = d >= 15 ? 2 : 1;
     else if (d < 0) dc = d <= -15 ? 2 : 1;
     else df = dc = 1;
-    if (f.rule === 'ward' && BEATS[cel] === f.el) {
+    if (f.rule === 'ward' && hits(dc0, f.el)) {
       df = 0;
       ward = true;
     }
@@ -570,9 +571,9 @@ function partyHTML(r, fight) {
       const c = dgCard(x),
         dead = x.hp <= 0,
         bf = r.buff + (r.ebuf[c.el] || 0),
-        adv = f && BEATS[c.el] === f.el,
-        weak = f && BEATS[f.el] === c.el,
-        warded = f && f.rule === 'ward' && BEATS[c.el] === f.el,
+        adv = f && hits(c, f.el),
+        weak = f && hits(f.el, c),
+        warded = f && f.rule === 'ward' && hits(c, f.el),
         hit = DGU.clash && DGU.clash.slot === i;
       const pw = dgPow(x) + bf + (adv ? 8 : 0);
       const inner = `${cardHTML(c, x.g)}<small>${hpPips(x.hp, x.mx)}</small><small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">${dead ? 'Fallen' : `⚔ ${pw}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}${warded ? ' 🛡' : ''}`}</small>`;

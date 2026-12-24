@@ -136,7 +136,7 @@ function header() {
     col: SETS.reduce(
       (s, _, si) =>
         s +
-        MS.filter(m => uniqIn(si) >= m.n && !S.claimed.includes(pre(si) + 'm' + m.n)).length +
+        msFor(si).filter(m => uniqIn(si) >= m.n && !S.claimed.includes(pre(si) + 'm' + m.n)).length +
         ELK.filter(k => setDone(si, k) && !S.claimed.includes(pre(si) + 'e' + k)).length,
       0,
     ),
@@ -187,7 +187,9 @@ function vCol() {
     vs = vOn(si),
     sc = score(),
     rk = rank(sc);
-  let list = setCards(si).filter(c => (F.el === 'all' || c.el === F.el) && (F.r === 'all' || c.r === F.r));
+  let list = setCards(si).filter(
+    c => (F.el === 'all' || els(c).includes(F.el)) && (F.r === 'all' || c.r === F.r),
+  );
   if (F.sort === 'rar') list.sort((a, b) => b.ri - a.ri || a.id - b.id);
   if (F.sort === 'grade') list.sort((a, b) => (best(b.id) ?? -1) - (best(a.id) ?? -1));
   if (F.sort === 'count') list.sort((a, b) => copies(b.id).length - copies(a.id).length);
@@ -195,17 +197,19 @@ function vCol() {
     `<select data-f="${id}" aria-label="${id}">${arr.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   return `<div class="vh"><h2>${st.n} Collection</h2></div>
   ${setTabs(si, 'cset')}
-  <div class="hero"><div class="panel"><div class="big"><span class="cu" data-to="${bn}">${bn}</span><small> / ${bt} ${vs ? 'collected' : 'discovered'}</small></div><div class="bar" style="margin-top:12px"><i style="width:${(bn / bt) * 100}%"></i></div>${vs ? `<small class="mute bsub">${u} / 50 cards discovered for set completion. Holo and Alt Art slots are extra.</small>` : ''}
-   <div class="ms">${MS.map(m => {
-     const k = pre(si) + 'm' + m.n,
-       ok = S.claimed.includes(k),
-       ready = !ok && u >= m.n;
-     return `<button class="chip ${ok ? 'ok' : ready ? 'ready' : ''}" data-a="ms" data-v="${si}:${m.n}" ${ready ? '' : 'disabled'} title="${rwTxt(msRw(m, si))}">${m.n} cards${ok ? ' ✓' : ready ? ' · Claim' : ''}</button>`;
-   }).join('')}</div>
+  <div class="hero"><div class="panel"><div class="big"><span class="cu" data-to="${bn}">${bn}</span><small> / ${bt} ${vs ? 'collected' : 'discovered'}</small></div><div class="bar" style="margin-top:12px"><i style="width:${(bn / bt) * 100}%"></i></div>${vs ? `<small class="mute bsub">${u} / ${setCards(si).length} cards discovered for set completion. Holo and Alt Art slots are extra.</small>` : ''}
+   <div class="ms">${msFor(si)
+     .map(m => {
+       const k = pre(si) + 'm' + m.n,
+         ok = S.claimed.includes(k),
+         ready = !ok && u >= m.n;
+       return `<button class="chip ${ok ? 'ok' : ready ? 'ready' : ''}" data-a="ms" data-v="${si}:${m.n}" ${ready ? '' : 'disabled'} title="${rwTxt(msRw(m, si))}">${m.n} cards${ok ? ' ✓' : ready ? ' · Claim' : ''}</button>`;
+     })
+     .join('')}</div>
    ${
-     ascLevel() >= 3
+     ascLevel() >= varAsc(si)
        ? `<div class="vcount"><span><b class="vtag">Holo</b> ${varIn(si, 1)[0]} / ${varIn(si, 1)[1]}</span><span><b class="vtag alt">Alt Art</b> ${varIn(si, 2)[0]} / ${varIn(si, 2)[1]}</span><small class="mute">Epic, Legendary and Mythic cards</small></div>`
-       : `<div class="vcount vlock" aria-label="Holo and Alt Art cards are locked until Ascension 3"><span><b class="vtag">Holo</b> <span class="vx" aria-hidden="true">✕</span></span><span><b class="vtag alt">Alt Art</b> <span class="vx" aria-hidden="true">✕</span></span><small class="mute">Unlock at Ascension 3</small></div>`
+       : `<div class="vcount vlock" aria-label="Holo and Alt Art cards are locked until Ascension ${varAsc(si)}"><span><b class="vtag">Holo</b> <span class="vx" aria-hidden="true">✕</span></span><span><b class="vtag alt">Alt Art</b> <span class="vx" aria-hidden="true">✕</span></span><small class="mute">Unlock at Ascension ${varAsc(si)}</small></div>`
    }
    <p class="mute" style="margin:12px 0 0;font-size:14px">Score counts every card you own, weighted by rarity and the grade of your best copy. Full element sets and pristine 100s add bonuses.${si ? ` ${SETS[si].n} cards count ${SETS[si].pts}× as much as Genesis cards.` : ''}</p></div>
   <div class="panel els">${ELK.map(k => {
@@ -255,8 +259,8 @@ function freeHTML() {
     si = freeSet(),
     name = PACKS[PK(si, 'basic')].n,
     why =
-      si > 0 && uniqIn(0) >= 50
-        ? ` You've completed ${SETS.filter((_, i) => i < si && uniqIn(i) >= 50)
+      si > 0 && uniqIn(0) >= setCards(0).length
+        ? ` You've completed ${SETS.filter((_, i) => i < si && uniqIn(i) >= setCards(i).length)
             .map(s => s.n)
             .join(' and ')}, so it comes from ${SETS[si].n}.`
         : '';
@@ -271,7 +275,7 @@ const tm = ms => {
 function vPacks() {
   const si = pset,
     st = SETS[si];
-  return `<div class="vh"><h2>Pack Shop</h2><span class="mute">Each new set costs ${SETS[1].mult}× the one before it.</span></div>
+  return `<div class="vh"><h2>Pack Shop</h2><span class="mute">Each new set costs more than the one before it, and its cards are worth more.</span></div>
   <div class="panel free" id="free">${freeHTML()}</div>
   <p class="inote"><span class="coin"></span>Your binder earns <b>${fmt(incomeInfo().rate)} coins an hour</b>, even while you're away (up to ${hrs(+incomeInfo().capH)} hours). <button class="lnk" data-a="nav" data-v="profile">How it works</button></p>
   ${setTabs(si, 'pset', true)}
@@ -577,10 +581,16 @@ function detail(id, v) {
     k = kept(id),
     b = (v != null && cs.find(x => (x.v || 0) === v)) || cs[0],
     shownV = v != null && cs.some(x => (x.v || 0) === v) ? v : showCopy(id).v;
-  modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g, shownV)}</div></div><div><span class="mute">${SETS[c.set].n} ${cno(c)} · ${E.n} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
+  modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g, shownV)}</div></div><div><span class="mute">${SETS[c.set].n} ${cno(c)} · ${elName(c)}${c.el2 ? ' Fusion' : ''} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
   <div class="slab"><span>Grade ${b.g}</span><span>${tier(b.g)}</span></div>
   ${fodder(id).length && cs[0].g < 100 ? `<button class="upbtn" data-a="upfrom" data-v="${id}">Upgrade in the Grade Forge · ${Math.round(upOdds(cs[0].g) * 100)}%</button>` : ''}
-  <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span><span>Dungeon power</span><span>${RP[c.ri] + Math.round(b.g / 10)} + surge</span><span>Strong against</span><span>${EL[BEATS[c.el]].n}</span><span>Score contribution</span><span>${fmt(RAR[c.ri].pts * SETS[c.set].pts * (0.4 + (0.6 * b.g) / 100))}</span></div>
+  <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span><span>Dungeon power</span><span>${RP[c.ri] + Math.round(b.g / 10)} + surge</span><span>Strong against</span><span>${els(
+    c,
+  )
+    .map(e => EL[BEATS[e]].n)
+    .join(
+      ' and ',
+    )}</span>${isMyth(c) ? `<span>Mythic skill</span><span>${MYTH_SK[c.el]} (+50%)</span>` : ''}<span>Score contribution</span><span>${fmt(RAR[c.ri].pts * SETS[c.set].pts * (0.4 + (0.6 * b.g) / 100))}</span></div>
   <p class="flv">${c.fl}</p><b>Your copies (${cs.length})</b>
   <div class="cps">${cs.map((x, i) => `<div class="cp"><span>${x.v ? `<b class="vtag ${x.v === 2 ? 'alt' : ''}">${VAR[x.v]}</b> ` : ''}Grade <b>${x.g}</b> · ${tier(x.g)}</span>${k.has(x.u) ? '<span class="chip" style="min-height:30px">Kept in binder</span>' : `<button data-a="sellc" data-v="${id}:${x.u}">Sell · ${fmt(sellValue(c, x.g, x.v))}</button>`}</div>`).join('')}</div></div></div>`);
   const t = $('.tilt');

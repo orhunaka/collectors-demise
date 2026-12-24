@@ -1588,3 +1588,9 @@ button.arf {
 .wbadmin summary {
   cursor: pointer;
 }
+
+/* Zenith Mythic skills (v6.0): a golden name in captions and the log */
+.skn.myth {
+  color: #ffe08a !important;
+  text-shadow: 0 0 8px #ffd76a88;
+}

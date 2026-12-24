@@ -2,6 +2,8 @@
 'use strict';
 
 const BADGE_ICONS = {
+  fusion: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/><path d="M12 7.2v9.6"/>',
+  sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   crown: '<path d="M4 18h16M5 17l-1-9 5 4 3-6 3 6 5-4-1 9z"/>',
   arena: '<path d="M5 5l11 11M14 18l4-4M16 20l4-4"/><path d="M19 5L8 16M10 18l-4-4M8 20l-4-4"/>',
   laurel:
@@ -29,7 +31,7 @@ const BADGE_ICONS = {
 // Score bonus for each perfect-set badge, times the set's weight (the server uses the same number)
 const PERF_BONUS = 5000;
 // Holographic badges, shown in the spotlight at the top of the panel
-const SPECIAL = ['reis', 'tester', 'asc', 'perf0', 'perf1', 'perf2', 'dgc2'];
+const SPECIAL = ['reis', 'tester', 'asc', 'perf0', 'perf1', 'perf2', 'perf3', 'pantheon', 'dgc2'];
 // [id, name, how it's earned, color, icon]
 const BADGES = [
   ['reis', 'The “Reis”', 'The boss. A title given by the creator of Collector’s Demise.', '#ff3b3b', 'reis'],
@@ -37,10 +39,14 @@ const BADGES = [
   ['set0', 'Genesis Complete', 'Collected every Genesis card', '#3fe0c0', 'set'],
   ['set1', 'Eclipse Complete', 'Collected every Eclipse card', '#c9d2ff', 'set'],
   ['set2', 'Requiem Complete', 'Collected every Requiem card', '#ff3b5c', 'set'],
+  ['set3', 'Zenith Complete', 'Collected every Zenith card', '#ffe08a', 'set'],
   ['asc', 'Ascended', 'Gave up a full collection to ascend', '#b8a4ff', 'asc'],
   ['perf0', 'Genesis Absolute', 'Every Genesis card at Pristine 100', '#3fe0c0', 'perf'],
   ['perf1', 'Total Eclipse', 'Every Eclipse card at Pristine 100', '#c9d2ff', 'perf'],
   ['perf2', 'Requiem Eternal', 'Every Requiem card at Pristine 100', '#ff3b5c', 'perf'],
+  ['perf3', 'Highest Light', 'Every Zenith card at Pristine 100', '#ffe08a', 'perf'],
+  ['fusion', 'Fusion Master', 'Found all three Zenith Fusion cards', '#ffb86b', 'fusion'],
+  ['pantheon', 'Zenith Pantheon', 'Found all six Zenith Mythics', '#ffe08a', 'sun'],
   ['dgc2', 'Abyss Sovereign', 'Cleared the Dungeon on Abyss', '#ff3b5c', 'skull'],
   ...SETS.map((st, si) => [
     'holo' + si,
@@ -86,6 +92,10 @@ const LOCAL_BADGES = [
   'perf0',
   'perf1',
   'perf2',
+  'set3',
+  'perf3',
+  'fusion',
+  'pantheon',
   'duel',
   'dgc0',
   'dgc1',
@@ -94,9 +104,11 @@ const LOCAL_BADGES = [
   'holo0',
   'holo1',
   'holo2',
+  'holo3',
   'alt0',
   'alt1',
   'alt2',
+  'alt3',
 ];
 
 function badgeIcon(id, size = 'm') {
@@ -116,7 +128,7 @@ function badgesHTML() {
         !got[b[0]] &&
         b[0] !== 'reis' &&
         // the Holo and Alt Art badges appear once variants can drop (Ascension 3)
-        !(/^(holo|alt)\d$/.test(b[0]) && ascLevel() < 3) &&
+        !(/^(holo|alt)\d$/.test(b[0]) && ascLevel() < varAsc(+b[0].slice(-1))) &&
         (ONLINE() || LOCAL_BADGES.includes(b[0])),
     );
   const when = id => new Date(got[id]).toLocaleDateString();
@@ -125,7 +137,7 @@ function badgesHTML() {
     .filter(b => SPECIAL.includes(b[0]))
     .map(
       b =>
-        `<div class="bdtester ${b[0]}">${badgeIcon(b[0], 'l')}<div><div class="bdname">${b[1]}</div><div class="mute">${b[2]}</div><small class="mute">${b[0] === 'reis' ? 'One of a kind. Only one player has ever been given this badge.' : b[0] === 'tester' ? 'Only players from the early version have this badge.' : b[0] === 'asc' ? `Ascension level ${ascLevel()}. The mark of a collector who started over.` : perfNote(b)}</small></div></div>`,
+        `<div class="bdtester ${b[0]}">${badgeIcon(b[0], 'l')}<div><div class="bdname">${b[1]}</div><div class="mute">${b[2]}</div><small class="mute">${b[0] === 'reis' ? 'One of a kind. Only one player has ever been given this badge.' : b[0] === 'tester' ? 'Only players from the early version have this badge.' : b[0] === 'asc' ? `Ascension level ${ascLevel()}. The mark of a collector who started over.` : b[0] === 'pantheon' ? 'All six Zenith Mythics, from the Reborn Sun to the Last Light.' : perfNote(b)}</small></div></div>`,
     )
     .join('');
   const item = (b, on) =>
@@ -201,6 +213,10 @@ function awardLocal() {
     earned['holo' + si] = varIn(si, 1)[0] === varIn(si, 1)[1];
     earned['alt' + si] = varIn(si, 2)[0] === varIn(si, 2)[1];
   });
+  earned.fusion = CARDS.filter(c => c.el2).every(c => copies(c.id).length);
+  earned.pantheon = setCards(3)
+    .filter(c => c.ri === 5)
+    .every(c => copies(c.id).length);
   for (const k in earned) if (earned[k] && !got[k]) got[k] = now;
   newBadges(before, got);
 }

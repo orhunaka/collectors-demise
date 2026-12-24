@@ -522,7 +522,7 @@
   line-height: 1.6;
 }
 
-/* Each major version has its own color: v1.x purple, v2.x gold, v3.x teal, v4.x violet */
+/* Each major version has its own color: v1.x purple, v2.x gold, v3.x teal, v4.x violet, v5.x ember, v6.x dawn gold */
 .uera {
   display: flex;
   align-items: center;
@@ -664,6 +664,35 @@
 }
 .upd.v5 li::marker {
   color: #ff6a4d;
+}
+
+.uera.v6 {
+  color: #ffd76a;
+}
+.upd.v6 {
+  border-color: rgba(255, 215, 106, 0.55);
+  border-left: 3px solid #ffd76a;
+  background:
+    radial-gradient(600px 220px at 0% 0%, rgba(255, 224, 138, 0.2), transparent 70%),
+    radial-gradient(500px 200px at 100% 0%, rgba(255, 246, 214, 0.1), transparent 70%),
+    linear-gradient(180deg, #2a2208, var(--pan) 70%);
+  box-shadow:
+    0 0 0 1px rgba(255, 215, 106, 0.16),
+    0 14px 40px rgba(255, 215, 106, 0.12);
+}
+.upd.v6 .uver {
+  background: linear-gradient(135deg, #fffbe8, #ffd76a 50%, #e0a020);
+  border-color: transparent;
+  color: #2a1f05;
+}
+.upd.v6 h3 {
+  color: #fff1c4;
+}
+.upd.v6 h4 {
+  color: #ffd76a;
+}
+.upd.v6 li::marker {
+  color: #ffd76a;
 }
 
 /* Coin income: Profile panel and Pack Shop note */
@@ -2835,4 +2864,11 @@ button.danger {
   background: linear-gradient(135deg, #ffe9a3, #ffcf4a 45%, #e8a317);
   box-shadow: 0 0 10px rgba(255, 207, 74, 0.55);
   vertical-align: 1px;
+}
+
+/* Ascension: which sets have Holo and Alt Art unlocked (v6.0) */
+.ascvar {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
 }

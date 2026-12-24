@@ -164,7 +164,7 @@ function arLobbyHTML(v) {
     .map(i => {
       const x = AR.pick[i] != null && pool.find(y => y.id === AR.pick[i]);
       return x
-        ? `<button class="dgslot on" data-a="arpick" data-v="${x.id}" aria-label="Remove ${card(x).name}">${cardHTML(card(x), x.g)}<small>⚔ ${arPow(x)} · ♥ ${30 + arPow(x)} · ◆ ${arCost(x)}</small><small class="arsk" style="--c1:${EL[card(x).el].c1}">${AR_SK[card(x).el][0]}</small></button>`
+        ? `<button class="dgslot on" data-a="arpick" data-v="${x.id}" aria-label="Remove ${card(x).name}">${cardHTML(card(x), x.g)}<small>⚔ ${arPow(x)} · ♥ ${30 + arPow(x)} · ◆ ${arCost(x)}</small><small class="arsk" style="--c1:${EL[card(x).el].c1}">${isMyth(card(x)) ? MYTH_SK[card(x).el] : AR_SK[card(x).el][0]}</small></button>`
         : `<div class="dgslot empty"><span>${i + 1}</span></div>`;
     })
     .join('');
@@ -173,7 +173,7 @@ function arLobbyHTML(v) {
     .map(x => {
       const on = AR.pick.includes(x.id),
         no = !on && (AR.pick.length >= 3 || used + arCost(x) > AR_BUDGET);
-      return `<button class="dgc ${on ? 'on' : ''} ${no ? 'no' : ''}" data-a="arpick" data-v="${x.id}" aria-pressed="${on}">${cardHTML(card(x), x.g)}<small>⚔ ${arPow(x)} · ◆ ${arCost(x)} · ${AR_SK[card(x).el][0]}</small></button>`;
+      return `<button class="dgc ${on ? 'on' : ''} ${no ? 'no' : ''}" data-a="arpick" data-v="${x.id}" aria-pressed="${on}">${cardHTML(card(x), x.g)}<small>⚔ ${arPow(x)} · ◆ ${arCost(x)} · ${isMyth(card(x)) ? MYTH_SK[card(x).el] : AR_SK[card(x).el][0]}</small></button>`;
     })
     .join('');
   const wr = v.played ? Math.round((v.wins / v.played) * 100) : 0;
@@ -248,7 +248,7 @@ function arMatchHTML(v) {
     bar = `<div class="aract wait"><b>All your cards are knocked out.</b><span class="mute">Cheer on your team: the match goes on.</span></div>`;
   else {
     const c = arCur(me),
-      sk = AR_SK[c.el],
+      sk = isMyth(CARDS[c.id - 1]) ? [MYTH_SK[c.el], AR_SK[c.el][1] + ' Mythic: 50% stronger.'] : AR_SK[c.el],
       ready = me.cd === 0;
     const hint = AR.sel
       ? AR.sel === 'grd'
@@ -725,8 +725,8 @@ class ArFx {
       c = s.cards[slot != null ? slot : s.cur];
     return `<b class="arcn" style="--c1:${EL[c.el].c1}">${esc(CARDS[c.id - 1].name)}</b>`;
   }
-  sk(el) {
-    return `<b class="skn" style="--c1:${EL[el].c1}">${AR_SK[el][0]}</b>`;
+  sk(el, my) {
+    return `<b class="skn ${my ? 'myth' : ''}" style="--c1:${EL[el].c1}">${my ? MYTH_SK[el] : AR_SK[el][0]}</b>`;
   }
   // the sentence that explains a move
   narrate(e) {
@@ -748,15 +748,15 @@ class ArFx {
           ? `${this.who(e.a, true)} ${e.a === this.st.me ? 'brace' : 'braces'} for impact and will take half damage this round.`
           : `${this.who(e.a, true)} ${e.a === this.st.me ? 'guard' : 'guards'} ${this.who(e.d)}: ${this.whose(e.d)} card takes half damage this round.`;
       case 'shield':
-        return `${A} casts ${this.sk('stone')}: ${this.who(e.d)} ${e.d === this.st.me ? 'get' : 'gets'} a shield that blocks <b>${e.v} damage</b> this round.`;
+        return `${A} casts ${this.sk('stone', e.my)}: ${this.who(e.d)} ${e.d === this.st.me ? 'get' : 'gets'} a shield that blocks <b>${e.v} damage</b> this round.`;
       case 'heal':
-        return `${A} casts ${this.sk('tide')} and heals ${e.a === e.d ? 'itself' : this.whose(e.d) + ' ' + this.cardName(e.d)} for <b class="hl">${e.v}</b>.`;
+        return `${A} casts ${this.sk('tide', e.my)} and heals ${e.a === e.d ? 'itself' : this.whose(e.d) + ' ' + this.cardName(e.d)} for <b class="hl">${e.v}</b>.`;
       case 'dot':
         return `${D} ${e.both ? 'burns and suffers poison' : e.el === 'ember' ? 'burns' : 'suffers poison'}: <b class="dm">${e.dmg} damage</b>.${ko(e)}`;
       case 'atk':
         return `${A} attacks ${D}: ${dmg(e)}.${ko(e)}`;
       default: {
-        const lead = `${A} casts ${this.sk(e.el)} on ${D}: `;
+        const lead = `${A} casts ${this.sk(e.el, e.my)} on ${D}: `;
         if (e.el === 'storm')
           return `${lead}two lightning strikes, ${dmg(e)}${e.h2 ? ` and <b class="dm">${e.h2.dmg} damage</b>` : ''}.${ko(e.h2 && e.h2.ko ? e.h2 : e)}`;
         if (e.el === 'void') return `${lead}${dmg(e)}, straight through any guard or shield.${ko(e)}`;

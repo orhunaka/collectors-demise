@@ -185,11 +185,11 @@ function wbSquadHTML(v) {
       const card = CARDS[c.id - 1],
         ex = me.exh[i] && me.exh[i] > n,
         sk = me.sk[i] && me.sk[i] > n,
-        adv = BEATS_F(c.el) === v.boss.el ? 'strong' : BEATS_F(v.boss.el) === c.el ? 'weak' : '';
+        adv = hits(card, v.boss.el) ? 'strong' : hits(v.boss.el, card) ? 'weak' : '';
       return `<div class="arf wbcard ${ex ? 'out' : ''}" data-seat="${i}"><div class="arcard">${cardHTML(card, c.g)}${ex ? `<div class="wbexh">Exhausted<b data-until="${me.exh[i]}">${wbClock(wbLeft(me.exh[i]))}</b></div>` : ''}</div>
         <small class="mute">⚔ ${fmt(c.pow * 10)}${adv === 'strong' ? ' · <b class="good">1.5× vs boss</b>' : adv === 'weak' ? ' · <b class="bad">0.75× vs boss</b>' : ''}</small>
         <div class="wbbtns"><button data-a="wbhit" data-v="${i}" ${ex || !me.charges ? 'disabled' : ''}>⚔ Strike</button>
-        <button class="arskbtn" style="--c1:${EL[c.el].c1};--c2:${EL[c.el].c2}" data-a="wbsk" data-v="${i}" ${ex || sk || !me.charges ? 'disabled' : ''} title="${esc(WB_SK[c.el])}">✦ ${AR_SK[c.el][0]}${sk ? ` <b data-until="${me.sk[i]}">${wbLeft(me.sk[i])}s</b>` : ''}</button></div></div>`;
+        <button class="arskbtn" style="--c1:${EL[c.el].c1};--c2:${EL[c.el].c2}" data-a="wbsk" data-v="${i}" ${ex || sk || !me.charges ? 'disabled' : ''} title="${esc(WB_SK[c.el])}${isMyth(card) ? ' Mythic: 50% stronger.' : ''}">✦ ${isMyth(card) ? MYTH_SK[c.el] : AR_SK[c.el][0]}${sk ? ` <b data-until="${me.sk[i]}">${wbLeft(me.sk[i])}s</b>` : ''}</button></div></div>`;
     })
     .join('');
   return `<div class="panel wbme"><div class="wbmehead"><div><h3>Your raid squad</h3><span class="mute">Damage <b>${fmt(me.dmg)}</b> · ${me.strikes} strike${me.strikes === 1 ? '' : 's'} · rank #${me.rank}</span></div>
@@ -210,7 +210,7 @@ function wbJoinHTML() {
     .map(x => {
       const on = WB.pick.includes(x.id),
         c = CARDS[x.id - 1];
-      return `<button class="dgc ${on ? 'on' : ''} ${!on && WB.pick.length >= 3 ? 'no' : ''}" data-a="wbpick" data-v="${x.id}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${fmt(arPow(x) * 10)} · ${AR_SK[c.el][0]}</small></button>`;
+      return `<button class="dgc ${on ? 'on' : ''} ${!on && WB.pick.length >= 3 ? 'no' : ''}" data-a="wbpick" data-v="${x.id}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${fmt(arPow(x) * 10)} · ${isMyth(c) ? MYTH_SK[c.el] : AR_SK[c.el][0]}</small></button>`;
     })
     .join('');
   return `<div class="panel"><h3>Join the raid</h3><p class="mute" style="margin:0 0 10px">Pick any 3 cards, no point limit. Bring the element that beats the boss for 1.5× damage. The boss changes element at each phase, so a mixed squad helps.</p>

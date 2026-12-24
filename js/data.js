@@ -22,7 +22,7 @@ const RAR = [
 const RK = { C: 0, U: 1, R: 2, E: 3, L: 4, M: 5 };
 const RP = [10, 16, 24, 34, 46, 62];
 
-// Each new set costs 2.5x the previous one; unlocks after 15 cards of the previous set.
+// Each new set costs more (2.5x, and 2x for Zenith); unlocks after 15 cards of the previous set.
 const SETS = [
   {
     id: 'gen',
@@ -51,7 +51,44 @@ const SETS = [
     tiers: ['Hollow', 'Gravesong', 'Last Rites'],
     pel: ['grove', 'tide', 'void'],
   },
+  // v6.0: 75 cards, a full climb from Common to Mythic for every element, plus 3 Fusion Legendaries
+  {
+    id: 'zen',
+    n: 'Zenith',
+    code: 'Z',
+    mult: 12.5,
+    pts: 3.375,
+    tiers: ['Daybreak', 'Halo', 'Apex'],
+    pel: ['storm', 'ember', 'void'],
+    // Mythic and Legendary cards turn up more often, since there are more of them to find
+    odds: {
+      basic: [62, 25, 9.5, 2.8, 1.2, 0.3],
+      premium: [38, 32, 20, 7.5, 4, 1.5],
+      elite: [0, 0, 60, 28, 20, 6],
+    },
+  },
 ];
+// Ascension asks for every card of the first three sets; Zenith is a bonus set for now
+const ASC_SETS = 3;
+// Each Ascension unlocks Holo and Alt Art for one more set: Ascension 1 Genesis, 2 Eclipse, 3 Requiem, 4 Zenith
+const varAsc = si => si + 1;
+// Element advantage, for single-element cards and Fusion cards alike (a Fusion card counts as both elements)
+const els = x => (typeof x === 'string' ? [x] : [x.el, x.el2].filter(Boolean));
+const hits = (a, d) => els(a).some(e => els(d).includes(BEATS[e]));
+const elName = c =>
+  els(c)
+    .map(e => EL[e].n)
+    .join(' + ');
+// Zenith Mythics: their element skill is 50% stronger in the Arena and the World Boss, under its own name
+const MYTH_SK = {
+  ember: 'Supernova',
+  tide: 'Wellspring',
+  grove: 'Overgrowth',
+  storm: 'Skyfall',
+  stone: 'Bastion',
+  void: 'Event Horizon',
+};
+const isMyth = c => !!c && c.set === 3 && c.ri === 5;
 const UNLOCK_AT = 15;
 
 const RAW = [
@@ -205,6 +242,81 @@ Hellforge Wyrm|ember|L|Its breath reforges the dead.
 Drowned King|tide|L|Rules everything the sea has taken.
 Catacomb Titan|stone|L|The city above sleeps on its back.
 Requiem Sovereign|void|M|Every requiem is sung in its name.`,
+  `Sunmote|ember|C|A speck of morning that refused to set.
+Dawnspark Kit|ember|C|Its first yawn lit the whole den.
+Halo Moth|ember|C|Circles the sun, and wins.
+Dewdrop Sprite|tide|C|Born again on a leaf every sunrise.
+Skyfish Fry|tide|C|Swims in the clouds before it learns the sea.
+Glimmer Seal|tide|C|Its coat holds the morning light.
+Sunsprout|grove|C|Turns its face to the sky, always.
+Lumen Snail|grove|C|Carries a small sunrise on its back.
+Petalwing|grove|C|A flower that remembered how to fly.
+Spark Wren|storm|C|Chirps in tiny thunderclaps.
+Aurora Kit|storm|C|Leaves ribbons of light where it plays.
+Breeze Imp|storm|C|Steals hats from mountaintops.
+Quartz Pup|stone|C|Shines brighter when it is happy.
+Gilded Beetle|stone|C|Its shell is real gold. It knows.
+Prism Pebble|stone|C|Throws rainbows at anyone who looks.
+Starlit Bat|void|C|Hangs from the stars instead of caves.
+Nebula Wisp|void|C|A little piece of the sky, lost and curious.
+Twinkle Shade|void|C|A shadow that learned to sparkle.
+Solar Cub|ember|U|Already roars like a sunrise.
+Pyre Heron|ember|U|Wades through rivers of light.
+Dawn Salamander|ember|U|Wakes the volcano every morning.
+Moonpool Otter|tide|U|Juggles reflections of the moon.
+Skywhale Calf|tide|U|Its song moves the high clouds.
+Rainbow Koi|tide|U|Climbed the waterfall and kept going.
+Lotus Monk|grove|U|Meditates until the flowers bloom.
+Sunbloom Deer|grove|U|Spring follows where it walks.
+Canopy Sage|grove|U|Speaks only in birdsong.
+Thunder Kite|storm|U|Flies the storm like a ribbon.
+Comet Hound|storm|U|Fetches falling stars.
+Halo Hawk|storm|U|Its wings ring like bells in the wind.
+Crystal Ram|stone|U|Its horns grow in perfect facets.
+Amber Sentinel|stone|U|Holds an ancient summer inside.
+Opal Armadillo|stone|U|Rolls up into a small, smug jewel.
+Starweaver Spider|void|U|Spins the constellations back together.
+Eclipse Moth|void|U|Prefers its light borrowed.
+Astral Lynx|void|U|Walks between stars on silent paws.
+Sunforged Knight|ember|R|Its armour was quenched in daylight.
+Phoenix Matriarch|ember|R|Has raised a hundred rebirths.
+Celestial Narwhal|tide|R|Its horn points to the north star.
+Tidecaller Oracle|tide|R|Reads tomorrow in the pull of the moon.
+Worldbloom Druid|grove|R|Plants a forest with every step.
+Radiant Treant|grove|R|Its leaves are made of sunlight.
+Aurora Gryphon|storm|R|Paints the polar sky as it flies.
+Skybreaker Ram|storm|R|Charges through clouds to reach the sun.
+Prism Golem|stone|R|Splits the light into an army of colours.
+Diamond Basilisk|stone|R|Its gaze turns night into morning.
+Constellation Stag|void|R|Its antlers are a map of the heavens.
+Starlight Wraith|void|R|Haunts the gap between two stars.
+Sunfire Colossus|ember|E|A sunrise that learned to stand.
+Solar Seraph|ember|E|Six wings, each a different dawn.
+Moontide Leviathan|tide|E|Pulls the oceans with its breath.
+Starsea Hydra|tide|E|Each head swims in a different sky.
+Evergreen Titan|grove|E|Has outlived every winter.
+Sunlotus Empress|grove|E|Her throne blooms anew each dawn.
+Tempest Archon|storm|E|Commands the sky's own heartbeat.
+Aurora Drake|storm|E|Breathes curtains of living light.
+Crystal Cathedral|stone|E|A mountain that sings at sunrise.
+Goldheart Behemoth|stone|E|Its heartbeat is a gong of pure gold.
+Starborn Lich|void|E|Died a star, and came back brighter.
+Nebula Sovereign|void|E|Wears a galaxy as a cloak.
+Helios Wyrm|ember|L|The sun's first-born, and its fiercest.
+Selene, Tide of Moons|tide|L|Every ocean rises to greet her.
+Yggdrasil Warden|grove|L|Guards the tree that holds the worlds.
+Zenith Roc|storm|L|Flies so high it never sees night.
+Aurum Colossus|stone|L|A golden mountain that remembers every dawn.
+Starfall Archlich|void|L|Gathers dying stars and makes them shine again.
+Thunderflare Phoenix|ember+storm|L|Born where lightning meets the sun.
+Abyssal Moonwyrm|tide+void|L|Swims the deep sea and the starless sky alike.
+Verdant Monolith|grove+stone|L|A forest growing from a living mountain.
+Solaris, the Reborn Sun|ember|M|Every ending was only a dawn in disguise.
+Thalassa, Mother of Tides|tide|M|All water remembers her.
+Sylvaris, the First Bloom|grove|M|Life itself began as her seed.
+Fulgor, Crown of Storms|storm|M|The thunder is only his footsteps.
+Adamant, the Unbroken|stone|M|Nothing has ever moved it. Nothing will.
+Zenith, the Last Light|void|M|The highest point. The final word.`,
 ];
 const CARDS = [];
 RAW.forEach((txt, si) =>
@@ -212,7 +324,8 @@ RAW.forEach((txt, si) =>
     .trim()
     .split('\n')
     .forEach((l, i) => {
-      const [name, el, r, fl] = l.split('|'),
+      const [name, els, r, fl] = l.split('|'),
+        [el, el2] = els.split('+'),
         id = CARDS.length + 1,
         s = mul(id * 131),
         x = RK[r];
@@ -222,11 +335,12 @@ RAW.forEach((txt, si) =>
         set: si,
         name,
         el,
+        ...(el2 ? { el2 } : {}),
         r,
         ri: x,
         fl,
-        atk: Math.round((x + 1) * 3 + s() * 4) * 50 * SETS[si].pts,
-        hp: Math.round((x + 1) * 3 + s() * 4) * 50 * SETS[si].pts,
+        atk: Math.round(Math.round((x + 1) * 3 + s() * 4) * 50 * SETS[si].pts),
+        hp: Math.round(Math.round((x + 1) * 3 + s() * 4) * 50 * SETS[si].pts),
       });
     }),
 );
@@ -278,6 +392,7 @@ SETS.forEach((st, si) =>
       tier: t,
       n: st.tiers[ti] + ' Pack',
       price: Math.round(TDEF[t].price * st.mult),
+      ...(st.odds ? { odds: st.odds[t] } : {}),
       el: st.pel[ti],
     };
   }),
@@ -290,7 +405,11 @@ const MS = [
   { n: 30, rw: { premium: 1 } },
   { n: 40, rw: { c: 400 } },
   { n: 50, rw: { elite: 1, c: 750 } },
+  // only for sets with more than 50 cards (Zenith)
+  { n: 60, rw: { premium: 2 } },
+  { n: 75, rw: { elite: 2, c: 1000 } },
 ];
+const msFor = si => MS.filter(m => m.n <= setCards(si).length);
 const msRw = (m, si) => {
   const o = {};
   if (m.rw.c) o.c = Math.round(m.rw.c * SETS[si].mult);
@@ -325,6 +444,54 @@ const RANKS = [
 
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
+  {
+    v: '6.0',
+    date: '2026-12-24',
+    title: 'Zenith',
+    intro: 'A fourth set: every element reaches its peak.',
+    groups: [
+      [
+        'New set: Zenith',
+        [
+          'Zenith opens once you have found 15 different Requiem cards: celestial, sunlit cards with a golden halo, from the Daybreak, Halo and Apex packs.',
+          'For the first time, every element has its own Epic, Legendary and Mythic in one set.',
+          'Six Mythics, one per element: Solaris, Thalassa, Sylvaris, Fulgor, Adamant and Zenith, the Last Light. Mythics and Legendaries turn up more often in Zenith packs.',
+          'Zenith cards are worth the most coins and the most collection score, with new milestones for finding 60 and all 75 cards.',
+        ],
+      ],
+      [
+        'Fusion cards',
+        [
+          'Three Fusion Legendaries with two elements each: Thunderflare Phoenix (Ember and Storm), Abyssal Moonwyrm (Tide and Void) and Verdant Monolith (Grove and Stone).',
+          'A Fusion card counts as both elements: strong against what either one beats, and weak to what beats either one. That works in the Dungeon, the Arena and the World Boss.',
+        ],
+      ],
+      [
+        'Mythic skills',
+        [
+          'In the Arena and the World Boss, each Zenith Mythic casts a 50% stronger version of its element skill, with its own name: Supernova, Wellspring, Overgrowth, Skyfall, Bastion and Event Horizon.',
+        ],
+      ],
+      [
+        'Holo and Alt Art',
+        [
+          'Every Ascension now unlocks Holo and Alt Art cards for one more set: Genesis at Ascension 1, Eclipse at 2, Requiem at 3 and Zenith at 4.',
+          'Collectors at Ascension 1 and 2 can find variants for the first time. Nobody loses any they already have.',
+        ],
+      ],
+      [
+        'Badges',
+        [
+          'Zenith Complete, Highest Light (every Zenith card at Pristine 100), Zenith Prism and Zenith Sketchbook.',
+          'Fusion Master for all three Fusion cards, and Zenith Pantheon for all six Mythics.',
+        ],
+      ],
+      [
+        'Ascension',
+        ['Zenith is a bonus set for now: Ascension still asks for every Genesis, Eclipse and Requiem card.'],
+      ],
+    ],
+  },
   {
     v: '5.5',
     date: '2026-12-24',

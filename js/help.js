@@ -17,7 +17,9 @@ function helpTopics() {
       null,
       'Cards, rarities, grades and your score.',
       [
-        `There are three sets: <b>Genesis</b>, <b>Eclipse</b> and <b>Requiem</b>. Each new set opens once you have found ${UNLOCK_AT} different cards from the one before it.`,
+        `There are four sets: <b>Genesis</b>, <b>Eclipse</b>, <b>Requiem</b> and <b>Zenith</b>. Each new set opens once you have found ${UNLOCK_AT} different cards from the one before it.`,
+        'Every card has an <b>element</b>: Ember, Tide, Grove, Storm, Stone or Void. Each one beats the next: Ember beats Grove, Grove beats Stone, Stone beats Storm, Storm beats Tide, Tide beats Void and Void beats Ember.',
+        'Zenith has three <b>Fusion</b> cards (marked ⟡) with two elements. They count as both: strong against what either element beats, and weak to what beats either one.',
         `Every card has a <b>rarity</b>: ${RAR.map(r => `<span class="hrar" style="--rc:${r.col}">${r.n}</span>`).join(' ')}.`,
         'Every copy you pull also gets a <b>grade</b> from 1 to 100: 80 and up is Near Mint, 90 Mint, 95 Gem Mint, and a perfect 100 is Pristine, the rarest thing in the game.',
         'Your <b>collection score</b> (★ at the top) counts the best copy of every card you own by rarity and grade, plus bonuses for finishing sets and element groups. Your score sets your rank, from Novice upward.',
@@ -30,7 +32,7 @@ function helpTopics() {
       'col',
       'Your collection, set by set.',
       [
-        'Every card you have found is shown with the grade of your best copy. Cards you have not found yet are dark slots with their number. From Ascension 3, each Epic, Legendary and Mythic also gets a Holo and an Alt Art slot, so a set has 68 slots. Set completion still counts the 50 cards.',
+        'Every card you have found is shown with the grade of your best copy. Cards you have not found yet are dark slots with their number. Once the Holo and Alt Art of a set are unlocked (see Ascension), each of its Epic, Legendary and Mythic cards also gets a Holo and an Alt Art slot. Set completion still counts only the regular cards.',
         'Tap a card to see its details: its stats, what it is strong against and every copy you own. You can sell spare copies from there.',
         'Use the filters to find cards by element or rarity, or to show only what you are missing.',
         'Reach card-count milestones and finish element sets (every card of one element) to claim coins and packs right on this page.',
@@ -80,7 +82,7 @@ function helpTopics() {
       'duel',
       'Fight other collectors, or play a quick game, on the Dungeon & Minigames page.',
       [
-        '<b>Demise Arena</b> (needs an account): a 3v3 battle. Pick a squad of 3 cards (up to 12 points: Common 1 … Mythic 6) and find a match. Empty seats are filled by bots after 15 seconds.',
+        '<b>Demise Arena</b> (needs an account): a 3v3 battle. Pick a squad of 3 cards (up to 12 points: Common 1 … Mythic 6) and find a match. Zenith Mythics cast a stronger version of their element skill (50% more), with its own name. Empty seats are filled by bots after 15 seconds.',
         "One card from each squad fights at a time. Each round you have 10 seconds to <b>Attack</b> an enemy, <b>Guard</b> an ally (they take half damage) or use your card's <b>element skill</b> (every 3rd round). Everyone's moves play out together.",
         'Skills: Ember <b>Inferno</b> burns, Tide <b>Mending Wave</b> heals, Stone <b>Bulwark</b> shields, Storm <b>Chain Lightning</b> hits twice, Grove <b>Thornbind</b> poisons and Void <b>Rift</b> ignores guard and shields.',
         'Knock out all 9 enemy cards, or have more standing after 10 rounds. Matches pay coins (up to 10 a day) and change your Arena rating. If you miss 3 rounds in a row, a bot plays for you.',
@@ -124,10 +126,10 @@ function helpTopics() {
       'asc',
       'Start over, stronger, once you have every card.',
       [
-        'When you own every card of every set, you can ascend. Your cards, packs and coins reset; your badges, friends, stats and perks stay.',
+        "When you own every card of Genesis, Eclipse and Requiem, you can ascend (Zenith is a bonus set and doesn't count yet). Your cards, packs and coins reset; your badges, friends, stats and perks stay.",
         'Each time you ascend you pick one of three <b>perks</b> that last forever, like more coins an hour or better odds in packs.',
         'Each Ascension level adds 10% to your score, and 20% of your score is banked forever as <b>Legacy</b>.',
-        'From Ascension 3, Epic and better pulls can come out as a <b>Holo</b> or a sketchbook <b>Alt Art</b>.',
+        'Every Ascension unlocks <b>Holo</b> and sketchbook <b>Alt Art</b> cards for one more set: Genesis at Ascension 1, Eclipse at 2, Requiem at 3 and Zenith at 4. In an unlocked set, Epic and better pulls can come out as a Holo or an Alt Art.',
       ],
     ],
     [

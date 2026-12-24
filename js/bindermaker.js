@@ -17,7 +17,7 @@ function binderHTML() {
     inc = incomeInfo(),
     max = l >= BINDER.maxLevel;
   const perks = `<div class="panel bmhead"><div><h3>Binder Maker <span class="bmlvl">Level ${l}</span></h3>
-    <p style="margin:6px 0 0">File the shuffled cards into the binder in order: by set (Genesis, then Eclipse, then Requiem), then by card number. Every binder you finish pays coins and raises your Bindermaker level.</p></div>
+    <p style="margin:6px 0 0">File the shuffled cards into the binder in order: by set (Genesis, Eclipse, Requiem, then Zenith), then by card number. Every binder you finish pays coins and raises your Bindermaker level.</p></div>
     <div class="kv bmperks"><span>Cards per binder</span><span>${n}</span><span>Coins per binder</span><span style="color:var(--gold)">${bmReward(l)}</span><span>Hourly income bonus</span><span>+${5 * (l - 1)}%</span><span>Income builds while away</span><span>${hrs(+inc.capH)} hours</span><span>Next level</span><span>${max ? 'Max level' : `Level ${l + 1}${l + 1 === 10 ? ': 20 cards' : ''}`}</span></div></div>`;
   if (!bmActive()) {
     const wait = (S.binder && S.binder.readyAt ? S.binder.readyAt : 0) - Date.now();

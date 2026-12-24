@@ -13,6 +13,8 @@ create table if not exists game.cards (
 create table if not exists game.packs (
   key text primary key, set_idx int not null, tier text not null, price int not null,
   k int not null, odds float8[] not null, gem float8 not null, guar int);
+-- v6.0 Fusion cards have a second element
+alter table game.cards add column if not exists el2 text;
 
 
 -- ---------- player data ----------
@@ -76,7 +78,10 @@ insert into game.packs values
   ('ecl_elite',  1,'elite',  1875, 3, '{0,0,60,28,10,2}',        0.14, null),
   ('req_basic',  2,'basic',   625, 5, '{62,25,9.5,2.8,0.6,0.1}', 0.03, null),
   ('req_premium',2,'premium',1875, 5, '{38,32,20,7.5,2,0.5}',    0.06, 2),
-  ('req_elite',  2,'elite',  4688, 3, '{0,0,60,28,10,2}',        0.14, null)
+  ('req_elite',  2,'elite',  4688, 3, '{0,0,60,28,10,2}',        0.14, null),
+  ('zen_basic',  3,'basic',   1250, 5, '{62,25,9.5,2.8,1.2,0.3}',  0.03, null),
+  ('zen_premium',3,'premium', 3750, 5, '{38,32,20,7.5,4,1.5}',     0.06, 2),
+  ('zen_elite',  3,'elite',   9375, 3, '{0,0,60,28,20,6}',         0.14, null)
 on conflict (key) do update set set_idx=excluded.set_idx, tier=excluded.tier, price=excluded.price,
   k=excluded.k, odds=excluded.odds, gem=excluded.gem, guar=excluded.guar;
 
@@ -108,16 +113,28 @@ create or replace function game.beats(e text) returns text language sql immutabl
   select case e when 'ember' then 'grove' when 'grove' then 'stone' when 'stone' then 'storm'
                 when 'storm' then 'tide' when 'tide' then 'void' when 'void' then 'ember' end $$;
 
--- Sets: 0 Genesis, 1 Eclipse, 2 Requiem. Each set costs 2.5x the one before and scores 1.5x more.
+-- Sets: 0 Genesis, 1 Eclipse, 2 Requiem, 3 Zenith. Each set scores 1.5x more than the one before; packs cost
+-- 2.5x more, except Zenith at 2x (it is a bigger set).
 create or replace function game.set_mult(s int) returns numeric language sql immutable set search_path = '' as $$
-  select case s when 1 then 2.5 when 2 then 6.25 else 1 end::numeric $$;
+  select case s when 1 then 2.5 when 2 then 6.25 when 3 then 12.5 else 1 end::numeric $$;
 create or replace function game.set_pts(s int) returns numeric language sql immutable set search_path = '' as $$
-  select case s when 1 then 1.5 when 2 then 2.25 else 1 end::numeric $$;
+  select case s when 1 then 1.5 when 2 then 2.25 when 3 then 3.375 else 1 end::numeric $$;
 -- Prefix used in pack keys ('ecl_basic') and claimed rewards ('ecl:m10'). Genesis has none.
 create or replace function game.set_pre(s int) returns text language sql immutable set search_path = '' as $$
-  select case s when 1 then 'ecl' when 2 then 'req' else '' end $$;
+  select case s when 1 then 'ecl' when 2 then 'req' when 3 then 'zen' else '' end $$;
 create or replace function game.set_name(s int) returns text language sql immutable set search_path = '' as $$
-  select case s when 1 then 'Eclipse' when 2 then 'Requiem' else 'Genesis' end $$;
+  select case s when 1 then 'Eclipse' when 2 then 'Requiem' when 3 then 'Zenith' else 'Genesis' end $$;
+-- The number of sets, and the number of cards in one
+create or replace function game.set_count() returns int language sql stable set search_path = '' as $$
+  select count(distinct set_idx)::int from game.cards $$;
+create or replace function game.set_size(s int) returns int language sql stable set search_path = '' as $$
+  select count(*)::int from game.cards where set_idx = s $$;
+-- Element advantage: does an attacker with elements a/a2 beat a defender with d/d2? (Fusion cards have two)
+create or replace function game.hits(a text, a2 text, d text, d2 text) returns boolean language sql immutable set search_path = '' as $$
+  select game.beats(a) in (d, d2) or coalesce(game.beats(a2) in (d, d2), false) $$;
+-- Zenith Mythics: their element skill is 50% stronger in the Arena and the World Boss
+create or replace function game.is_myth(p_card int) returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from game.cards where id = p_card and set_idx = 3 and rarity = 5) $$;
 
 create or replace function game.gmult(g int) returns numeric language sql immutable set search_path = '' as $$
   select case when g >= 100 then 12 when g >= 95 then 4 when g >= 90 then 2.5 when g >= 80 then 1.6
@@ -158,8 +175,8 @@ create or replace function game.unlocked(u uuid, s int) returns boolean language
 -- The free pack comes from the first set the player has not completed (Genesis, then Eclipse, then Requiem),
 -- among the sets they have unlocked. With every unlocked set complete, it is a Genesis pack.
 create or replace function game.free_set(u uuid) returns int language sql stable set search_path = '' as $$
-  select coalesce((select s from generate_series(0, 2) s
-                    where game.unlocked(u, s) and game.uniq_in(u, s) < 50 order by s limit 1), 0) $$;
+  select coalesce((select s from generate_series(0, game.set_count() - 1) s
+                    where game.unlocked(u, s) and game.uniq_in(u, s) < game.set_size(s) order by s limit 1), 0) $$;
 
 create or replace function game.stat_add(u uuid, k text, n int) returns void language sql set search_path = '' as $$
   update game.players set stats = jsonb_set(stats, array[k], to_jsonb(coalesce((stats ->> k)::int, 0) + n))
@@ -274,7 +291,7 @@ create or replace function game.qev(u uuid, typ text, d jsonb) returns void lang
 create or replace function game.check_unlocks(u uuid) returns jsonb language plpgsql set search_path = '' as $$
 declare v_set int; v_key text; v_out jsonb := '[]';
 begin
-  for v_set in 1..2 loop
+  for v_set in 1 .. game.set_count() - 1 loop
     if game.unlocked(u, v_set) and not exists (
          select 1 from game.players where user_id = u and ('u' || v_set) = any(claimed)) then
       v_key := game.set_pre(v_set) || '_basic';
@@ -382,10 +399,10 @@ create or replace function game.asc_offer(u uuid) returns jsonb language sql sta
       from game.players p, unnest(array['gold','luck','grain','gem','forge','sense','head']) k
      where p.user_id = u and coalesce((p.perks ->> k)::int, 0) < game.perk_max(k)
      order by h limit 3) x $$;
--- Every set in the game counts, so a newly added set is part of the condition as soon as its cards exist.
+-- Genesis, Eclipse and Requiem count; Zenith (v6.0) is a bonus set for now.
 create or replace function game.asc_ready(u uuid) returns boolean language sql stable set search_path = '' as $$
   select coalesce(bool_and(game.uniq_in(u, x.s) >= x.n), false)
-    from (select set_idx s, count(*) n from game.cards group by set_idx) x $$;
+    from (select set_idx s, count(*) n from game.cards where set_idx < 3 group by set_idx) x $$;
 -- Pack odds with Fortune's Favor: Rare and better weigh 20% more per level
 create or replace function game.luck_odds(odds float8[], l int) returns float8[] language sql immutable set search_path = '' as $$
   select array_agg(case when i >= 3 then o * (1 + 0.2 * l) else o end order by i)
@@ -398,13 +415,13 @@ declare pl game.players; v_new jsonb := '{}'; v_now jsonb := to_jsonb((extract(e
 begin
   select * into pl from game.players where user_id = u;
   if not found then return; end if;
-  for s in 0 .. 2 loop
+  for s in 0 .. game.set_count() - 1 loop
     k := 'set' || s;
     if not pl.badges ? k and game.uniq_in(u, s) >= (select count(*) from game.cards where set_idx = s) then
       v_new := v_new || jsonb_build_object(k, v_now); end if;
   end loop;
   -- Perfect set: every card of the set owned at Pristine 100
-  for s in 0 .. 2 loop
+  for s in 0 .. game.set_count() - 1 loop
     k := 'perf' || s;
     if not pl.badges ? k and (select count(distinct c.card_id) from game.copies c join game.cards g on g.id = c.card_id
                                where c.user_id = u and g.set_idx = s and c.grade = 100)
@@ -412,7 +429,7 @@ begin
       v_new := v_new || jsonb_build_object(k, v_now); end if;
   end loop;
   -- Holo and Alt Art collections (v5.2): every Epic, Legendary and Mythic of a set in that version
-  for s in 0 .. 2 loop
+  for s in 0 .. game.set_count() - 1 loop
     for vv in 1 .. 2 loop
       k := (array['holo', 'alt'])[vv] || s;
       if not pl.badges ? k and (select count(distinct c.card_id) from game.copies c join game.cards g on g.id = c.card_id
@@ -421,6 +438,15 @@ begin
         v_new := v_new || jsonb_build_object(k, v_now); end if;
     end loop;
   end loop;
+  -- v6.0: every Fusion card, and every Zenith Mythic
+  if not pl.badges ? 'fusion' and exists (select 1 from game.cards where el2 is not null)
+     and not exists (select 1 from game.cards g where g.el2 is not null
+                      and not exists (select 1 from game.copies c where c.user_id = u and c.card_id = g.id)) then
+    v_new := v_new || jsonb_build_object('fusion', v_now); end if;
+  if not pl.badges ? 'pantheon' and exists (select 1 from game.cards where set_idx = 3 and rarity = 5)
+     and not exists (select 1 from game.cards g where g.set_idx = 3 and g.rarity = 5
+                      and not exists (select 1 from game.copies c where c.user_id = u and c.card_id = g.id)) then
+    v_new := v_new || jsonb_build_object('pantheon', v_now); end if;
   for k in select x.k from (values
       ('duel', coalesce((pl.stats ->> 'w')::int, 0) + coalesce((pl.stats ->> 'l')::int, 0) + coalesce((pl.stats ->> 'd')::int, 0)
                + coalesce((pl.stats ->> 'dgr')::int, 0)),
@@ -478,7 +504,7 @@ select game.award_badges(user_id) from game.players;
 
 -- Perfect-set badges add 5,000 x set weight to the collection score each, and stay once earned.
 create or replace function game.perf_bonus(b jsonb) returns int language sql immutable set search_path = '' as $$
-  select coalesce(sum(5000 * game.set_pts(s)) filter (where b ? ('perf' || s)), 0)::int from generate_series(0, 2) s $$;
+  select coalesce(sum(5000 * game.set_pts(s)) filter (where b ? ('perf' || s)), 0)::int from generate_series(0, 3) s $$;
 
 -- ---------- coin income ----------
 -- Collection score for one player (the same formula as the game and the leaderboards).
@@ -495,7 +521,7 @@ create or replace function game.player_score(u uuid) returns int language sql st
            count(*) n
       from per group by set_idx),
   el as (select set_idx, element, count(*) cnt from per group by 1, 2)
-  select (round((coalesce((select sum(b + pr + case when n = 50 then 1000 * game.set_pts(set_idx) else 0 end) from sb), 0)
+  select (round((coalesce((select sum(b + pr + case when n = game.set_size(set_idx) then 1000 * game.set_pts(set_idx) else 0 end) from sb), 0)
         + coalesce((select sum(150 * game.set_pts(el.set_idx)) from el
                      where el.cnt = (select count(*) from game.cards k2 where k2.set_idx = el.set_idx and k2.element = el.element)), 0)
         + game.perf_bonus((select badges from game.players where user_id = u)))
@@ -632,6 +658,8 @@ create or replace function game.dg_cpow(c jsonb) returns int language sql stable
     from game.cards k where k.id = (c ->> 'id')::int $$;
 create or replace function game.dg_el(c jsonb) returns text language sql stable set search_path = '' as $$
   select element from game.cards where id = (c ->> 'id')::int $$;
+create or replace function game.dg_el2(c jsonb) returns text language sql stable set search_path = '' as $$
+  select el2 from game.cards where id = (c ->> 'id')::int $$;
 -- Adds a reward to the run's loot total
 create or replace function game.dg_sum(a jsonb, b jsonb) returns jsonb language sql immutable set search_path = '' as $$
   select coalesce(jsonb_object_agg(k, v), '{}') from (
@@ -723,7 +751,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
   from game.players p where p.user_id = u $$;
 
 create or replace function game.fresh_packs() returns jsonb language sql immutable set search_path = '' as $$
-  select '{"basic":2,"premium":1,"elite":0,"ecl_basic":0,"ecl_premium":0,"ecl_elite":0,"req_basic":0,"req_premium":0,"req_elite":0}'::jsonb $$;
+  select '{"basic":2,"premium":1,"elite":0,"ecl_basic":0,"ecl_premium":0,"ecl_elite":0,"req_basic":0,"req_premium":0,"req_elite":0,"zen_basic":0,"zen_premium":0,"zen_elite":0}'::jsonb $$;
 
 -- ---------- actions players can call ----------
 create or replace function public.cd_get_state() returns jsonb
@@ -788,9 +816,10 @@ end $$;
 
 create or replace function game.vmult(v int) returns int language sql immutable set search_path = '' as $$
   select case v when 1 then 2 when 2 then 3 else 1 end $$;
--- The variant of a new pull: from Ascension 3, an Epic or better card is a Holo 10% of the time and an Alt Art 4%
-create or replace function game.roll_variant(u uuid, r int) returns int language sql volatile set search_path = '' as $$
-  select case when r < 3 or (select asc_level from game.players where user_id = u) < 3 then 0
+-- The variant of a new pull. Each Ascension unlocks Holo and Alt Art for one more set (Ascension 1 Genesis,
+-- 2 Eclipse, 3 Requiem, 4 Zenith); there an Epic or better card is a Holo 10% of the time and an Alt Art 4%.
+create or replace function game.roll_variant(u uuid, r int, s int) returns int language sql volatile set search_path = '' as $$
+  select case when r < 3 or (select asc_level from game.players where user_id = u) < s + 1 then 0
               else (select case when x < 0.04 then 2 when x < 0.14 then 1 else 0 end from (select random() x) y) end $$;
 
 create or replace function public.cd_open_pack(p_pack text) returns jsonb
@@ -815,7 +844,7 @@ begin
     if g < 100 then g := least(99, g + 2 * game.perk(u, 'grain')); end if;
     select max(grade) into v_prev from game.copies where user_id = u and card_id = v_card;
     v_new := v_prev is null; v_up := v_prev is not null and g > v_prev;
-    v_v := game.roll_variant(u, r);
+    v_v := game.roll_variant(u, r, pk.set_idx);
     insert into game.copies (user_id, card_id, grade, v) values (u, v_card, g, v_v);
     v_pulls := v_pulls || jsonb_build_object('id', v_card, 'g', g, 'isNew', v_new, 'up', v_up, 'v', v_v);
     perform game.qev(u, 'pull', jsonb_build_object('r', r, 'g', g, 'el', v_el, 'isNew', v_new, 'set', pk.set_idx));
@@ -928,10 +957,11 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; v_key text; v_base jsonb; v_rw jsonb := '{}'; k text; v text;
 begin
   pl := game.lock_player(u);
-  if p_set not in (0, 1, 2) then raise exception 'That set does not exist.'; end if;
+  if p_set is null or p_set < 0 or p_set >= game.set_count() then raise exception 'That set does not exist.'; end if;
   v_base := case p_n when 5 then '{"c":50}' when 10 then '{"basic":1}' when 20 then '{"c":150}'
-              when 30 then '{"premium":1}' when 40 then '{"c":400}' when 50 then '{"elite":1,"c":750}' end::jsonb;
-  if v_base is null then raise exception 'That milestone does not exist.'; end if;
+              when 30 then '{"premium":1}' when 40 then '{"c":400}' when 50 then '{"elite":1,"c":750}'
+              when 60 then '{"premium":2}' when 75 then '{"elite":2,"c":1000}' end::jsonb;
+  if v_base is null or p_n > game.set_size(p_set) then raise exception 'That milestone does not exist.'; end if;
   v_key := case when p_set > 0 then game.set_pre(p_set) || ':' else '' end || 'm' || p_n;
   if v_key = any(pl.claimed) then raise exception 'You already claimed this reward.'; end if;
   if game.uniq_in(u, p_set) < p_n then raise exception 'You have not found enough cards yet.'; end if;
@@ -950,7 +980,8 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; v_key text; v_rw jsonb; v_missing int;
 begin
   pl := game.lock_player(u);
-  if p_set not in (0, 1, 2) or game.el_name(p_el) is null then raise exception 'That set does not exist.'; end if;
+  if p_set is null or p_set < 0 or p_set >= game.set_count() or game.el_name(p_el) is null then
+    raise exception 'That set does not exist.'; end if;
   v_key := case when p_set > 0 then game.set_pre(p_set) || ':' else '' end || 'e' || p_el;
   if v_key = any(pl.claimed) then raise exception 'You already claimed this reward.'; end if;
   select count(*) into v_missing from game.cards c
@@ -1051,7 +1082,7 @@ create or replace function game.friend_card(u uuid) returns jsonb language sql s
   select jsonb_build_object('name', p.name, 'code', p.friend_code, 'score', game.player_score(u), 'asc', p.asc_level,
     'sets', (select jsonb_agg(coalesce((select count(distinct c.card_id) from game.copies c
                 join game.cards k on k.id = c.card_id where c.user_id = u and k.set_idx = s), 0) order by s)
-               from generate_series(0, 2) s),
+               from generate_series(0, game.set_count() - 1) s),
     'w', coalesce((p.stats ->> 'w')::int, 0), 'l', coalesce((p.stats ->> 'l')::int, 0),
     'd', coalesce((p.stats ->> 'd')::int, 0), 'dgb', p.dg_best, 'dgc', coalesce((p.stats ->> 'dgc')::int, 0), 'packs', coalesce((p.stats ->> 'packs')::int, 0),
     'best', p.stats -> 'best', 'bm', game.bm_level(u), 'rate', (game.income(u) ->> 'rate')::int,
@@ -1587,7 +1618,7 @@ begin
       from per p group by p.user_id, p.set_idx, p.element),
   sc as (
     select pl.user_id, pl.name,
-           (round((coalesce((select sum(b + pr + case when n = 50 then 1000 * game.set_pts(set_idx) else 0 end) from set_base sb where sb.user_id = pl.user_id), 0)
+           (round((coalesce((select sum(b + pr + case when n = game.set_size(set_idx) then 1000 * game.set_pts(set_idx) else 0 end) from set_base sb where sb.user_id = pl.user_id), 0)
           + coalesce((select sum(150 * game.set_pts(set_idx)) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0)
           + game.perf_bonus(pl.badges)) * (1 + 0.1 * pl.asc_level)) + pl.legacy)::int score,
            coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
@@ -1984,18 +2015,18 @@ begin
   f := d.foes -> 0;
   v_cel := game.dg_el(c); v_fel := f ->> 'el';
   v_base := game.dg_cpow(c);
-  v_adv := case when game.beats(v_cel) = v_fel then 8 else 0 end;
+  v_adv := case when game.hits(v_cel, game.dg_el2(c), v_fel, null) then 8 else 0 end;
   v_bf := d.buff + coalesce((d.ebuf ->> v_cel)::int, 0);
   v_sg := floor(random() * 7)::int;
   v_pp := v_base + v_adv + v_bf + v_sg;
-  v_fadv := case when game.beats(v_fel) = v_cel then 8 else 0 end;
+  v_fadv := case when game.hits(v_fel, null, v_cel, game.dg_el2(c)) then 8 else 0 end;
   v_fsg := floor(random() * 7)::int;
   v_fp := (f ->> 'p')::int + v_fadv + v_fsg;
   v_d := v_pp - v_fp;
   if v_d > 0 then v_df := case when v_d >= 15 then 2 else 1 end;
   elsif v_d < 0 then v_dc := case when v_d <= -15 then 2 else 1 end;
   else v_df := 1; v_dc := 1; end if;
-  if (f ->> 'rule') = 'ward' and game.beats(v_cel) = v_fel then v_df := 0; v_ward := true; end if;
+  if (f ->> 'rule') = 'ward' and game.hits(v_cel, game.dg_el2(c), v_fel, null) then v_df := 0; v_ward := true; end if;
   if (f ->> 'rule') = 'thorns' and v_d > 0 and v_d < 6 then v_dc := v_dc + 1; v_thorn := true; end if;
   d.party := jsonb_set(d.party, array[p_slot::text, 'hp'], to_jsonb(greatest(0, (c ->> 'hp')::int - v_dc)));
   f := f || jsonb_build_object('hp', greatest(0, (f ->> 'hp')::int - v_df));
@@ -2207,6 +2238,7 @@ create table if not exists game.arena_cards (
   burn int not null default 0, burn_d int not null default 0,
   poison int not null default 0, poison_d int not null default 0,
   primary key (match_id, seat, slot));
+alter table game.arena_cards add column if not exists el2 text;
 do $$
 declare t text;
 begin
@@ -2235,8 +2267,8 @@ begin
   for i in 0 .. 2 loop
     c := p_squad -> i;
     v_pow := game.ar_pow((c ->> 'id')::int, (c ->> 'g')::int);
-    insert into game.arena_cards (match_id, seat, slot, card_id, g, el, r, pow, hp, mx)
-    select p_m, p_seat, i, k.id, (c ->> 'g')::int, k.element, k.rarity, v_pow, 30 + v_pow, 30 + v_pow
+    insert into game.arena_cards (match_id, seat, slot, card_id, g, el, el2, r, pow, hp, mx)
+    select p_m, p_seat, i, k.id, (c ->> 'g')::int, k.element, k.el2, k.rarity, v_pow, 30 + v_pow, 30 + v_pow
       from game.cards k where k.id = (c ->> 'id')::int;
   end loop;
 end $$;
@@ -2292,7 +2324,7 @@ begin
   select st.seat into v_enemy from game.arena_seats st join game.arena_cards ac
       on ac.match_id = st.match_id and ac.seat = st.seat and ac.slot = st.cur
    where st.match_id = p_m and st.team <> v_team and ac.hp > 0
-   order by (game.beats(c.el) = ac.el) desc, ac.hp + floor(random() * 25), random() limit 1;
+   order by game.hits(c.el, c.el2, ac.el, ac.el2) desc, ac.hp + floor(random() * 25), random() limit 1;
   if s.cd = 0 and c.el in ('tide', 'stone') then
     if v_ally is not null and (select ac.hp::numeric / ac.mx from game.arena_seats st join game.arena_cards ac
           on ac.match_id = st.match_id and ac.seat = st.seat and ac.slot = st.cur
@@ -2315,7 +2347,7 @@ begin
    where ac.match_id = p_m and ac.seat = p_a;
   select * into d from game.arena_seats where match_id = p_m and seat = p_d;
   select * into t from game.arena_cards where match_id = p_m and seat = p_d and slot = d.cur;
-  if game.beats(a.el) = t.el then v_adv := 1.5; elsif game.beats(t.el) = a.el then v_adv := 0.75; end if;
+  if game.hits(a.el, a.el2, t.el, t.el2) then v_adv := 1.5; elsif game.hits(t.el, t.el2, a.el, a.el2) then v_adv := 0.75; end if;
   v_dmg := greatest(1, round(a.pow * p_mult * (0.85 + random() * 0.3) * v_adv))::int;
   if not p_pierce and d.guard is not null and game.ar_alive(p_m, d.guard) then
     v_dmg := greatest(1, round(v_dmg * 0.5))::int; v_grd := true; end if;
@@ -2354,7 +2386,7 @@ end $$;
 -- Play out a round once every live player has chosen, or the time is up (p_force: no waiting)
 create or replace function game.ar_resolve(p_m bigint, p_force boolean) returns boolean language plpgsql set search_path = '' as $$
 declare m game.arena; s record; v_act jsonb; ev jsonb := '[]'; c game.arena_cards; v_t int; v_r jsonb; v_r2 jsonb;
-  v_el text; v_val int; v_alive0 int; v_alive1 int; v_w int; v_hp0 numeric; v_hp1 numeric;
+  v_my boolean := false; v_sm numeric := 1; v_el text; v_val int; v_alive0 int; v_alive1 int; v_w int; v_hp0 numeric; v_hp1 numeric;
 begin
   select * into m from game.arena where id = p_m for update;
   if m.status <> 'live' then return false; end if;
@@ -2369,7 +2401,7 @@ begin
     v_act := game.ar_bot_act(p_m, s.seat);
     update game.arena_seats set act_k = v_act ->> 'k', act_t = (v_act ->> 't')::int where match_id = p_m and seat = s.seat;
   end loop;
-  for s in select st.*, ac.el, ac.pow from game.arena_seats st join game.arena_cards ac
+  for s in select st.*, ac.el, ac.pow, ac.card_id from game.arena_seats st join game.arena_cards ac
              on ac.match_id = st.match_id and ac.seat = st.seat and ac.slot = st.cur
             where st.match_id = p_m and ac.hp > 0 and (st.act_k = 'grd' or (st.act_k = 'sk' and ac.el = 'stone')) order by st.seat loop
     v_t := s.act_t;
@@ -2379,10 +2411,11 @@ begin
       update game.arena_seats set guard = s.seat where match_id = p_m and seat = v_t;
       ev := ev || jsonb_build_array(jsonb_build_object('t', 'grd', 'a', s.seat, 'd', v_t));
     else
-      v_val := round(0.8 * s.pow)::int;
+      v_my := game.is_myth(s.card_id);
+      v_val := round(0.8 * s.pow * case when v_my then 1.5 else 1 end)::int;
       update game.arena_seats set shield = shield + v_val where match_id = p_m and seat = v_t;
       update game.arena_seats set cd = 3 where match_id = p_m and seat = s.seat;
-      ev := ev || jsonb_build_array(jsonb_build_object('t', 'shield', 'a', s.seat, 'd', v_t, 'v', v_val, 'el', 'stone'));
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'shield', 'a', s.seat, 'd', v_t, 'v', v_val, 'el', 'stone', 'my', v_my));
     end if;
   end loop;
   for s in select * from game.arena_seats where match_id = p_m and act_k in ('atk', 'sk') order by random() loop
@@ -2391,14 +2424,16 @@ begin
       and slot = (select cur from game.arena_seats where match_id = p_m and seat = s.seat);
     continue when s.act_k = 'sk' and c.el = 'stone';
     if s.act_k = 'sk' then update game.arena_seats set cd = 3 where match_id = p_m and seat = s.seat; end if;
+    v_my := s.act_k = 'sk' and game.is_myth(c.card_id);
+    v_sm := case when v_my then 1.5 else 1 end;
     if s.act_k = 'sk' and c.el = 'tide' then
       v_t := s.act_t;
       if v_t is null or not game.ar_alive(p_m, v_t) or (select team from game.arena_seats where match_id = p_m and seat = v_t) <> s.team then
         v_t := s.seat; end if;
-      v_val := round(0.8 * c.pow)::int;
+      v_val := round(0.8 * c.pow * v_sm)::int;
       update game.arena_cards ac set hp = least(ac.mx, ac.hp + v_val)
         from game.arena_seats st where st.match_id = p_m and st.seat = v_t and ac.match_id = p_m and ac.seat = v_t and ac.slot = st.cur;
-      ev := ev || jsonb_build_array(jsonb_build_object('t', 'heal', 'a', s.seat, 'd', v_t, 'v', v_val, 'el', 'tide',
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'heal', 'a', s.seat, 'd', v_t, 'v', v_val, 'el', 'tide', 'my', v_my,
         'hp', (select ac.hp from game.arena_cards ac join game.arena_seats st on st.match_id = ac.match_id and st.seat = ac.seat and st.cur = ac.slot
                where ac.match_id = p_m and ac.seat = v_t)));
       continue;
@@ -2414,29 +2449,29 @@ begin
       v_r := game.ar_hit(p_m, s.seat, v_t, 1.0, false);
       ev := ev || jsonb_build_array(jsonb_build_object('t', 'atk', 'a', s.seat, 'd', v_t, 'el', v_el) || v_r);
     elsif v_el = 'storm' then
-      v_r := game.ar_hit(p_m, s.seat, v_t, 0.65, false);
+      v_r := game.ar_hit(p_m, s.seat, v_t, 0.65 * v_sm, false);
       if (v_r ->> 'ko')::boolean and not game.ar_alive(p_m, v_t) then
         v_r2 := null;
       else
-        v_r2 := game.ar_hit(p_m, s.seat, v_t, 0.65, false);
+        v_r2 := game.ar_hit(p_m, s.seat, v_t, 0.65 * v_sm, false);
       end if;
-      ev := ev || jsonb_build_array(jsonb_build_object('t', 'sk', 'a', s.seat, 'd', v_t, 'el', v_el) || v_r
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'sk', 'a', s.seat, 'd', v_t, 'el', v_el, 'my', v_my) || v_r
                                      || jsonb_build_object('h2', v_r2));
     elsif v_el = 'void' then
-      v_r := game.ar_hit(p_m, s.seat, v_t, 1.15, true);
-      ev := ev || jsonb_build_array(jsonb_build_object('t', 'sk', 'a', s.seat, 'd', v_t, 'el', v_el) || v_r);
+      v_r := game.ar_hit(p_m, s.seat, v_t, 1.15 * v_sm, true);
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'sk', 'a', s.seat, 'd', v_t, 'el', v_el, 'my', v_my) || v_r);
     elsif v_el = 'ember' then
-      v_r := game.ar_hit(p_m, s.seat, v_t, 0.9, false);
+      v_r := game.ar_hit(p_m, s.seat, v_t, 0.9 * v_sm, false);
       if not (v_r ->> 'ko')::boolean then
-        update game.arena_cards set burn = 2, burn_d = round(0.3 * c.pow)::int
+        update game.arena_cards set burn = 2, burn_d = round(0.3 * c.pow * v_sm)::int
          where match_id = p_m and seat = v_t and slot = (v_r ->> 'slot')::int; end if;
-      ev := ev || jsonb_build_array(jsonb_build_object('t', 'sk', 'a', s.seat, 'd', v_t, 'el', v_el) || v_r);
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'sk', 'a', s.seat, 'd', v_t, 'el', v_el, 'my', v_my) || v_r);
     else
-      v_r := game.ar_hit(p_m, s.seat, v_t, 0.7, false);
+      v_r := game.ar_hit(p_m, s.seat, v_t, 0.7 * v_sm, false);
       if not (v_r ->> 'ko')::boolean then
-        update game.arena_cards set poison = 3, poison_d = round(0.22 * c.pow)::int
+        update game.arena_cards set poison = 3, poison_d = round(0.22 * c.pow * v_sm)::int
          where match_id = p_m and seat = v_t and slot = (v_r ->> 'slot')::int; end if;
-      ev := ev || jsonb_build_array(jsonb_build_object('t', 'sk', 'a', s.seat, 'd', v_t, 'el', v_el) || v_r);
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'sk', 'a', s.seat, 'd', v_t, 'el', v_el, 'my', v_my) || v_r);
     end if;
   end loop;
   for s in select st.seat, ac.slot, ac.burn, ac.burn_d, ac.poison, ac.poison_d, ac.hp from game.arena_seats st join game.arena_cards ac
@@ -2705,7 +2740,7 @@ begin
   for p in select * from game.wb_players where wb_id = p_id and dmg > 0 loop
     r := game.wb_reward(p_id, p.user_id);
     -- packs are Elite packs of the newest set the player has unlocked
-    v_key := (array['elite', 'ecl_elite', 'req_elite'])[1 + (select max(s) from generate_series(0, 2) s where game.unlocked(p.user_id, s))];
+    v_key := (array['elite', 'ecl_elite', 'req_elite', 'zen_elite'])[1 + (select max(s) from generate_series(0, game.set_count() - 1) s where game.unlocked(p.user_id, s))];
     update game.players set coins = coins + (r ->> 'coins')::int,
            packs = jsonb_set(packs, array[v_key], to_jsonb(coalesce((packs ->> v_key)::int, 0) + (r ->> 'packs')::int)),
            badges = badges || case when b.status = 'won' and not badges ? 'wb0' then jsonb_build_object('wb0', v_now) else '{}' end
@@ -2846,7 +2881,8 @@ begin
   if b.test and not game.is_admin(u) then raise exception 'There is no boss to fight right now.'; end if;
   if p_cards is null or cardinality(p_cards) <> 3 or (select count(distinct x) from unnest(p_cards) x) <> 3 then
     raise exception 'Pick 3 different cards for your raid squad.'; end if;
-  select jsonb_agg(jsonb_build_object('id', k.id, 'g', g.g, 'el', k.element, 'r', k.rarity, 'pow', game.ar_pow(k.id, g.g)) order by x.o)
+  select jsonb_agg(jsonb_build_object('id', k.id, 'g', g.g, 'el', k.element, 'el2', k.el2, 'r', k.rarity,
+                   'pow', game.ar_pow(k.id, g.g), 'my', game.is_myth(k.id)) order by x.o)
     into v_sq
     from unnest(p_cards) with ordinality x(id, o) join game.cards k on k.id = x.id
     left join lateral (select max(c.grade) g from game.copies c where c.user_id = u and c.card_id = x.id) g on true;
@@ -2888,9 +2924,12 @@ begin
   v_el := c ->> 'el';
   v_pow := (c ->> 'pow')::int;
   select name into v_name from game.players where user_id = u;
-  if game.beats(v_el) = b.el then v_adv := 1.5; elsif game.beats(b.el) = v_el then v_adv := 0.75; end if;
+  if game.hits(v_el, c ->> 'el2', b.el, null) then v_adv := 1.5;
+  elsif game.hits(b.el, null, v_el, c ->> 'el2') then v_adv := 0.75; end if;
   v_arm := b.armor_until is not null and b.armor_until > now() and not (p_skill and v_el = 'void');
-  v_mult := v_adv * (case when v_arm then 0.5 else 1 end) * (case when b.weak_until > now() then 1.1 else 1 end);
+  v_mult := v_adv * (case when v_arm then 0.5 else 1 end) * (case when b.weak_until > now() then 1.1 else 1 end)
+            -- a Zenith Mythic's skill is 50% stronger
+            * (case when p_skill and coalesce((c ->> 'my')::boolean, false) then 1.5 else 1 end);
   -- damage is the card's power ×10, so a strike lands in the hundreds
   if not p_skill then
     v_d1 := round(v_pow * 10 * v_mult * (0.85 + random() * 0.3));
@@ -2924,6 +2963,11 @@ begin
     v_d1 := round(v_pow * 10 * 0.5 * v_mult * (0.85 + random() * 0.3));
     update game.wb set ward = true where id = b.id;
     v_info := 'Bulwark';
+  end if;
+  -- Zenith Mythics cast their skill under its own name
+  if p_skill and coalesce((c ->> 'my')::boolean, false) then
+    v_info := case v_el when 'ember' then 'Supernova' when 'tide' then 'Wellspring' when 'grove' then 'Overgrowth'
+                        when 'storm' then 'Skyfall' when 'stone' then 'Bastion' else 'Event Horizon' end;
   end if;
   v_total := v_d1 + v_d2;
   update game.wb set hp = greatest(0, hp - v_total) where id = b.id returning * into b;
