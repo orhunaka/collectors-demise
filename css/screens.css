@@ -2376,3 +2376,179 @@ button.danger {
   background: #efe6d2;
   color: #3b342c;
 }
+
+/* How to Play */
+.hhero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 20px;
+  align-items: center;
+  margin-bottom: 14px;
+  background:
+    radial-gradient(500px 220px at 0% 0%, rgba(255, 207, 74, 0.12), transparent 70%),
+    radial-gradient(500px 220px at 100% 100%, rgba(63, 224, 192, 0.1), transparent 70%), var(--pan);
+}
+.hhero h3 {
+  font-size: 22px;
+  margin: 0 0 8px;
+  color: var(--gold);
+}
+.hhero p {
+  margin: 0;
+}
+.hsteps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.hsteps button {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 12px;
+  border-radius: 14px;
+}
+.hsteps .hn {
+  grid-row: span 2;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--gold);
+  color: #1a1225;
+  font:
+    800 17px Cinzel,
+    serif;
+}
+.hsteps b {
+  font-size: 15px;
+}
+.hsteps small {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.7;
+  line-height: 1.35;
+}
+.hchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 14px;
+}
+.hchips button {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 99px;
+  font-size: 14px;
+}
+.hchips button.on {
+  background: var(--ink);
+  color: var(--bg);
+}
+.hlist {
+  display: grid;
+  gap: 10px;
+}
+.hsec {
+  padding: 0;
+  scroll-margin-top: 90px;
+}
+.hsec summary {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 20px;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+.hsec summary::-webkit-details-marker {
+  display: none;
+}
+.hsec summary > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hsec summary b {
+  font:
+    800 18px Cinzel,
+    serif;
+}
+.hsec summary small {
+  font-size: 14px;
+}
+.hic {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: #1c1528;
+  border: 1px solid var(--line);
+  color: var(--gold);
+}
+.hic svg {
+  width: 22px;
+  height: 22px;
+}
+.hch {
+  font-size: 24px;
+  opacity: 0.6;
+  transition: transform 0.2s;
+}
+.hsec[open] .hch {
+  transform: rotate(90deg);
+}
+.hsec[open] {
+  border-color: rgba(255, 207, 74, 0.45);
+}
+.hsec ul {
+  margin: 0;
+  padding: 0 18px 4px 76px;
+  display: grid;
+  gap: 8px;
+}
+.hsec li {
+  line-height: 1.5;
+}
+.hsec li::marker {
+  color: var(--gold);
+}
+.hgo {
+  margin: 10px 0 16px 76px;
+  font-weight: 800;
+}
+.hrar {
+  color: var(--rc);
+  font-weight: 800;
+}
+@media (max-width: 760px) {
+  .hhero {
+    grid-template-columns: 1fr;
+  }
+  .hsec ul {
+    padding: 0 16px 4px 34px;
+  }
+  .hgo {
+    margin-left: 16px;
+  }
+  .hchips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .hchips button {
+    flex: none;
+  }
+}

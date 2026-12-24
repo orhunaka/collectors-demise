@@ -286,6 +286,7 @@ const A = {
     render();
   },
   cfquick: v => cfQuick(v),
+  helpgo: v => helpGo(v),
   gdgo: () => gdStart(),
   gdpick: v => gdGuess(v),
   gdquick: v => gdQuick(v),

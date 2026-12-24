@@ -79,7 +79,8 @@ function menuHTML(b) {
       ([v, l, ic], i) =>
         `<button class="mi ${v === view ? 'on' : ''}" style="--i:${i}" data-a="nav" data-v="${v}">${ic}<span>${l}</span>${b[v] ? `<span class="bd">${b[v]}</span>` : ''}</button>`,
     ).join('') +
-    `<div class="dsep"></div><button class="mi ${view === 'settings' ? 'on' : ''}" style="--i:${MENU.length}" data-a="nav" data-v="settings">${GEAR_ICON}<span>Settings</span></button>` +
+    `<div class="dsep"></div><button class="mi ${view === 'help' ? 'on' : ''}" style="--i:${MENU.length}" data-a="nav" data-v="help">${HELP_ICON}<span>How to Play</span></button>` +
+    `<button class="mi ${view === 'settings' ? 'on' : ''}" style="--i:${MENU.length + 1}" data-a="nav" data-v="settings">${GEAR_ICON}<span>Settings</span></button>` +
     `<div class="dfoot">Collector's Demise <button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></div>`
   );
 }
@@ -504,6 +505,7 @@ function render(anim) {
       asc: vAscend,
       profile: vProfile,
       settings: vSettings,
+      help: vHelp,
       lb: vLb,
       friends: vFriends,
       chat: vChat,

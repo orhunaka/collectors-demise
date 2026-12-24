@@ -1,0 +1,228 @@
+// How to Play: a guide to every page, as a "start here" path plus one fold-out section per topic.
+// The iPhone app leaves out the betting minigames, so their sections are left out there too.
+'use strict';
+
+const HELP_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>';
+let HELP = { open: 'basics' };
+
+const menuIcon = v => (MENU.find(m => m[0] === v) || [])[2] || HELP_ICON;
+
+// [key, title, page to open (or null), one-line summary, points]
+function helpTopics() {
+  const web = !IN_APP();
+  return [
+    [
+      'basics',
+      'The basics',
+      null,
+      'Cards, rarities, grades and your score.',
+      [
+        `There are three sets: <b>Genesis</b>, <b>Eclipse</b> and <b>Requiem</b>. Each new set opens once you have found ${UNLOCK_AT} different cards from the one before it.`,
+        `Every card has a <b>rarity</b>: ${RAR.map(r => `<span class="hrar" style="--rc:${r.col}">${r.n}</span>`).join(' ')}.`,
+        'Every copy you pull also gets a <b>grade</b> from 1 to 100: 80 and up is Near Mint, 90 Mint, 95 Gem Mint, and a perfect 100 is Pristine, the rarest thing in the game.',
+        'Your <b>collection score</b> (★ at the top) counts the best copy of every card you own by rarity and grade, plus bonuses for finishing sets and element groups. Your score sets your rank, from Novice upward.',
+        'Coins (● at the top) buy packs and power everything else. Your binder earns coins every hour, even while you are away.',
+      ],
+    ],
+    [
+      'col',
+      'Binder',
+      'col',
+      'Your collection, set by set.',
+      [
+        'Every card you have found is shown with the grade of your best copy. Cards you have not found yet are dark slots with their number.',
+        'Tap a card to see its details: its stats, what it is strong against and every copy you own. You can sell spare copies from there.',
+        'Use the filters to find cards by element or rarity, or to show only what you are missing.',
+        'Reach card-count milestones and finish element sets (every card of one element) to claim coins and packs right on this page.',
+      ],
+    ],
+    [
+      'packs',
+      'Packs',
+      'packs',
+      'Open packs to find cards.',
+      [
+        'Each set has three packs. Pricier packs have better odds, and every pack lists its exact odds.',
+        'Tap <b>Open</b> to swipe through the cards one by one, or open up to 10 at once.',
+        'A <b>free pack</b> is ready every 10 minutes at the top of the page.',
+        'A card marked <b>New</b> is one you did not have; <b>Upgrade</b> means it beat your best grade.',
+      ],
+    ],
+    [
+      'dungeon',
+      'The Dungeon',
+      'duel',
+      'Take a party of 5 cards down 10 floors.',
+      [
+        'Pick 5 different cards from your binder. Each tier has a <b>budget</b>: cards cost points by rarity (Common 1 up to Mythic 6), and Normal and Nightmare cap the rarity you can bring.',
+        'On each floor, choose a path: <b>Monsters</b>, <b>Treasure</b>, a <b>Shrine</b> (a blessing for the run) or an <b>Event</b> (a choice with a risk). Floors 3, 6 and 9 are guard floors, and treasure, shrines and events are sometimes guarded too.',
+        "In a fight, tap a card to attack the first monster. Its power is rarity + grade ÷ 10, +8 if its element beats the monster's, plus a random surge. Win the clash to hurt the monster; lose and your card takes the hit.",
+        'Floor 10 holds the <b>boss of the week</b>, with its own rule. Beat it to clear the tier: Normal opens Nightmare, Nightmare opens the Abyss, and the Abyss goes on forever.',
+        'Every run needs a key. You get one free key a day and can buy more. Your cards are never lost, and loot is yours the moment you find it.',
+      ],
+    ],
+    [
+      'mini',
+      'Minigames',
+      'duel',
+      'Quick games on the Dungeon & Minigames page.',
+      [
+        '<b>Binder Maker</b>: file shuffled cards into a binder in the right order (set, then card number). Every binder earns coins and raises your Bindermaker level, which boosts your hourly income.',
+        ...(web
+          ? [
+              "<b>Card Switcher</b>: trade in a duplicate plus some coins for a chance at a card you're still missing from the same set.",
+              '<b>Coinflip</b>: bet on the Eye or the Skull. Call it right and your bet comes back doubled.',
+              '<b>Grim Fifty</b>: get closer to 50 than the dealer without going over, with a hand dealt from your own binder. A win pays 2×, exactly 50 pays 2.5×.',
+              '<b>Guess the Demise</b>: a card appears with its name hidden. Pick the right name from three in 10 seconds to double your bet. 20 rounds a day.',
+            ]
+          : []),
+      ],
+    ],
+    [
+      'quests',
+      'Quests',
+      'quests',
+      'Small goals that pay coins.',
+      [
+        'Five quests are active at all times, like "Open 3 packs" or "Defeat 5 monsters in the Dungeon". Claim a finished one and a new one appears.',
+      ],
+    ],
+    [
+      'market',
+      'Market',
+      'market',
+      'Sell your duplicates for coins.',
+      [
+        'Your best copy of each card is always kept, so only true duplicates are listed.',
+        'Price depends on rarity, grade and set: Mint 90+ sells for 2.5×, Gem Mint 95+ for 4× and a Pristine 100 for 12×.',
+        'Sell one card at a time, every Common and Uncommon at once, or all duplicates at once.',
+      ],
+    ],
+    [
+      'forge',
+      'Grade Forge',
+      'forge',
+      'Raise the grade of your best copy.',
+      [
+        "Each try costs coins and one duplicate of the same card (your lowest-grade copy). It's chance-based: the higher the grade, the lower the odds.",
+        'A miss can sometimes lower the grade by a point or two, so decide how far to push.',
+      ],
+    ],
+    [
+      'asc',
+      'Ascension',
+      'asc',
+      'Start over, stronger, once you have every card.',
+      [
+        'When you own every card of every set, you can ascend. Your cards, packs and coins reset; your badges, friends, stats and perks stay.',
+        'Each time you ascend you pick one of three <b>perks</b> that last forever, like more coins an hour or better odds in packs.',
+        'Each Ascension level adds 10% to your score, and 20% of your score is banked forever as <b>Legacy</b>.',
+        'From Ascension 3, Epic and better pulls can come out as a <b>Holo</b> or a sketchbook <b>Alt Art</b>.',
+      ],
+    ],
+    [
+      'lb',
+      'Leaderboards',
+      'lb',
+      'See how you rank against everyone.',
+      [
+        'Four boards: Ascension Legacy, collection score, cards found and Dungeon depth. Each shows the top 3 and where you stand.',
+        'Leaderboards need an account.',
+      ],
+    ],
+    [
+      'create',
+      "Creator's Dashboard",
+      'create',
+      'Design your own card each week.',
+      [
+        'Upload an image and give your card a name. From Monday to Saturday, everyone gives thumbs up to the designs they like.',
+        'On Sunday the most liked design wins: its creator gets the Weekly Creator badge, and everyone can try to win that card.',
+        "Creator cards don't count toward sets or your score; they're just for show.",
+      ],
+    ],
+    [
+      'friends',
+      'Friends and trading',
+      'friends',
+      'Add friends to earn more and trade cards.',
+      [
+        'Share your friend code or link. Every friend adds 10% to your hourly coins, for up to 10 friends.',
+        'Open a friend to see their collection and send a trade: up to 5 of your cards and some coins for up to 5 of theirs. They can accept or decline.',
+      ],
+    ],
+    [
+      'chat',
+      'Chat',
+      'chat',
+      'Talk with every player, or privately with friends.',
+      [
+        'The global room is open to everyone; private chats are only between friends.',
+        'Tap ⋯ on a message to report it or block its sender.',
+      ],
+    ],
+    [
+      'profile',
+      'Profile, income and badges',
+      'profile',
+      'Your stats, coin income and badges.',
+      [
+        'Your binder earns coins every hour: 1,000, plus 50 per card found, plus 1 per score point, with bonuses from Bindermaker levels and friends. It keeps earning for up to 8 hours while you are away.',
+        'Badges are earned once and kept forever. Some are holographic and very rare.',
+        'Your score breakdown shows exactly where every point comes from.',
+      ],
+    ],
+    [
+      'settings',
+      'Settings',
+      'settings',
+      'Sound, account and more.',
+      [
+        'Turn music and sound effects on or off, sign in or out, hide offensive words in chat and manage blocked players.',
+        'Without an account the game saves on this device only. With one, your progress is saved online and works on every device.',
+      ],
+    ],
+  ];
+}
+
+function vHelp() {
+  const T = helpTopics();
+  const steps = [
+    ['packs', 'Open packs', 'Start with your free packs and find your first cards.'],
+    ['quests', 'Do quests', 'Finish quests for coins, then buy more packs.'],
+    ['duel', 'Enter the Dungeon', 'Take your best cards down for loot and glory.'],
+    ['col', 'Complete sets', 'Find every card and chase perfect grades.'],
+  ];
+  return `<div class="vh"><h2>How to Play</h2><span class="mute">Everything in Collector's Demise, page by page.</span></div>
+  <div class="panel hhero"><div><h3>Collect every card. Chase the perfect grade.</h3><p class="mute">Open packs to find cards, grow your binder, and use your collection in the Dungeon and minigames. Every card has a rarity and every copy a grade, so there's always something better to pull.</p></div>
+  <ol class="hsteps">${steps
+    .map(
+      ([v, t, d], i) =>
+        `<li><button data-a="nav" data-v="${v}"><span class="hn">${i + 1}</span><b>${t}</b><small>${d}</small></button></li>`,
+    )
+    .join('')}</ol></div>
+  <div class="hchips">${T.map(([k, t]) => `<button class="${HELP.open === k ? 'on' : ''}" data-a="helpgo" data-v="${k}">${t}</button>`).join('')}</div>
+  <div class="hlist">${T.map(
+    ([k, t, page, sum, pts]) =>
+      `<details class="panel hsec" id="help-${k}" ${HELP.open === k ? 'open' : ''}><summary><span class="hic">${page ? menuIcon(page) : HELP_ICON}</span><span><b>${t}</b><small class="mute">${sum}</small></span><span class="hch" aria-hidden="true">›</span></summary>
+    <ul>${pts.map(p => `<li>${p}</li>`).join('')}</ul>${page ? `<button class="lnk hgo" data-a="nav" data-v="${page}">Go to ${t.split(' and ')[0]} →</button>` : ''}</details>`,
+  ).join('')}</div>
+  <p class="mute" style="font-size:14px;text-align:center;margin:18px 0 6px">Still stuck? Ask in Chat, or write to hello@collectorsdemise.com.</p>`;
+}
+
+// Remember which topic is open, so a redraw keeps it open
+document.addEventListener(
+  'toggle',
+  e => {
+    const d = e.target;
+    if (d.classList && d.classList.contains('hsec') && d.open) HELP.open = d.id.replace('help-', '');
+  },
+  true,
+);
+// Open one topic (from the chips) and bring it into view
+function helpGo(k) {
+  HELP.open = k;
+  render();
+  $('#help-' + k)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
