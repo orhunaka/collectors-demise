@@ -429,6 +429,8 @@ begin
       ('bm', coalesce((pl.stats ->> 'bm')::int, 0)),
       ('trade', coalesce((pl.stats ->> 'tr')::int, 0)), ('upg', coalesce((pl.stats ->> 'up')::int, 0)),
       ('asc', coalesce((pl.stats ->> 'asc')::int, 0)),
+      ('ar0', coalesce((pl.stats ->> 'ar')::int, 0)),
+      ('ar1', case when coalesce((pl.stats ->> 'arw')::int, 0) >= 10 then 1 else 0 end),
       ('friend', game.friend_count(u))) x(k, n)
     where x.n > 0 and not pl.badges ? x.k loop
     v_new := v_new || jsonb_build_object(k, v_now);
@@ -1567,7 +1569,7 @@ create index if not exists copies_card on game.copies (card_id);
 -- element-set and full-set bonuses. Only the top 3 and your own position are sent, and only names, never emails.
 create or replace function public.cd_leaderboard(p_kind text default 'score') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); v_kind text := case when p_kind in ('score','cards','depth','asc') then p_kind when p_kind = 'wins' then 'depth' else 'score' end; v jsonb;
+declare u uuid := game.me(); v_kind text := case when p_kind in ('score','cards','depth','asc','arena') then p_kind when p_kind = 'wins' then 'depth' else 'score' end; v jsonb;
 begin
   with best as (
     select c.user_id, c.card_id, max(c.grade) g from game.copies c group by 1, 2),
@@ -1589,19 +1591,21 @@ begin
           + coalesce((select sum(150 * game.set_pts(set_idx)) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0)
           + game.perf_bonus(pl.badges)) * (1 + 0.1 * pl.asc_level)) + pl.legacy)::int score,
            coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
-           coalesce((pl.stats ->> 'w')::int, 0) wins, pl.asc_level ascn, pl.legacy lgc, pl.dg_best depth
+           coalesce((pl.stats ->> 'w')::int, 0) wins, pl.asc_level ascn, pl.legacy lgc, pl.dg_best depth,
+           pl.ar_rating rating, coalesce((pl.stats ->> 'ar')::int, 0) arp
       from game.players pl),
   ranked as (
-    select sc.*, rank() over (order by case v_kind when 'cards' then cards when 'depth' then depth when 'asc' then lgc else score end desc,
-                                case v_kind when 'asc' then ascn when 'depth' then score end desc nulls last) rk
-      from sc)
+    select sc.*, rank() over (order by case v_kind when 'cards' then cards when 'depth' then depth when 'asc' then lgc
+                                  when 'arena' then rating else score end desc,
+                                case v_kind when 'asc' then ascn when 'depth' then score when 'arena' then arp end desc nulls last) rk
+      from sc where v_kind <> 'arena' or arp > 0)
   select jsonb_build_object(
     'kind', v_kind,
-    'total', (select count(*) from sc),
+    'total', (select count(*) from ranked),
     'top', coalesce((select jsonb_agg(jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards,
-              'wins', wins, 'asc', ascn, 'legacy', lgc, 'depth', depth, 'me', user_id = u) order by rk, name)
+              'wins', wins, 'asc', ascn, 'legacy', lgc, 'depth', depth, 'rating', rating, 'me', user_id = u) order by rk, name)
             from (select * from ranked order by rk, name limit 3) t), '[]'::jsonb),
-    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'wins', wins, 'asc', ascn, 'legacy', lgc, 'depth', depth)
+    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'wins', wins, 'asc', ascn, 'legacy', lgc, 'depth', depth, 'rating', rating)
              from ranked where user_id = u))
   into v;
   return v;
@@ -2151,3 +2155,453 @@ drop table if exists game.guess;
 alter table game.players drop column if exists gd_day;
 alter table game.players drop column if exists gd_n;
 update game.players set badges = badges - array['switch', 'flip', 'gf', 'gd'] where badges ?| array['switch', 'flip', 'gf', 'gd'];
+
+-- ---------- Demise Arena (v5.4): 3v3 team deathmatch ----------
+-- Each player brings a squad of 3 cards (Rarity points: Common 1 … Mythic 6, at most 12 per squad). One card
+-- fights at a time; when it is knocked out the next steps in. Every round all six fighters choose an action
+-- within 10 seconds: attack an enemy, guard an ally (halves the damage they take) or use their element's skill
+-- (every 3rd round). The server resolves the round for everyone at once. A team wins by knocking out all 9 enemy
+-- cards, or with more cards standing after 10 rounds. Players wait up to 15 seconds in the queue; bots fill
+-- every empty seat. Rewards (coins, daily cap of 10 matches) and a rating; no entry fee.
+--   Skills: Ember Inferno (hit + burn 2 rounds) · Tide Mending Wave (heal an ally) · Stone Bulwark (shield an ally)
+--           Storm Chain Lightning (two hits) · Grove Thornbind (hit + poison 3 rounds) · Void Rift (ignores guard and shields)
+alter table game.players add column if not exists ar_rating int not null default 1000;
+alter table game.players add column if not exists ar_day date;
+alter table game.players add column if not exists ar_n int not null default 0;     -- rewarded matches today
+alter table game.players add column if not exists ar_match bigint;                 -- the match they are in
+
+create table if not exists game.arena_queue (
+  user_id uuid primary key references game.players (user_id) on delete cascade,
+  squad jsonb not null,
+  joined_at timestamptz not null default now());
+create table if not exists game.arena (
+  id bigserial primary key,
+  created_at timestamptz not null default now(),
+  round int not null default 1,
+  deadline timestamptz not null,
+  status text not null default 'live',
+  winner int,                                -- 0 / 1, or -1 for a draw
+  log jsonb not null default '[]',           -- what happened in the last round, for the animations
+  log_round int not null default 0,
+  ended_at timestamptz);
+create table if not exists game.arena_seats (
+  match_id bigint not null references game.arena (id) on delete cascade,
+  seat int not null,                         -- 0-2 team 0, 3-5 team 1
+  user_id uuid,
+  name text not null,
+  team int not null,
+  bot boolean not null default false,
+  av int not null default 0, fr int not null default 0,
+  cur int not null default 0,                -- the fighting card
+  act_k text, act_t int,                     -- this round's action and target seat
+  miss int not null default 0,               -- rounds missed in a row (3 = a bot takes over)
+  cd int not null default 0,                 -- rounds until the skill is ready
+  shield int not null default 0, guard int,
+  coins int, drating int,
+  primary key (match_id, seat));
+create table if not exists game.arena_cards (
+  match_id bigint not null references game.arena (id) on delete cascade,
+  seat int not null, slot int not null,
+  card_id int not null, g int not null, el text not null, r int not null,
+  pow int not null, hp int not null, mx int not null,
+  burn int not null default 0, burn_d int not null default 0,
+  poison int not null default 0, poison_d int not null default 0,
+  primary key (match_id, seat, slot));
+do $$
+declare t text;
+begin
+  foreach t in array array['arena_queue', 'arena', 'arena_seats', 'arena_cards'] loop
+    execute format('alter table game.%I enable row level security', t);
+    execute format('revoke all on game.%I from public', t);
+    if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on game.%I from anon', t); end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('revoke all on game.%I from authenticated', t); end if;
+  end loop;
+end $$;
+
+create or replace function game.ar_pow(p_card int, p_g int) returns int language sql stable set search_path = '' as $$
+  select (array[10,16,24,34,46,62])[k.rarity + 1] + round(p_g / 10.0)::int from game.cards k where k.id = p_card $$;
+create or replace function game.ar_alive(p_m bigint, p_seat int) returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from game.arena_cards where match_id = p_m and seat = p_seat and hp > 0) $$;
+create or replace function game.ar_left(u uuid) returns int language sql stable set search_path = '' as $$
+  select case when ar_day = current_date then greatest(0, 10 - ar_n) else 10 end from game.players where user_id = u $$;
+
+-- Put a fighter (human or bot) and their three cards into a seat
+create or replace function game.ar_seat(p_m bigint, p_seat int, p_user uuid, p_name text, p_bot boolean,
+                                        p_av int, p_fr int, p_squad jsonb) returns void language plpgsql set search_path = '' as $$
+declare i int; c jsonb; v_pow int;
+begin
+  insert into game.arena_seats (match_id, seat, user_id, name, team, bot, av, fr)
+  values (p_m, p_seat, p_user, p_name, p_seat / 3, p_bot, p_av, p_fr);
+  for i in 0 .. 2 loop
+    c := p_squad -> i;
+    v_pow := game.ar_pow((c ->> 'id')::int, (c ->> 'g')::int);
+    insert into game.arena_cards (match_id, seat, slot, card_id, g, el, r, pow, hp, mx)
+    select p_m, p_seat, i, k.id, (c ->> 'g')::int, k.element, k.rarity, v_pow, 30 + v_pow, 30 + v_pow
+      from game.cards k where k.id = (c ->> 'id')::int;
+  end loop;
+end $$;
+
+-- Start a match when 6 players wait, or when someone has waited 15 seconds (bots fill the rest)
+create or replace function game.ar_try_match() returns void language plpgsql set search_path = '' as $$
+declare v_m bigint; q record; i int := 0; v_seat int; v_used int[] := '{}'; v_names text[] :=
+  array['Ashen Warden','Grave Lark','Mire Witch','Pale Archivist','Cinder Monk','Rune Hound',
+        'Hollow Scribe','Thorn Matron','Dusk Heron','Ossuary Knight','Lantern Wraith','Salt Oracle'];
+  v_bots text[]; v_squads jsonb := '[]'; v_tpl jsonb; v_sq jsonb; k int; v_g int; v_avg int;
+begin
+  perform pg_advisory_xact_lock(77001);
+  if not exists (select 1 from game.arena_queue) then return; end if;
+  if (select count(*) from game.arena_queue) < 6
+     and (select min(joined_at) from game.arena_queue) > now() - interval '15 seconds' then return; end if;
+  delete from game.arena where created_at < now() - interval '1 day';
+  insert into game.arena (deadline) values (now() + interval '13 seconds') returning id into v_m;
+  for q in select aq.*, p.name, p.avatar, p.frame from game.arena_queue aq join game.players p using (user_id)
+            order by aq.joined_at limit 6 loop
+    v_seat := (i % 2) * 3 + i / 2;
+    perform game.ar_seat(v_m, v_seat, q.user_id, q.name, false, q.avatar, q.frame, q.squad);
+    v_used := v_used || v_seat;
+    v_squads := v_squads || jsonb_build_array(q.squad);
+    delete from game.arena_queue where user_id = q.user_id;
+    update game.players set ar_match = v_m where user_id = q.user_id;
+    i := i + 1;
+  end loop;
+  v_avg := (select round(avg((c ->> 'g')::int)) from jsonb_array_elements(v_squads) s, jsonb_array_elements(s) c);
+  select array_agg(n order by random()) into v_bots from unnest(v_names) n;
+  k := 1;
+  for v_seat in 0 .. 5 loop
+    continue when v_seat = any(v_used);
+    v_tpl := v_squads -> floor(random() * jsonb_array_length(v_squads))::int;
+    select jsonb_agg(jsonb_build_object('id', (select k2.id from game.cards k2 where k2.rarity = x.r order by random() limit 1),
+                     'g', greatest(1, least(100, v_avg - 6 + floor(random() * 13)::int))))
+      into v_sq
+      from (select (select k3.rarity from game.cards k3 where k3.id = (c ->> 'id')::int) r from jsonb_array_elements(v_tpl) c) x;
+    perform game.ar_seat(v_m, v_seat, null, v_bots[k], true, floor(random() * 5)::int, floor(random() * 3)::int, v_sq);
+    k := k + 1;
+  end loop;
+end $$;
+
+-- What a bot (or a player who didn't choose in time) does
+create or replace function game.ar_bot_act(p_m bigint, p_seat int) returns jsonb language plpgsql set search_path = '' as $$
+declare s game.arena_seats; c game.arena_cards; v_team int; v_ally int; v_enemy int;
+begin
+  select * into s from game.arena_seats where match_id = p_m and seat = p_seat;
+  select * into c from game.arena_cards where match_id = p_m and seat = p_seat and slot = s.cur;
+  v_team := s.team;
+  select st.seat into v_ally from game.arena_seats st join game.arena_cards ac
+      on ac.match_id = st.match_id and ac.seat = st.seat and ac.slot = st.cur
+   where st.match_id = p_m and st.team = v_team and ac.hp > 0 order by ac.hp::numeric / ac.mx, random() limit 1;
+  select st.seat into v_enemy from game.arena_seats st join game.arena_cards ac
+      on ac.match_id = st.match_id and ac.seat = st.seat and ac.slot = st.cur
+   where st.match_id = p_m and st.team <> v_team and ac.hp > 0
+   order by (game.beats(c.el) = ac.el) desc, ac.hp + floor(random() * 25), random() limit 1;
+  if s.cd = 0 and c.el in ('tide', 'stone') then
+    if v_ally is not null and (select ac.hp::numeric / ac.mx from game.arena_seats st join game.arena_cards ac
+          on ac.match_id = st.match_id and ac.seat = st.seat and ac.slot = st.cur
+         where st.match_id = p_m and st.seat = v_ally) < 0.65 then
+      return jsonb_build_object('k', 'sk', 't', v_ally); end if;
+  elsif s.cd = 0 and random() < 0.75 then
+    return jsonb_build_object('k', 'sk', 't', v_enemy);
+  end if;
+  if v_ally is not null and v_ally <> p_seat and random() < 0.15 then return jsonb_build_object('k', 'grd', 't', v_ally); end if;
+  return jsonb_build_object('k', 'atk', 't', v_enemy);
+end $$;
+
+-- One hit from a seat's fighting card on another seat's fighting card. Returns what happened.
+create or replace function game.ar_hit(p_m bigint, p_a int, p_d int, p_mult numeric, p_pierce boolean) returns jsonb
+language plpgsql set search_path = '' as $$
+declare a game.arena_cards; t game.arena_cards; d game.arena_seats; v_adv numeric := 1; v_dmg int; v_abs int := 0;
+  v_grd boolean := false; v_nx int;
+begin
+  select ac.* into a from game.arena_cards ac join game.arena_seats st on st.match_id = ac.match_id and st.seat = ac.seat and st.cur = ac.slot
+   where ac.match_id = p_m and ac.seat = p_a;
+  select * into d from game.arena_seats where match_id = p_m and seat = p_d;
+  select * into t from game.arena_cards where match_id = p_m and seat = p_d and slot = d.cur;
+  if game.beats(a.el) = t.el then v_adv := 1.5; elsif game.beats(t.el) = a.el then v_adv := 0.75; end if;
+  v_dmg := greatest(1, round(a.pow * p_mult * (0.85 + random() * 0.3) * v_adv))::int;
+  if not p_pierce and d.guard is not null and game.ar_alive(p_m, d.guard) then
+    v_dmg := greatest(1, round(v_dmg * 0.5))::int; v_grd := true; end if;
+  if not p_pierce and d.shield > 0 then
+    v_abs := least(d.shield, v_dmg); v_dmg := v_dmg - v_abs;
+    update game.arena_seats set shield = shield - v_abs where match_id = p_m and seat = p_d;
+  end if;
+  update game.arena_cards set hp = greatest(0, hp - v_dmg) where match_id = p_m and seat = p_d and slot = t.slot;
+  if t.hp - v_dmg <= 0 then
+    select min(slot) into v_nx from game.arena_cards where match_id = p_m and seat = p_d and hp > 0;
+    if v_nx is not null then update game.arena_seats set cur = v_nx where match_id = p_m and seat = p_d; end if;
+  end if;
+  return jsonb_build_object('dmg', v_dmg, 'abs', v_abs, 'grd', v_grd, 'adv', v_adv, 'ko', t.hp - v_dmg <= 0,
+                            'slot', t.slot, 'nx', v_nx, 'hp', greatest(0, t.hp - v_dmg));
+end $$;
+
+-- Settle a match: rewards (up to 10 matches a day), rating, stats
+create or replace function game.ar_finish(p_m bigint, p_winner int) returns void language plpgsql set search_path = '' as $$
+declare s game.arena_seats; v_res text; v_coins int; v_dr int;
+begin
+  update game.arena set status = 'done', winner = p_winner, ended_at = now() where id = p_m;
+  for s in select * from game.arena_seats where match_id = p_m and user_id is not null loop
+    v_res := case when p_winner = -1 then 'draw' when p_winner = s.team then 'win' else 'loss' end;
+    v_dr := case v_res when 'win' then 25 when 'draw' then 5 else -15 end;
+    v_coins := case when game.ar_left(s.user_id) > 0 then (case v_res when 'win' then 300 when 'draw' then 150 else 100 end) else 0 end;
+    update game.players set coins = coins + v_coins, ar_rating = greatest(0, ar_rating + v_dr),
+           ar_n = case when v_coins > 0 then (case when ar_day = current_date then ar_n + 1 else 1 end) else ar_n end,
+           ar_day = case when v_coins > 0 then current_date else ar_day end
+     where user_id = s.user_id;
+    perform game.stat_add(s.user_id, 'ar', 1);
+    if v_res = 'win' then perform game.stat_add(s.user_id, 'arw', 1); end if;
+    update game.arena_seats set coins = v_coins, drating = v_dr where match_id = p_m and seat = s.seat;
+  end loop;
+end $$;
+
+-- Play out a round once every live player has chosen, or the time is up (p_force: no waiting)
+create or replace function game.ar_resolve(p_m bigint, p_force boolean) returns boolean language plpgsql set search_path = '' as $$
+declare m game.arena; s record; v_act jsonb; ev jsonb := '[]'; c game.arena_cards; v_t int; v_r jsonb; v_r2 jsonb;
+  v_el text; v_val int; v_alive0 int; v_alive1 int; v_w int; v_hp0 numeric; v_hp1 numeric;
+begin
+  select * into m from game.arena where id = p_m for update;
+  if m.status <> 'live' then return false; end if;
+  if not p_force and now() < m.deadline and exists (
+       select 1 from game.arena_seats st where st.match_id = p_m and not st.bot and st.user_id is not null
+          and st.act_k is null and game.ar_alive(p_m, st.seat)) then return false; end if;
+  for s in select * from game.arena_seats where match_id = p_m and act_k is null order by seat loop
+    continue when not game.ar_alive(p_m, s.seat);
+    if not s.bot then
+      update game.arena_seats set miss = miss + 1, bot = (miss + 1 >= 3) where match_id = p_m and seat = s.seat;
+    end if;
+    v_act := game.ar_bot_act(p_m, s.seat);
+    update game.arena_seats set act_k = v_act ->> 'k', act_t = (v_act ->> 't')::int where match_id = p_m and seat = s.seat;
+  end loop;
+  for s in select st.*, ac.el, ac.pow from game.arena_seats st join game.arena_cards ac
+             on ac.match_id = st.match_id and ac.seat = st.seat and ac.slot = st.cur
+            where st.match_id = p_m and ac.hp > 0 and (st.act_k = 'grd' or (st.act_k = 'sk' and ac.el = 'stone')) order by st.seat loop
+    v_t := s.act_t;
+    if v_t is null or not game.ar_alive(p_m, v_t) or (select team from game.arena_seats where match_id = p_m and seat = v_t) <> s.team then
+      v_t := s.seat; end if;
+    if s.act_k = 'grd' then
+      update game.arena_seats set guard = s.seat where match_id = p_m and seat = v_t;
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'grd', 'a', s.seat, 'd', v_t));
+    else
+      v_val := round(0.8 * s.pow)::int;
+      update game.arena_seats set shield = shield + v_val where match_id = p_m and seat = v_t;
+      update game.arena_seats set cd = 3 where match_id = p_m and seat = s.seat;
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'shield', 'a', s.seat, 'd', v_t, 'v', v_val, 'el', 'stone'));
+    end if;
+  end loop;
+  for s in select * from game.arena_seats where match_id = p_m and act_k in ('atk', 'sk') order by random() loop
+    continue when not game.ar_alive(p_m, s.seat);
+    select * into c from game.arena_cards where match_id = p_m and seat = s.seat
+      and slot = (select cur from game.arena_seats where match_id = p_m and seat = s.seat);
+    continue when s.act_k = 'sk' and c.el = 'stone';
+    if s.act_k = 'sk' then update game.arena_seats set cd = 3 where match_id = p_m and seat = s.seat; end if;
+    if s.act_k = 'sk' and c.el = 'tide' then
+      v_t := s.act_t;
+      if v_t is null or not game.ar_alive(p_m, v_t) or (select team from game.arena_seats where match_id = p_m and seat = v_t) <> s.team then
+        v_t := s.seat; end if;
+      v_val := round(0.8 * c.pow)::int;
+      update game.arena_cards ac set hp = least(ac.mx, ac.hp + v_val)
+        from game.arena_seats st where st.match_id = p_m and st.seat = v_t and ac.match_id = p_m and ac.seat = v_t and ac.slot = st.cur;
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'heal', 'a', s.seat, 'd', v_t, 'v', v_val, 'el', 'tide',
+        'hp', (select ac.hp from game.arena_cards ac join game.arena_seats st on st.match_id = ac.match_id and st.seat = ac.seat and st.cur = ac.slot
+               where ac.match_id = p_m and ac.seat = v_t)));
+      continue;
+    end if;
+    v_t := s.act_t;
+    if v_t is null or not game.ar_alive(p_m, v_t) or (select team from game.arena_seats where match_id = p_m and seat = v_t) = s.team then
+      select seat into v_t from game.arena_seats st where st.match_id = p_m and st.team <> s.team and game.ar_alive(p_m, st.seat)
+       order by random() limit 1;
+    end if;
+    continue when v_t is null;
+    v_el := c.el;
+    if s.act_k = 'atk' then
+      v_r := game.ar_hit(p_m, s.seat, v_t, 1.0, false);
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'atk', 'a', s.seat, 'd', v_t, 'el', v_el) || v_r);
+    elsif v_el = 'storm' then
+      v_r := game.ar_hit(p_m, s.seat, v_t, 0.65, false);
+      if (v_r ->> 'ko')::boolean and not game.ar_alive(p_m, v_t) then
+        v_r2 := null;
+      else
+        v_r2 := game.ar_hit(p_m, s.seat, v_t, 0.65, false);
+      end if;
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'sk', 'a', s.seat, 'd', v_t, 'el', v_el) || v_r
+                                     || jsonb_build_object('h2', v_r2));
+    elsif v_el = 'void' then
+      v_r := game.ar_hit(p_m, s.seat, v_t, 1.15, true);
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'sk', 'a', s.seat, 'd', v_t, 'el', v_el) || v_r);
+    elsif v_el = 'ember' then
+      v_r := game.ar_hit(p_m, s.seat, v_t, 0.9, false);
+      if not (v_r ->> 'ko')::boolean then
+        update game.arena_cards set burn = 2, burn_d = round(0.3 * c.pow)::int
+         where match_id = p_m and seat = v_t and slot = (v_r ->> 'slot')::int; end if;
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'sk', 'a', s.seat, 'd', v_t, 'el', v_el) || v_r);
+    else
+      v_r := game.ar_hit(p_m, s.seat, v_t, 0.7, false);
+      if not (v_r ->> 'ko')::boolean then
+        update game.arena_cards set poison = 3, poison_d = round(0.22 * c.pow)::int
+         where match_id = p_m and seat = v_t and slot = (v_r ->> 'slot')::int; end if;
+      ev := ev || jsonb_build_array(jsonb_build_object('t', 'sk', 'a', s.seat, 'd', v_t, 'el', v_el) || v_r);
+    end if;
+  end loop;
+  for s in select st.seat, ac.slot, ac.burn, ac.burn_d, ac.poison, ac.poison_d, ac.hp from game.arena_seats st join game.arena_cards ac
+             on ac.match_id = st.match_id and ac.seat = st.seat and ac.slot = st.cur
+            where st.match_id = p_m and ac.hp > 0 and (ac.burn > 0 or ac.poison > 0) order by st.seat loop
+    v_val := (case when s.burn > 0 then s.burn_d else 0 end) + (case when s.poison > 0 then s.poison_d else 0 end);
+    update game.arena_cards set hp = greatest(0, hp - v_val), burn = greatest(0, burn - 1), poison = greatest(0, poison - 1)
+     where match_id = p_m and seat = s.seat and slot = s.slot;
+    v_r := jsonb_build_object('t', 'dot', 'd', s.seat, 'dmg', v_val, 'el', case when s.burn > 0 then 'ember' else 'grove' end,
+                            'both', s.burn > 0 and s.poison > 0, 'ko', s.hp - v_val <= 0, 'slot', s.slot, 'hp', greatest(0, s.hp - v_val));
+    if s.hp - v_val <= 0 then
+      select min(slot) into v_t from game.arena_cards where match_id = p_m and seat = s.seat and hp > 0;
+      if v_t is not null then update game.arena_seats set cur = v_t where match_id = p_m and seat = s.seat; end if;
+      v_r := v_r || jsonb_build_object('nx', v_t);
+    end if;
+    ev := ev || jsonb_build_array(v_r);
+  end loop;
+  update game.arena_seats set cd = greatest(0, cd - 1), guard = null, shield = 0, act_k = null, act_t = null where match_id = p_m;
+  update game.arena set log = ev, log_round = round, round = round + 1,
+         deadline = now() + make_interval(secs => 11 + least(8, 0.9 * jsonb_array_length(ev))) where id = p_m;
+  select count(*) filter (where st.team = 0), count(*) filter (where st.team = 1),
+         coalesce(sum(ac.hp::numeric / ac.mx) filter (where st.team = 0), 0), coalesce(sum(ac.hp::numeric / ac.mx) filter (where st.team = 1), 0)
+    into v_alive0, v_alive1, v_hp0, v_hp1
+    from game.arena_cards ac join game.arena_seats st on st.match_id = ac.match_id and st.seat = ac.seat
+   where ac.match_id = p_m and ac.hp > 0;
+  if v_alive0 = 0 or v_alive1 = 0 or m.round >= 10 then
+    v_w := case when v_alive0 = 0 and v_alive1 = 0 then -1 when v_alive0 = 0 then 1 when v_alive1 = 0 then 0
+                when v_alive0 <> v_alive1 then (case when v_alive0 > v_alive1 then 0 else 1 end)
+                when abs(v_hp0 - v_hp1) > 0.01 then (case when v_hp0 > v_hp1 then 0 else 1 end) else -1 end;
+    perform game.ar_finish(p_m, v_w);
+  end if;
+  return true;
+end $$;
+
+-- Everything the Arena page shows. Other players' choices stay hidden until the round is played.
+create or replace function game.ar_view(u uuid) returns jsonb language plpgsql set search_path = '' as $$
+declare pl game.players; m game.arena; v_me int; v_q game.arena_queue;
+begin
+  select * into pl from game.players where user_id = u;
+  select * into v_q from game.arena_queue where user_id = u;
+  if pl.ar_match is not null then select * into m from game.arena where id = pl.ar_match; end if;
+  if m.id is null then
+    return jsonb_build_object('status', case when v_q.user_id is not null then 'queue' else 'idle' end,
+      'rating', pl.ar_rating, 'left', game.ar_left(u),
+      'played', coalesce((pl.stats ->> 'ar')::int, 0), 'wins', coalesce((pl.stats ->> 'arw')::int, 0),
+      'queue', case when v_q.user_id is not null then jsonb_build_object(
+        'waited', extract(epoch from now() - v_q.joined_at), 'n', (select count(*) from game.arena_queue)) end);
+  end if;
+  select seat into v_me from game.arena_seats where match_id = m.id and user_id = u;
+  return jsonb_build_object('status', 'match', 'rating', pl.ar_rating, 'left', game.ar_left(u),
+    'played', coalesce((pl.stats ->> 'ar')::int, 0), 'wins', coalesce((pl.stats ->> 'arw')::int, 0),
+    'match', jsonb_build_object('id', m.id, 'round', m.round, 'live', m.status = 'live', 'winner', m.winner,
+      'deadline', (extract(epoch from m.deadline) * 1000)::bigint, 'now', (extract(epoch from now()) * 1000)::bigint,
+      'logRound', m.log_round, 'log', m.log, 'me', v_me,
+      'seats', (select jsonb_agg(jsonb_build_object('seat', st.seat, 'name', st.name, 'team', st.team,
+          'bot', st.user_id is null, 'afk', st.user_id is not null and st.bot, 'av', st.av, 'fr', st.fr, 'cur', st.cur,
+          'cd', st.cd, 'ready', st.act_k is not null,
+          'act', case when st.seat = v_me then jsonb_build_object('k', st.act_k, 't', st.act_t) end,
+          'coins', st.coins, 'dr', st.drating,
+          'cards', (select jsonb_agg(jsonb_build_object('id', ac.card_id, 'g', ac.g, 'el', ac.el, 'pow', ac.pow, 'hp', ac.hp, 'mx', ac.mx,
+                      'burn', ac.burn, 'poison', ac.poison) order by ac.slot)
+                    from game.arena_cards ac where ac.match_id = m.id and ac.seat = st.seat)) order by st.seat)
+        from game.arena_seats st where st.match_id = m.id)));
+end $$;
+
+-- Join the queue with a squad of 3 cards from your binder
+create or replace function public.cd_arena_join(p_cards int[]) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_sq jsonb; v_pts int;
+begin
+  pl := game.lock_player(u);
+  if pl.ar_match is not null and exists (select 1 from game.arena where id = pl.ar_match and status = 'live') then
+    raise exception 'You are already in a match.'; end if;
+  update game.players set ar_match = null where user_id = u;
+  if p_cards is null or cardinality(p_cards) <> 3 or (select count(distinct x) from unnest(p_cards) x) <> 3 then
+    raise exception 'Pick 3 different cards for your squad.'; end if;
+  select jsonb_agg(jsonb_build_object('id', x.id, 'g', (select max(c.grade) from game.copies c where c.user_id = u and c.card_id = x.id)) order by x.o),
+         sum(k.rarity + 1)
+    into v_sq, v_pts
+    from unnest(p_cards) with ordinality x(id, o) join game.cards k on k.id = x.id;
+  if exists (select 1 from jsonb_array_elements(v_sq) e where e ->> 'g' is null) then
+    raise exception 'You can only bring cards you own.'; end if;
+  if v_pts > 12 then raise exception 'That squad is over the 12-point limit.'; end if;
+  insert into game.arena_queue (user_id, squad) values (u, v_sq)
+  on conflict (user_id) do update set squad = excluded.squad;
+  perform game.ar_try_match();
+  return game.ar_view(u);
+end $$;
+
+create or replace function public.cd_arena_cancel() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me();
+begin
+  delete from game.arena_queue where user_id = u;
+  return game.ar_view(u);
+end $$;
+
+-- Called every couple of seconds while the Arena is open: starts matches, plays rounds that are due
+create or replace function public.cd_arena_poll() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_m bigint; i int := 0;
+begin
+  select ar_match into v_m from game.players where user_id = u;
+  if v_m is null then
+    if exists (select 1 from game.arena_queue where user_id = u) then perform game.ar_try_match(); end if;
+  else
+    if exists (select 1 from game.arena where id = v_m and status = 'live' and deadline < now() - interval '60 seconds') then
+      update game.arena_seats set bot = true where match_id = v_m;
+      while i < 12 and game.ar_resolve(v_m, true) loop i := i + 1; end loop;
+    else
+      perform game.ar_resolve(v_m, false);
+    end if;
+  end if;
+  return game.ar_view(u);
+end $$;
+
+-- Choose this round's action: 'atk' or 'sk' on an enemy (or an ally for Tide and Stone skills), 'grd' an ally
+create or replace function public.cd_arena_act(p_kind text, p_target int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_m bigint; s game.arena_seats; v_el text; v_tteam int;
+begin
+  select ar_match into v_m from game.players where user_id = u;
+  if v_m is null or not exists (select 1 from game.arena where id = v_m and status = 'live') then
+    raise exception 'That match is over.'; end if;
+  perform 1 from game.arena where id = v_m for update;
+  select * into s from game.arena_seats where match_id = v_m and user_id = u;
+  if not game.ar_alive(v_m, s.seat) then raise exception 'All your cards are knocked out.'; end if;
+  if p_kind not in ('atk', 'grd', 'sk') then raise exception 'Choose an action.'; end if;
+  if p_kind = 'sk' and s.cd > 0 then raise exception 'Your skill is not ready yet.'; end if;
+  select el into v_el from game.arena_cards where match_id = v_m and seat = s.seat and slot = s.cur;
+  select team into v_tteam from game.arena_seats where match_id = v_m and seat = p_target;
+  if v_tteam is null or not game.ar_alive(v_m, p_target) then raise exception 'Pick a fighter who is still standing.'; end if;
+  if (p_kind = 'grd' or (p_kind = 'sk' and v_el in ('tide', 'stone'))) <> (v_tteam = s.team) then
+    raise exception 'Pick a %.', case when v_tteam = s.team then 'fighter on the other team' else 'fighter on your team' end; end if;
+  update game.arena_seats set act_k = p_kind, act_t = p_target, miss = 0, bot = false where match_id = v_m and seat = s.seat;
+  perform game.ar_resolve(v_m, false);
+  return game.ar_view(u);
+end $$;
+
+-- Leave the result screen (or a match: a bot takes your seat and it counts as a loss)
+create or replace function public.cd_arena_leave() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); v_m bigint;
+begin
+  select ar_match into v_m from game.players where user_id = u for update;
+  if v_m is not null and exists (select 1 from game.arena where id = v_m and status = 'live') then
+    update game.arena_seats set user_id = null, bot = true, name = name where match_id = v_m and user_id = u;
+    update game.players set ar_rating = greatest(0, ar_rating - 15) where user_id = u;
+    perform game.stat_add(u, 'ar', 1);
+  end if;
+  update game.players set ar_match = null where user_id = u;
+  return game.ar_view(u);
+end $$;
+
+do $$
+declare f text;
+begin
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname like 'cd\_arena\_%' loop
+    execute format('revoke all on function %s from public', f);
+    if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on function %s from anon', f); end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function %s to authenticated', f); end if;
+  end loop;
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'game' and p.proname like 'ar\_%' loop
+    execute format('revoke all on function %s from public', f);
+  end loop;
+end $$;

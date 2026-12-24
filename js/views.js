@@ -398,6 +398,7 @@ const LBK = [
   ['score', 'Collection score'],
   ['cards', 'Cards found'],
   ['depth', 'Dungeon depth'],
+  ['arena', 'Arena rating'],
 ];
 // Shows "Loading…" on a page's Refresh button without redrawing the page
 function busyBtn(sel, on) {
@@ -438,7 +439,9 @@ function vLb() {
         ? `${fmt(r.cards)} cards`
         : kind === 'depth'
           ? dgDepth(r.depth)
-          : `★ ${fmt(r.score)}`;
+          : kind === 'arena'
+            ? `⚔ ${fmt(r.rating)}`
+            : `★ ${fmt(r.score)}`;
   const d0 = LB.data.asc || LB.data.score;
   const head = `<div class="vh"><h2>Leaderboards</h2>${ONLINE() ? `<span class="mute">${d0 ? `${fmt(d0.total)} collector${d0.total === 1 ? '' : 's'}` : ''} <button data-a="lbk" ${LB.loading ? 'disabled' : ''} style="margin-left:8px">${LB.loading ? 'Loading…' : 'Refresh'}</button></span>` : ''}</div>`;
   if (!ONLINE())
@@ -500,6 +503,8 @@ function vUpdates() {
 function render(anim) {
   if (!S) return;
   header();
+  // an Arena round is being played back: a redraw would cut it short
+  if (anim !== true && typeof arHold === 'function' && arHold()) return;
   const v = $('#view');
   // keep the cursor where it was if a redraw happens while typing (chat, friend code…)
   const fe = document.activeElement,

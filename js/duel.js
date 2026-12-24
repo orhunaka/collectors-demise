@@ -6,6 +6,7 @@ let SW = { tab: 'dg' };
 
 const GAME_TABS = [
   ['dg', 'Dungeon'],
+  ['ar', 'Arena'],
   ['bm', 'Binder Maker'],
 ];
 
@@ -17,6 +18,8 @@ function vDuel() {
       `<button role="tab" aria-selected="${SW.tab === k}" class="${SW.tab === k ? 'on' : ''}" data-a="mgtab" data-v="${k}">${l}</button>`,
   ).join('')}</div>${mobileSelect(GAME_TABS, SW.tab, 'mgtab', 'Choose a game')}`;
   if (SW.tab === 'bm') return tabs + binderHTML();
+  // a match takes the whole page, like a Dungeon run
+  if (SW.tab === 'ar') return AR.v && AR.v.status === 'match' ? arenaHTML() : tabs + arenaHTML();
   // during a run the Dungeon takes the whole page, so the tabs can't be switched by accident
   const r = DGS().run;
   return r ? dungeonHTML() : tabs + dungeonHTML();

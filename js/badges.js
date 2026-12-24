@@ -2,6 +2,9 @@
 'use strict';
 
 const BADGE_ICONS = {
+  arena: '<path d="M5 5l11 11M14 18l4-4M16 20l4-4"/><path d="M19 5L8 16M10 18l-4-4M8 20l-4-4"/>',
+  laurel:
+    '<path d="M12 21V11"/><path d="M12 12c-4 0-6-3-6-7 3 0 6 2 6 7zM12 12c4 0 6-3 6-7-3 0-6 2-6 7z"/><path d="M8 17c-2 0-4-1-5-4 2-1 4 0 5 4zM16 17c2 0 4-1 5-4-2-1-4 0-5 4z"/>',
   prism: '<path d="M12 3l8 15H4z"/><path d="M12 3v15M7.5 12h9"/><path d="M20 18l2 2M4 18l-2 2"/>',
   pencil: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3M4 20l1-4"/>',
   reis: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/><path d="M5 21h14"/><circle cx="12" cy="13.5" r="1.3" fill="currentColor"/>',
@@ -56,6 +59,8 @@ const BADGES = [
   ['dgc0', 'Dungeon Conqueror', 'Cleared the Dungeon on Normal', '#ffb347', 'skull'],
   ['dgc1', 'Nightmare Slayer', 'Cleared the Dungeon on Nightmare', '#c18bff', 'skull'],
   ['bm', 'Binder Maker', 'Finished a binder in Binder Maker', '#5fd38e', 'bm'],
+  ['ar0', 'Gladiator', 'Fought a match in the Demise Arena', '#ff5c5c', 'arena'],
+  ['ar1', 'Arena Champion', 'Won 10 matches in the Demise Arena', '#ffcf4a', 'laurel'],
   ['upg', 'Forgemaster', 'Upgraded a card in the Grade Forge', '#ff9d3d', 'upg'],
   ['friend', 'Friendly', 'Made a friend', '#4fd6ff', 'friend'],
   ['trade', 'Trader', 'Completed a trade with a friend', '#ff5c93', 'trade'],

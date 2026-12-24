@@ -272,6 +272,30 @@ const A = {
     render(true);
   },
   helpgo: v => helpGo(v),
+  arpick: v => arToggle(v),
+  arauto: () => arAuto(),
+  arjoin: () => arJoin(),
+  arcancel: () => arCall('cd_arena_cancel'),
+  arsel: v => arSel(v),
+  artgt: v => arTarget(v),
+  arpg: v => {
+    AR.pg = Math.max(0, +v);
+    render();
+  },
+  arleave: () => arCall('cd_arena_leave'),
+  aragain: async () => {
+    if (await arCall('cd_arena_leave')) arJoin();
+  },
+  arquit: async b => {
+    if (!AR.quit) {
+      AR.quit = true;
+      toast('Tap Leave again to leave. A bot takes your seat and it counts as a loss.');
+      setTimeout(() => (AR.quit = false), 4000);
+      return;
+    }
+    AR.quit = false;
+    await arCall('cd_arena_leave');
+  },
   pfedit: () => pfOpen(),
   pfav: v => pfPick('av', v),
   pffr: v => pfPick('fr', v),

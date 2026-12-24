@@ -326,6 +326,30 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '5.4',
+    date: '2026-12-24',
+    title: 'Demise Arena',
+    intro: 'Fight other collectors, 3 against 3.',
+    groups: [
+      [
+        'The Arena',
+        [
+          'A new Arena tab on Dungeon & Minigames: a 3v3 team battle against other collectors. Empty seats are filled by bots, so a match never waits more than 15 seconds.',
+          'Bring a squad of 3 cards within a 12-point budget. One card fights at a time; when it falls, the next steps in.',
+          'Each round you have 10 seconds to attack, guard an ally or use your element skill, and every move plays out at once.',
+          'Six element skills, each with its own animation: Inferno, Mending Wave, Bulwark, Chain Lightning, Thornbind and Rift.',
+        ],
+      ],
+      [
+        'Rewards',
+        [
+          'Up to 10 rewarded matches a day: 300 coins for a win, 150 for a draw, 100 for a loss. No entry fee.',
+          'An Arena rating with its own leaderboard, and two new badges: Gladiator and Arena Champion.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '5.3',
     date: '2026-12-24',
     title: 'Profiles',

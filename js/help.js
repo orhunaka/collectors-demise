@@ -63,10 +63,14 @@ function helpTopics() {
     ],
     [
       'mini',
-      'Minigames',
+      'Arena and minigames',
       'duel',
-      'Quick games on the Dungeon & Minigames page.',
+      'Fight other collectors, or play a quick game, on the Dungeon & Minigames page.',
       [
+        '<b>Demise Arena</b> (needs an account): a 3v3 battle. Pick a squad of 3 cards (up to 12 points: Common 1 … Mythic 6) and find a match. Empty seats are filled by bots after 15 seconds.',
+        "One card from each squad fights at a time. Each round you have 10 seconds to <b>Attack</b> an enemy, <b>Guard</b> an ally (they take half damage) or use your card's <b>element skill</b> (every 3rd round). Everyone's moves play out together.",
+        'Skills: Ember <b>Inferno</b> burns, Tide <b>Mending Wave</b> heals, Stone <b>Bulwark</b> shields, Storm <b>Chain Lightning</b> hits twice, Grove <b>Thornbind</b> poisons and Void <b>Rift</b> ignores guard and shields.',
+        'Knock out all 9 enemy cards, or have more standing after 10 rounds. Matches pay coins (up to 10 a day) and change your Arena rating. If you miss 3 rounds in a row, a bot plays for you.',
         '<b>Binder Maker</b>: file shuffled cards into a binder in the right order (set, then card number). Every binder earns coins and raises your Bindermaker level, which boosts your hourly income.',
       ],
     ],
