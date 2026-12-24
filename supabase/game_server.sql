@@ -2864,6 +2864,7 @@ declare u uuid := game.me(); b game.wb; p game.wb_players; c jsonb; v_n int; v_e
   v_adv numeric := 1; v_arm boolean; v_mult numeric; v_d1 int; v_d2 int := 0; v_total int; v_ph int; v_new_el text;
   v_info text; v_name text; v_woke int := 0; v_hit jsonb; v_id bigint;
 begin
+  p_skill := coalesce(p_skill, false);
   v_id := game.wb_pick(u);
   if v_id is null then raise exception 'There is no boss to fight right now.'; end if;
   perform game.wb_tick(v_id);
@@ -2970,3 +2971,14 @@ begin
     execute format('revoke all on function %s from public', f);
   end loop;
 end $$;
+
+-- indexes for foreign keys (security review, Dec 2026)
+create index if not exists blocks_blocked_idx on game.blocks (blocked);
+create index if not exists chat_reports_user_idx on game.chat_reports (user_id);
+create index if not exists creator_cards_design_idx on game.creator_cards (design_id);
+create index if not exists design_reports_user_idx on game.design_reports (user_id);
+create index if not exists design_votes_user_idx on game.design_votes (user_id);
+create index if not exists design_winners_design_idx on game.design_winners (design_id);
+create index if not exists friends_a_idx on game.friends (a);
+create index if not exists wb_feed_wb_idx on game.wb_feed (wb_id);
+create index if not exists wb_players_user_idx on game.wb_players (user_id);
