@@ -2,6 +2,7 @@
 'use strict';
 
 const BADGE_ICONS = {
+  reis: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z"/><path d="M5 21h14"/><circle cx="12" cy="13.5" r="1.3" fill="currentColor"/>',
   tester:
     '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 14h9"/><circle cx="10.5" cy="17" r=".8" fill="currentColor"/><circle cx="13.5" cy="18.5" r=".6" fill="currentColor"/>',
   set: '<rect x="7" y="3" width="11" height="15" rx="2"/><path d="M5 6.5v12a2 2 0 0 0 2 2h9"/><path d="M12.5 7.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',
@@ -26,9 +27,10 @@ const BADGE_ICONS = {
 // Score bonus for each perfect-set badge, times the set's weight (the server uses the same number)
 const PERF_BONUS = 5000;
 // Holographic badges, shown in the spotlight at the top of the panel
-const SPECIAL = ['tester', 'asc', 'perf0', 'perf1', 'perf2', 'dgc2'];
+const SPECIAL = ['reis', 'tester', 'asc', 'perf0', 'perf1', 'perf2', 'dgc2'];
 // [id, name, how it's earned, color, icon]
 const BADGES = [
+  ['reis', 'The “Reis”', 'The boss. A title given by the creator of Collector’s Demise.', '#ff3b3b', 'reis'],
   ['tester', 'Gametester', "Played Collector's Demise in its early days. Thank you!", '#ffcf4a', 'tester'],
   ['set0', 'Genesis Complete', 'Collected every Genesis card', '#3fe0c0', 'set'],
   ['set1', 'Eclipse Complete', 'Collected every Eclipse card', '#c9d2ff', 'set'],
@@ -87,7 +89,11 @@ function badgesHTML() {
   const got = S.badges || {},
     have = BADGES.filter(b => got[b[0]]),
     left = BADGES.filter(
-      b => !got[b[0]] && (ONLINE() || LOCAL_BADGES.includes(b[0])) && !(IN_APP() && BET_GAMES.includes(b[0])),
+      b =>
+        !got[b[0]] &&
+        b[0] !== 'reis' &&
+        (ONLINE() || LOCAL_BADGES.includes(b[0])) &&
+        !(IN_APP() && BET_GAMES.includes(b[0])),
     );
   const when = id => new Date(got[id]).toLocaleDateString();
   const perfNote = () => 'Gives a big boost to your collection score. One of the rarest badges in the game.';
@@ -95,7 +101,7 @@ function badgesHTML() {
     .filter(b => SPECIAL.includes(b[0]))
     .map(
       b =>
-        `<div class="bdtester ${b[0]}">${badgeIcon(b[0], 'l')}<div><div class="bdname">${b[1]}</div><div class="mute">${b[2]}</div><small class="mute">${b[0] === 'tester' ? 'Only players from the early version have this badge.' : b[0] === 'asc' ? `Ascension level ${ascLevel()}. The mark of a collector who started over.` : perfNote(b)}</small></div></div>`,
+        `<div class="bdtester ${b[0]}">${badgeIcon(b[0], 'l')}<div><div class="bdname">${b[1]}</div><div class="mute">${b[2]}</div><small class="mute">${b[0] === 'reis' ? 'One of a kind. Only one player has ever been given this badge.' : b[0] === 'tester' ? 'Only players from the early version have this badge.' : b[0] === 'asc' ? `Ascension level ${ascLevel()}. The mark of a collector who started over.` : perfNote(b)}</small></div></div>`,
     )
     .join('');
   const item = (b, on) =>
