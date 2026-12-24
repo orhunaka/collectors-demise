@@ -2678,9 +2678,10 @@ begin
   if exists (select 1 from game.wb where not test and day = d) then return; end if;
   perform pg_advisory_xact_lock(77002);
   if exists (select 1 from game.wb where not test and day = d) then return; end if;
-  -- a different element each day; health grows with the number of players active this week
+  -- a different element each day
   v_el := (array['ember','tide','grove','storm','stone','void'])[1 + (extract(doy from d)::int % 6)];
-  v_hp := greatest(120000, 20000 * (select count(*) from game.players where income_at > now() - interval '7 days'))::int;
+  -- starts at 50,000 and grows by 50,000 with every raider who joins (cd_wb_join)
+  v_hp := 50000;
   insert into game.wb (test, day, name, el, hp, mx, started_at, ends_at, next_cata, cata_every)
   values (false, d, game.wb_boss_name(v_el), v_el, v_hp, v_hp, v_st, v_st + interval '1 hour', now() + interval '5 minutes', 300);
   insert into game.wb_feed (wb_id, kind, info) select id, 'start', name || ' rises! Every collector, to arms!' from game.wb where not test and day = d;
@@ -2837,7 +2838,7 @@ end $$;
 -- Join the raid (or change your squad) with 3 cards from your binder
 create or replace function public.cd_wb_join(p_cards int[]) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); b game.wb; v_sq jsonb;
+declare u uuid := game.me(); b game.wb; v_sq jsonb; v_new boolean;
 begin
   perform game.wb_ensure();
   select * into b from game.wb where id = game.wb_pick(u);
@@ -2853,7 +2854,12 @@ begin
     raise exception 'You can only bring cards you own.'; end if;
   insert into game.wb_players (wb_id, user_id, squad) values (b.id, u, v_sq)
   on conflict (wb_id, user_id) do update set squad = excluded.squad, exh = array[null, null, null]::timestamptz[],
-    sk_at = array[null, null, null]::timestamptz[], last_at = now();
+    sk_at = array[null, null, null]::timestamptz[], last_at = now()
+  returning (xmax = 0) into v_new;
+  -- every new raider makes the daily boss 50,000 health stronger
+  if v_new and not b.test then
+    update game.wb set mx = mx + 50000, hp = hp + 50000 where id = b.id and status = 'live';
+  end if;
   return game.wb_view(u);
 end $$;
 

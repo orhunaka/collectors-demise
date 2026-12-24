@@ -245,7 +245,7 @@ function wbWaitHTML(v) {
   const soon = new Date(next).toDateString() === new Date().toDateString() ? 'Today' : 'Tomorrow';
   return `<div class="wbwrap"><div class="panel wbwait"><div class="wbclockbig"><span class="mute">The next World Boss rises in</span><b data-until="${next}">${wbClock(wbLeft(next))}</b><small class="mute">${soon} at ${wbLocalTime(next)} your time · every day for one hour</small></div>
     <ul class="wbhow">
-      <li><b>One boss, everyone together.</b> All collectors share one giant health bar. Slay it within the hour.</li>
+      <li><b>One boss, everyone together.</b> All collectors share one giant health bar, and it grows with every raider who joins. Slay it within the hour.</li>
       <li><b>Bring 3 cards,</b> any you like. The element that beats the boss deals 1.5× damage, and the boss changes element at 75%, 50% and 25%.</li>
       <li><b>3 strike charges,</b> one back every 20 seconds, so stay the whole hour. Element skills help the whole raid.</li>
       <li><b>Cataclysms</b> exhaust one of your cards every 5 minutes, unless someone has warded the raid with Stone's Bulwark.</li>
