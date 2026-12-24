@@ -11,13 +11,16 @@ const GAME_TABS = [
 ];
 
 function vDuel() {
-  if (!GAME_TABS.some(([k]) => k === SW.tab)) SW.tab = 'dg';
+  // the World Boss test room is listed only for admins
+  const TABS = GAME_TABS.concat(typeof WB !== 'undefined' && WB.ok ? [['wb', 'World Boss · test']] : []);
+  if (!TABS.some(([k]) => k === SW.tab)) SW.tab = 'dg';
   const tabs = `<div class="vh"><h2>Dungeon &amp; Minigames</h2><span class="mute">${S.stats.dgc ? `${fmt(S.stats.dgc)} clear${S.stats.dgc === 1 ? '' : 's'}` : ''}</span></div>
-  <div class="tabs mhide" role="tablist">${GAME_TABS.map(
+  <div class="tabs mhide" role="tablist">${TABS.map(
     ([k, l]) =>
       `<button role="tab" aria-selected="${SW.tab === k}" class="${SW.tab === k ? 'on' : ''}" data-a="mgtab" data-v="${k}">${l}</button>`,
-  ).join('')}</div>${mobileSelect(GAME_TABS, SW.tab, 'mgtab', 'Choose a game')}`;
+  ).join('')}</div>${mobileSelect(TABS, SW.tab, 'mgtab', 'Choose a game')}`;
   if (SW.tab === 'bm') return tabs + binderHTML();
+  if (SW.tab === 'wb') return tabs + wbHTML();
   // a match takes the whole page, like a Dungeon run
   if (SW.tab === 'ar') return AR.v && AR.v.status === 'match' ? arenaHTML() : tabs + arenaHTML();
   // during a run the Dungeon takes the whole page, so the tabs can't be switched by accident

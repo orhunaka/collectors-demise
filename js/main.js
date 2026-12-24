@@ -278,6 +278,17 @@ const A = {
   arcancel: () => arCall('cd_arena_cancel'),
   arsel: v => arSel(v),
   arskip: () => arSkip(),
+  wbstart: () => wbCall('cd_wb_start', { p_mins: WB.form.mins, p_hp: WB.form.hp, p_el: WB.form.el || null }),
+  wbend: () => wbCall('cd_wb_end'),
+  wbpick: v => wbToggle(v),
+  wbauto: () => wbAuto(),
+  wbjoin: () => wbCall('cd_wb_join', { p_cards: WB.pick }),
+  wbpg: v => {
+    WB.pg = Math.max(0, +v);
+    render();
+  },
+  wbhit: v => wbStrike(v, false),
+  wbsk: v => wbStrike(v, true),
   artgt: v => arTarget(v),
   arpg: v => {
     AR.pg = Math.max(0, +v);

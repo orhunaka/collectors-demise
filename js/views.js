@@ -505,6 +505,7 @@ function render(anim) {
   header();
   // an Arena round is being played back: a redraw would cut it short
   if (anim !== true && typeof arHold === 'function' && arHold()) return;
+  if (anim !== true && typeof wbHold === 'function' && wbHold()) return;
   const v = $('#view');
   // keep the cursor where it was if a redraw happens while typing (chat, friend code…)
   const fe = document.activeElement,
