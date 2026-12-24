@@ -126,7 +126,7 @@ function helpTopics() {
       'asc',
       'Start over, stronger, once you have every card.',
       [
-        'Each Ascension asks for one more complete set: your first needs only Genesis, the second Genesis and Eclipse, the third adds Requiem and the fourth Zenith. Your cards, packs and coins reset; your badges, friends, stats and perks stay.',
+        'Each Ascension asks for one more complete set: your first needs only Genesis, the second Genesis and Eclipse, the third adds Requiem and the fourth Zenith. Once the Holo and Alt Art of a set are unlocked, they count too: your second Ascension needs every Genesis Holo and Alt Art as well. Your cards, packs and coins reset; your badges, friends, stats and perks stay.',
         'It still pays to collect more before you ascend: every card adds to your score, and 20% of your score is banked forever as Legacy.',
         'Each time you ascend you pick one of three <b>perks</b> that last forever, like more coins an hour or better odds in packs.',
         'Each Ascension level adds 10% to your score, and 20% of your score is banked forever as <b>Legacy</b>.',

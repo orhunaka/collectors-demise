@@ -403,8 +403,14 @@ create or replace function game.asc_offer(u uuid) returns jsonb language sql sta
 -- Requiem, the 4th Zenith; from then on every set.
 create or replace function game.asc_sets(u uuid) returns int language sql stable set search_path = '' as $$
   select least((select asc_level from game.players where user_id = u) + 1, game.set_count()) $$;
+-- Every set the next Ascension asks for must be complete, and so must the Holo and Alt Art of every set whose
+-- variants are already unlocked (Ascension 1 unlocks Genesis, 2 Eclipse, and so on).
 create or replace function game.asc_ready(u uuid) returns boolean language sql stable set search_path = '' as $$
   select coalesce(bool_and(game.uniq_in(u, x.s) >= x.n), false)
+     and not exists (
+       select 1 from game.cards k, generate_series(1, 2) vv
+        where k.rarity >= 3 and k.set_idx < (select asc_level from game.players where user_id = u)
+          and not exists (select 1 from game.copies c where c.user_id = u and c.card_id = k.id and c.v = vv))
     from (select set_idx s, count(*) n from game.cards where set_idx < game.asc_sets(u) group by set_idx) x $$;
 -- Pack odds with Fortune's Favor: Rare and better weigh 20% more per level
 create or replace function game.luck_odds(odds float8[], l int) returns float8[] language sql immutable set search_path = '' as $$

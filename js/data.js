@@ -490,6 +490,7 @@ const UPDATES = [
         'Ascension',
         [
           'Each Ascension now asks for one more complete set: the first needs only Genesis, the second Genesis and Eclipse, the third adds Requiem and the fourth Zenith.',
+          'Sets whose Holo and Alt Art are unlocked count those too: the second Ascension also needs every Genesis Holo and Alt Art.',
           'Collecting more sets before you ascend still pays: every card adds to your score, and 20% of it is banked as Legacy.',
         ],
       ],
