@@ -135,6 +135,31 @@ async function buyOpen(k) {
     Math.max(0, 950 - (performance.now() - t0)),
   );
 }
+// Cards deal in as they scroll into view, a few at a time, so the ones further down animate too
+function dealOnScroll(g) {
+  const cards = [...g.querySelectorAll('.sumc.wait')];
+  if (!('IntersectionObserver' in window)) return cards.forEach((c, i) => go(c, Math.min(i, 24) * 0.4));
+  let n = 0,
+    last = 0;
+  function go(c, i) {
+    c.style.setProperty('--i', i);
+    c.classList.remove('wait');
+  }
+  const io = new IntersectionObserver(
+    es => {
+      const now = performance.now();
+      // a new scroll starts a new wave right away
+      if (now - last > 400) n = 0;
+      last = now;
+      es.filter(e => e.isIntersecting).forEach(e => {
+        go(e.target, Math.min(n++, 16) * 0.5);
+        io.unobserve(e.target);
+      });
+    },
+    { root: g, threshold: 0.1 },
+  );
+  cards.forEach(c => io.observe(c));
+}
 function bulkSummary(k, n, pulls, gain) {
   const P = PACKS[k],
     nw = pulls.filter(p => p.isNew).length,
@@ -148,10 +173,11 @@ function bulkSummary(k, n, pulls, gain) {
   $('#mbox').innerHTML =
     `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal"><h2>${n} × ${P.n}</h2>
   <div class="bulkstats"><span><b>${pulls.length}</b> cards</span><span class="new"><b>${nw}</b> new</span><span class="up"><b>${up}</b> upgrade${up === 1 ? '' : 's'}</span><span><b>${dup}</b> duplicate${dup === 1 ? '' : 's'}</span><span class="bsc">Score <b>+${fmt(gain)}</b></span></div>
-  <div class="sumg bulkg">${pulls.map((p, i) => `<div class="sumc" style="--i:${Math.min(i, 24) * 0.4}">${cardHTML(p.c, p.g, p.v)}${tagHTML(p)}</div>`).join('')}</div>
+  <div class="sumg bulkg">${pulls.map(p => `<div class="sumc wait">${cardHTML(p.c, p.g, p.v)}${tagHTML(p)}</div>`).join('')}</div>
   <div class="ract">${S.coins >= P.price * BULK ? `<button class="gold" data-a="buyopen" data-v="${k}">Buy 10 &amp; Open again · ${fmt(P.price * BULK)}</button>` : ''}<button class="pri" data-a="close">Done</button></div></div>`;
   $('#mbox').scrollTop = 0;
   $('.bulkg').scrollTop = 0;
+  dealOnScroll($('.bulkg'));
   sfx.deal(Math.min(pulls.length, 12));
   const top = pulls[0].c.ri;
   if (top >= 2) setTimeout(() => sfx.chime(top), 500);
