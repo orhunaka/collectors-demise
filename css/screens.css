@@ -2872,3 +2872,53 @@ button.danger {
   font-size: 14px;
   line-height: 1.5;
 }
+
+/* Raider's Crest frame: animated */
+.rc-spin,
+.rc-orbit {
+  transform-origin: 60px 60px;
+  animation: rcSpin 14s linear infinite;
+}
+.rc-orbit {
+  animation-duration: 4.5s;
+}
+.rc-pulse {
+  animation: rcPulse 2.4s ease-in-out infinite;
+}
+.rc-eye {
+  animation: rcEye 3.2s ease-in-out infinite;
+}
+@keyframes rcSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes rcPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    stroke-width: 1.2;
+  }
+  50% {
+    opacity: 1;
+    stroke-width: 2.4;
+  }
+}
+@keyframes rcEye {
+  0%,
+  60%,
+  100% {
+    fill: #2a0d18;
+  }
+  75% {
+    fill: #ff3b3b;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rc-spin,
+  .rc-orbit,
+  .rc-pulse,
+  .rc-eye {
+    animation: none;
+  }
+}

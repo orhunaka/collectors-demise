@@ -95,13 +95,15 @@ const FRAMES = [
   // unlocked by the top 10 raiders of a slain World Boss
   [
     "Raider's Crest",
+    // animated (see .rc-* in screens.css): the dashed ring turns, the outer ring pulses, a spark circles and the skull's eyes glow
     `<circle cx="60" cy="60" r="49" fill="none" stroke="#7a1424" stroke-width="7"/>
-    <circle cx="60" cy="60" r="49" fill="none" stroke="#ffcf4a" stroke-width="2.2" stroke-dasharray="6 4"/>
-    <circle cx="60" cy="60" r="55" fill="none" stroke="#ffcf4a" stroke-width="1.4" opacity=".8"/>
+    <circle class="rc-spin" cx="60" cy="60" r="49" fill="none" stroke="#ffcf4a" stroke-width="2.2" stroke-dasharray="6 4"/>
+    <circle class="rc-pulse" cx="60" cy="60" r="55" fill="none" stroke="#ffcf4a" stroke-width="1.4" opacity=".8"/>
+    <g class="rc-orbit"><circle cx="60" cy="5" r="2.6" fill="#fff6c4"/><circle cx="60" cy="5" r="5.5" fill="#ffcf4a" opacity=".35"/></g>
     ${ring(8, 49, 57, (a, c, s, r1, r2, i) => (i % 2 ? `<path d="M${60 + c * r1} ${60 + s * r1}L${60 + c * r2} ${60 + s * r2}" stroke="#ffcf4a" stroke-width="2.4" stroke-linecap="round"/>` : ''))}
     <path d="M44 6l32 0-4 9H48z" fill="#7a1424" stroke="#ffcf4a" stroke-width="1.4"/>
     <path d="M52 3l-6 14M68 3l6 14" stroke="#e9e0cf" stroke-width="2.4" stroke-linecap="round"/>
-    <circle cx="60" cy="9" r="4.5" fill="#e9e0cf"/><circle cx="58.4" cy="8.6" r="1" fill="#2a0d18"/><circle cx="61.6" cy="8.6" r="1" fill="#2a0d18"/>
+    <circle cx="60" cy="9" r="4.5" fill="#e9e0cf"/><circle class="rc-eye" cx="58.4" cy="8.6" r="1" fill="#2a0d18"/><circle class="rc-eye" cx="61.6" cy="8.6" r="1" fill="#2a0d18"/>
     <path d="M44 114l32 0-4-9H48z" fill="#7a1424" stroke="#ffcf4a" stroke-width="1.4"/>`,
   ],
 ];
