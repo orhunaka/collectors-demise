@@ -31,6 +31,8 @@ const PERF_BONUS = 5000;
 // Holographic badges, shown in the spotlight at the top of the panel
 const SPECIAL = ['reis', 'tester', 'asc', 'perf0', 'perf1', 'perf2', 'dgc2'];
 // [id, name, how it's earned, color, icon]
+// The badges of the switched-off chance games (Switcher, Coinflipper, Grim Fifty, Seer) are left out,
+// so they no longer show anywhere, even for players who earned them.
 const BADGES = [
   ['reis', 'The “Reis”', 'The boss. A title given by the creator of Collector’s Demise.', '#ff3b3b', 'reis'],
   ['tester', 'Gametester', "Played Collector's Demise in its early days. Thank you!", '#ffcf4a', 'tester'],
@@ -59,11 +61,7 @@ const BADGES = [
   ['duel', 'Delver', 'Entered the Dungeon', '#ff8a3d', 'dg'],
   ['dgc0', 'Dungeon Conqueror', 'Cleared the Dungeon on Normal', '#ffb347', 'skull'],
   ['dgc1', 'Nightmare Slayer', 'Cleared the Dungeon on Nightmare', '#c18bff', 'skull'],
-  ['switch', 'Switcher', 'Used the Card Switcher', '#c18bff', 'switch'],
-  ['flip', 'Coinflipper', 'Flipped the coin', '#ffd84a', 'flip'],
   ['bm', 'Binder Maker', 'Finished a binder in Binder Maker', '#5fd38e', 'bm'],
-  ['gf', 'Grim Fifty', 'Played a hand of Grim Fifty', '#ff6b7a', 'gf'],
-  ['gd', 'Seer', 'Played Guess the Demise', '#7fe3ff', 'gd'],
   ['upg', 'Forgemaster', 'Upgraded a card in the Grade Forge', '#ff9d3d', 'upg'],
   ['friend', 'Friendly', 'Made a friend', '#4fd6ff', 'friend'],
   ['trade', 'Trader', 'Completed a trade with a friend', '#ff5c93', 'trade'],
@@ -88,11 +86,7 @@ const LOCAL_BADGES = [
   'dgc0',
   'dgc1',
   'dgc2',
-  'switch',
-  'flip',
   'bm',
-  'gf',
-  'gd',
   'holo0',
   'holo1',
   'holo2',
@@ -116,8 +110,7 @@ function badgesHTML() {
         b[0] !== 'reis' &&
         // the Holo and Alt Art badges appear once variants can drop (Ascension 3)
         !(/^(holo|alt)\d$/.test(b[0]) && ascLevel() < 3) &&
-        (ONLINE() || LOCAL_BADGES.includes(b[0])) &&
-        !BET_GAMES.includes(b[0]),
+        (ONLINE() || LOCAL_BADGES.includes(b[0])),
     );
   const when = id => new Date(got[id]).toLocaleDateString();
   const perfNote = () => 'Gives a big boost to your collection score. One of the rarest badges in the game.';
@@ -163,11 +156,7 @@ function awardLocal() {
     dgc0: (st.dgc0 || 0) > 0,
     dgc1: (st.dgc1 || 0) > 0,
     dgc2: (st.dgc2 || 0) > 0,
-    switch: (st.sw || 0) > 0,
-    flip: (st.cf || 0) > 0,
     bm: (st.bm || 0) > 0,
-    gf: (st.gf || 0) > 0,
-    gd: (st.gd || 0) > 0,
     upg: (st.up || 0) > 0,
     asc: (st.asc || 0) > 0,
   };
