@@ -2605,6 +2605,14 @@ button.danger {
   font-weight: 600;
   font-size: 13px;
 }
+.vlock .vtag {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.vx {
+  color: var(--bad);
+  font-weight: 900;
+}
 
 /* Grade Forge: batch forging */
 .upbatch {
