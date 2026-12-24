@@ -1060,6 +1060,7 @@ begin
   return jsonb_build_object('state', game.state(u), 'reward', v_rw);
 end $$;
 
+-- Reset progress: start again from scratch
 create or replace function public.cd_reset_progress() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players;
@@ -1071,7 +1072,15 @@ begin
   delete from game.quests where user_id = u;
   delete from game.dungeon where user_id = u;
   delete from game.binders where user_id = u;
-  update game.players set coins = 500, packs = game.fresh_packs(), stats = '{}', claimed = '{}', free_at = now(), income_at = now()
+  delete from game.guess where user_id = u;
+  delete from game.creator_cards where user_id = u;
+  -- A full wipe, Ascension included. Kept: one-time badges (The "Reis", Gametester, Weekly Creator),
+  -- unlocked profile pictures and frames, the profile itself, friends and chat.
+  update game.players set coins = 500, packs = game.fresh_packs(), stats = '{}', claimed = '{}', free_at = now(), income_at = now(),
+    badges = coalesce((select jsonb_object_agg(b.key, b.value) from jsonb_each(pl.badges) b
+                        where b.key in ('reis', 'tester', 'wcreator')), '{}'::jsonb),
+    asc_level = 0, perks = '{}', legacy = 0,
+    dg_keys = 0, dg_free = null, dg_tier = 0, dg_best = 0, gd_day = null, gd_n = 0
   where user_id = u;
   perform game.fill_quests(u);
   return jsonb_build_object('state', game.state(u));

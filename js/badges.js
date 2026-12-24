@@ -73,6 +73,8 @@ const BADGES = [
     'wcreator',
   ],
 ];
+// One-time badges that survive Reset progress
+const KEEP_BADGES = ['reis', 'tester', 'wcreator'];
 const BADGE = Object.fromEntries(BADGES.map(b => [b[0], b]));
 // The badges that offline play can earn (friends, trades and Gametester need an account)
 const LOCAL_BADGES = [

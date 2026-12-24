@@ -2827,3 +2827,8 @@ button.danger {
     font-size: 22px;
   }
 }
+.rsnote {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+}

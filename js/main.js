@@ -350,7 +350,11 @@ const A = {
       }
       return;
     }
-    fresh(S.name);
+    // keep what a reset never takes: one-time badges and the profile with its unlocked pictures and frames
+    const old = S,
+      badges = Object.fromEntries(Object.entries(old.badges || {}).filter(([k]) => KEEP_BADGES.includes(k)));
+    fresh(old.name);
+    Object.assign(S, { badges, avatar: old.avatar, frame: old.frame, bio: old.bio, cosOwn: old.cosOwn });
     save();
     view = 'col';
     shownCoins = null;
