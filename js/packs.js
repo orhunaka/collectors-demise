@@ -135,34 +135,34 @@ async function buyOpen(k) {
     Math.max(0, 950 - (performance.now() - t0)),
   );
 }
-// Cards deal in as they scroll into view, a few at a time, so the ones further down animate too
+// Every card deals in, one after another. When they don't all fit (phones), the list scrolls down to follow the
+// newest card; touching or scrolling the list hands control back to the player.
 function dealOnScroll(g) {
   const cards = [...g.querySelectorAll('.sumc.wait')];
-  if (!('IntersectionObserver' in window)) return cards.forEach((c, i) => go(c, Math.min(i, 24) * 0.4));
-  let n = 0,
-    last = 0;
-  function go(c, i) {
-    c.style.setProperty('--i', i);
+  if (!cards.length) return;
+  const over = g.scrollHeight > g.clientHeight + 4,
+    // --i is in steps of 90 ms: about 1.3 s for a whole screen of cards, a little slower while the list scrolls
+    d = over ? 0.6 : Math.min(0.5, 14 / cards.length);
+  cards.forEach((c, i) => {
+    c.style.setProperty('--i', i * d);
     c.classList.remove('wait');
-  }
-  const io = new IntersectionObserver(
-    es => {
-      const now = performance.now();
-      // a new scroll starts a new wave right away
-      if (now - last > 400) n = 0;
-      else n = Math.min(n, 14);
-      last = now;
-      const vis = es.filter(e => e.isIntersecting),
-        // one after another; with many cards at once (a big screen) the steps get shorter, so a wave lasts ~1.3 s
-        step = Math.min(0.5, 14 / Math.max(1, vis.length));
-      vis.forEach(e => {
-        go(e.target, n++ * step);
-        io.unobserve(e.target);
-      });
-    },
-    { root: g, threshold: 0.1 },
+  });
+  if (!over) return;
+  let user = false;
+  const stop = () => (user = true);
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(ev =>
+    g.addEventListener(ev, stop, { once: true, passive: true }),
   );
-  cards.forEach(c => io.observe(c));
+  const t0 = performance.now(),
+    step = d * 90;
+  (function follow() {
+    if (user || !g.isConnected) return;
+    const k = Math.min(cards.length - 1, Math.floor((performance.now() - t0) / step)),
+      gb = g.getBoundingClientRect(),
+      want = g.scrollTop + cards[k].getBoundingClientRect().bottom - gb.bottom + 24;
+    if (want > g.scrollTop + 1) g.scrollTop += Math.max(1, (want - g.scrollTop) * 0.18);
+    if (k < cards.length - 1 || want > g.scrollTop + 2) requestAnimationFrame(follow);
+  })();
 }
 function bulkSummary(k, n, pulls, gain) {
   const P = PACKS[k],
