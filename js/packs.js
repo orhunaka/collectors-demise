@@ -150,11 +150,11 @@ function dealOnScroll(g) {
       const now = performance.now();
       // a new scroll starts a new wave right away
       if (now - last > 400) n = 0;
-      else n = Math.min(n, 25);
+      else n = Math.min(n, 14);
       last = now;
       const vis = es.filter(e => e.isIntersecting),
-        // one after another; with many cards at once (a big screen) the steps get shorter, so a wave lasts ~2.3 s
-        step = Math.min(0.5, 25 / Math.max(1, vis.length));
+        // one after another; with many cards at once (a big screen) the steps get shorter, so a wave lasts ~1.3 s
+        step = Math.min(0.5, 14 / Math.max(1, vis.length));
       vis.forEach(e => {
         go(e.target, n++ * step);
         io.unobserve(e.target);
