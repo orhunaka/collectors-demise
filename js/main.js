@@ -312,7 +312,7 @@ const A = {
   bmout: v => bmOut(v),
   bmfinish: () => bmFinish(),
   swagain: () => {
-    SW.tab = 'switch';
+    SW.tab = gameShown('switch') ? 'switch' : 'dg';
     closeModal();
   },
   reset: async () => {
