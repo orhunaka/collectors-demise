@@ -334,7 +334,7 @@ function vMarket() {
       .slice(pg.from, pg.to)
       .map(
         ({ c, x }, i) =>
-          `<div class="row ${x.v ? 'var' : ''}" style="--i:${Math.min(i, 20)}">${thumb(c, x.v)}<div><b>${c.name}${x.v ? ` <span class="vtag ${x.v === 2 ? 'alt' : ''}">${VAR[x.v]}</span>` : ''}</b><small>${SETS[c.set].n} · ${RAR[c.ri].n} · Grade ${x.g} ${tier(x.g)}</small></div><span class="v"><span class="coin"></span>${fmt(sellValue(c, x.g, x.v))}</span><button data-a="sellc" data-v="${c.id}:${x.u}">Sell</button></div>`,
+          `<div class="row ${x.v ? 'var' : ''}" style="--i:${Math.min(i, 20)}"><span class="thw">${thumb(c, x.v)}${x.v ? `<span class="vtag ${x.v === 2 ? 'alt' : ''}">${VAR[x.v]}</span>` : ''}</span><div><b>${c.name}</b><small>${SETS[c.set].n} · ${RAR[c.ri].n} · <span class="nw">Grade ${x.g} ${tier(x.g)}</span></small></div><span class="v"><span class="coin"></span>${fmt(sellValue(c, x.g, x.v))}</span><button data-a="sellc" data-v="${c.id}:${x.u}">Sell</button></div>`,
       )
       .join('') ||
     '<div class="panel mute">No duplicates yet. Open packs and extra copies will show up here.</div>'
