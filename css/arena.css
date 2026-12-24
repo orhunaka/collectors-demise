@@ -1049,3 +1049,122 @@ button.arf {
     animation: none;
   }
 }
+
+/* ---------- what's happening: the caption bar, highlights and the round log ---------- */
+.arcap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 207, 74, 0.35);
+  background: linear-gradient(90deg, rgba(255, 207, 74, 0.1), transparent 60%), var(--pan);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.arcap > span {
+  flex: 1;
+}
+.arcap.intro {
+  justify-content: center;
+  text-align: center;
+  font-size: 17px;
+}
+.arcap.intro > span {
+  font:
+    700 18px Cinzel,
+    Georgia,
+    serif;
+  color: var(--gold);
+}
+.arskip {
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.arcap .arcn,
+.arlog .arcn,
+.arcap .skn,
+.arlog .skn {
+  color: var(--c1);
+}
+.arcap .skn,
+.arlog .skn {
+  text-shadow: 0 0 10px color-mix(in srgb, var(--c1) 60%, transparent);
+}
+.arcap .dm,
+.arlog .dm {
+  color: #ff8a96;
+}
+.arcap .hl,
+.arlog .hl {
+  color: #8fe9ff;
+}
+.arcap .ko,
+.arlog .ko {
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.arf.acting {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 2px rgba(255, 207, 74, 0.6),
+    0 0 26px rgba(255, 207, 74, 0.35);
+  z-index: 2;
+}
+.arf.acting::before {
+  content: 'Acting';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #0e0816;
+  background: var(--gold);
+  border-radius: 99px;
+  padding: 1px 8px;
+  z-index: 3;
+}
+.arf.targeted {
+  border-color: #ff6b7a;
+  box-shadow:
+    0 0 0 2px rgba(255, 107, 122, 0.55),
+    0 0 22px rgba(255, 107, 122, 0.3);
+}
+.arteam.arally .arf.targeted {
+  border-color: var(--acc);
+  box-shadow:
+    0 0 0 2px rgba(63, 224, 192, 0.55),
+    0 0 22px rgba(63, 224, 192, 0.3);
+}
+.arlog h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.arlog ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.arlog li::marker {
+  color: var(--gold);
+}
+@media (max-width: 760px) {
+  .arcap {
+    font-size: 14px;
+    min-height: 64px;
+    padding: 8px 10px;
+  }
+  .arf.acting::before {
+    font-size: 9px;
+  }
+}

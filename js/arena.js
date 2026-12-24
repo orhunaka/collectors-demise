@@ -23,6 +23,8 @@ let AR = {
   inflight: false,
   off: 0,
   busy: false,
+  log: [],
+  logRound: 0,
 };
 
 const arPow = x => RP[CARDS[x.id - 1].ri] + Math.round(x.g / 10);
@@ -82,7 +84,10 @@ function arApply(v, mine) {
     return;
   }
   if (AR.anim) return void (AR.pending = v);
-  if (v.status !== 'match' || !p || p.status !== 'match' || p.match.id !== v.match.id) AR.sel = null;
+  if (v.status !== 'match' || !p || p.status !== 'match' || p.match.id !== v.match.id) {
+    AR.sel = null;
+    if (v.status === 'match' && (!p || !p.match || p.match.id !== v.match.id)) AR.log = [];
+  }
   const changed = arKey(v) !== arKey(p);
   AR.v = v;
   if (arOn() && (changed || mine)) render();
@@ -265,13 +270,15 @@ function arMatchHTML(v) {
    <div class="artimer ${m.live ? '' : 'done'}"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="arring" cx="20" cy="20" r="17" style="stroke-dashoffset:${m.live ? 106.8 * (1 - Math.min(1, t / 10)) : 106.8}"/></svg><b id="artime">${m.live ? Math.min(10, t) : '—'}</b></div>
    <div class="arscore"><span class="mute">Cards standing</span><b><span class="us">${left(myTeam)}</span> : <span class="them">${left(1 - myTeam)}</span></b></div>
    ${m.live ? '<button class="arquit" data-a="arquit" title="Leave the match">Leave</button>' : ''}</div>
+  <div class="arcap" aria-live="polite"><span>${m.live ? (me && arAlive(me) ? (me.act && me.act.k ? 'Waiting for the other fighters to choose…' : `<b>Round ${round}:</b> choose your move below, then tap a target.`) : 'Your team fights on.') : 'The match is over.'}</span></div>
   <div class="arboard ${AR.sel ? 'aiming' : ''}">
    <div class="arteam arfoe">${foes.map(s => arSeatHTML(m, s, me)).join('')}</div>
    <div class="armid"><span>VS</span></div>
    <div class="arteam arally">${mates.map(s => arSeatHTML(m, s, me)).join('')}</div>
    <div class="arfx" aria-hidden="true"></div>
   </div>
-  ${bar}</div>`;
+  ${bar}
+  <div class="panel arlog" ${AR.log && AR.log.length ? '' : 'hidden'}><h3>${AR.anim ? 'This round' : `What happened in round ${AR.logRound || ''}`}</h3><ul>${(AR.log || []).map(t => `<li>${t}</li>`).join('')}</ul></div></div>`;
 }
 function arResultHTML(m, me) {
   const res = !me ? 'done' : m.winner === -1 ? 'draw' : m.winner === me.team ? 'win' : 'loss';
@@ -294,7 +301,34 @@ setInterval(() => {
 const arHold = () => AR.anim && arOn() && !!$('.arboard');
 
 // ---------- playing a round back ----------
-const wait = ms => new Promise(r => setTimeout(r, ms));
+// Rounds play slowly enough to follow: every effect runs at AR_SLOW speed, and each move stays on screen
+// with a caption for a moment before the next one.
+const AR_SLOW = 1.6,
+  AR_READ = 1200;
+// Skip plays the rest of the round instantly
+const wait = ms => new Promise(r => setTimeout(r, AR.skip ? 0 : ms * (AR.anim ? AR_SLOW : 1)));
+const pause = ms => new Promise(r => setTimeout(r, AR.skip ? 0 : ms));
+function arSkip() {
+  if (!AR.anim) return;
+  AR.skip = true;
+  $$('.arfx .fx').forEach(x => x.remove());
+  $$('.arboard *').forEach(x => x.getAnimations().forEach(a => a.finish()));
+}
+let arAnimate = null;
+function arSlowMo(on) {
+  if (on && !arAnimate) {
+    arAnimate = Element.prototype.animate;
+    Element.prototype.animate = function (k, o) {
+      const k2 = AR.skip ? 0.01 : AR_SLOW;
+      if (typeof o === 'number') o *= k2;
+      else if (o) o = { ...o, duration: (o.duration || 0) * k2, delay: (o.delay || 0) * k2 };
+      return arAnimate.call(this, k, o);
+    };
+  } else if (!on && arAnimate) {
+    Element.prototype.animate = arAnimate;
+    arAnimate = null;
+  }
+}
 async function arPlay() {
   const board = $('.arboard'),
     next = AR.pending;
@@ -310,13 +344,24 @@ async function arPlay() {
   $$('.arf.tgt').forEach(e => e.classList.remove('tgt'));
   board.classList.remove('aiming');
   const fx = new ArFx(board);
+  AR.log = [];
+  AR.skip = false;
+  const ul = $('.arlog ul'),
+    h = $('.arlog h3');
+  if (ul) ul.innerHTML = '';
+  if (h) h.textContent = 'This round';
+  arSlowMo(true);
   try {
+    fx.say(`<b>Round ${next.match.logRound}:</b> everyone's moves are revealed!`, true);
+    await pause(1300);
     for (const e of next.match.log) await fx.event(e, AR.v.match, next.match);
   } catch (err) {
     console.warn(err);
   }
-  await wait(250);
+  arSlowMo(false);
+  await pause(400);
   AR.anim = false;
+  AR.logRound = next.match.logRound;
   const latest = AR.pending;
   AR.pending = null;
   AR.v = latest;
@@ -531,7 +576,7 @@ class ArFx {
           const r = o.getBoundingClientRect(),
             b = this.layer.getBoundingClientRect();
           trail(r.left - b.left + r.width / 2, r.top - b.top + r.height / 2);
-          await wait(28);
+          await pause(28);
         }
       })();
     }
@@ -666,9 +711,95 @@ class ArFx {
     );
   }
 
+  // who's who, for the captions
+  who(i, cap) {
+    const s = this.st.seats[i];
+    return i === this.st.me ? (cap ? 'You' : 'you') : esc(s.name);
+  }
+  whose(i, cap) {
+    const n = this.st.seats[i].name;
+    return i === this.st.me ? (cap ? 'Your' : 'your') : `${esc(n)}${/s$/i.test(n) ? "'" : "'s"}`;
+  }
+  cardName(i, slot) {
+    const s = this.st.seats[i],
+      c = s.cards[slot != null ? slot : s.cur];
+    return `<b class="arcn" style="--c1:${EL[c.el].c1}">${esc(CARDS[c.id - 1].name)}</b>`;
+  }
+  sk(el) {
+    return `<b class="skn" style="--c1:${EL[el].c1}">${AR_SK[el][0]}</b>`;
+  }
+  // the sentence that explains a move
+  narrate(e) {
+    const A = e.a != null ? `${this.whose(e.a, true)} ${this.cardName(e.a)}` : '',
+      D = `${this.whose(e.d)} ${this.cardName(e.d, e.slot)}`;
+    const dmg = h =>
+      `<b class="dm">${h.dmg} damage</b>${h.adv > 1 ? ' (super effective!)' : h.adv < 1 ? ' (not very effective)' : ''}${h.grd ? ', halved by a guard' : ''}${h.abs ? `, ${h.abs} soaked up by a shield` : ''}`;
+    const ko = h => {
+      if (!h.ko) return '';
+      const nx =
+        h.nx != null
+          ? ` ${this.cardName(e.d, h.nx)} steps in.`
+          : ` ${this.who(e.d, true)} ${e.d === this.st.me ? 'are' : 'is'} out of cards!`;
+      return ` <b class="ko">Knocked out!</b>${nx}`;
+    };
+    switch (e.t) {
+      case 'grd':
+        return e.a === e.d
+          ? `${this.who(e.a, true)} ${e.a === this.st.me ? 'brace' : 'braces'} for impact and will take half damage this round.`
+          : `${this.who(e.a, true)} ${e.a === this.st.me ? 'guard' : 'guards'} ${this.who(e.d)}: ${this.whose(e.d)} card takes half damage this round.`;
+      case 'shield':
+        return `${A} casts ${this.sk('stone')}: ${this.who(e.d)} ${e.d === this.st.me ? 'get' : 'gets'} a shield that blocks <b>${e.v} damage</b> this round.`;
+      case 'heal':
+        return `${A} casts ${this.sk('tide')} and heals ${e.a === e.d ? 'itself' : this.whose(e.d) + ' ' + this.cardName(e.d)} for <b class="hl">${e.v}</b>.`;
+      case 'dot':
+        return `${D} ${e.both ? 'burns and suffers poison' : e.el === 'ember' ? 'burns' : 'suffers poison'}: <b class="dm">${e.dmg} damage</b>.${ko(e)}`;
+      case 'atk':
+        return `${A} attacks ${D}: ${dmg(e)}.${ko(e)}`;
+      default: {
+        const lead = `${A} casts ${this.sk(e.el)} on ${D}: `;
+        if (e.el === 'storm')
+          return `${lead}two lightning strikes, ${dmg(e)}${e.h2 ? ` and <b class="dm">${e.h2.dmg} damage</b>` : ''}.${ko(e.h2 && e.h2.ko ? e.h2 : e)}`;
+        if (e.el === 'void') return `${lead}${dmg(e)}, straight through any guard or shield.${ko(e)}`;
+        if (e.el === 'ember') return `${lead}${dmg(e)}.${e.ko ? ko(e) : ' It will burn for 2 rounds.'}`;
+        if (e.el === 'grove') return `${lead}${dmg(e)}.${e.ko ? ko(e) : ' It is poisoned for 3 rounds.'}`;
+        return `${lead}${dmg(e)}.${ko(e)}`;
+      }
+    }
+  }
+  say(html, intro) {
+    const c = $('.arcap');
+    if (c) {
+      c.innerHTML = `<span>${html}</span>${AR.skip ? '' : '<button class="arskip" data-a="arskip">Skip ▸▸</button>'}`;
+      c.classList.toggle('intro', !!intro);
+      c.animate(
+        [
+          { opacity: 0, transform: 'translateY(6px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 260 },
+      );
+    }
+  }
+  mark(a, d, on) {
+    if (a != null && this.seat(a)) this.seat(a).classList.toggle('acting', on);
+    if (d != null && d !== a && this.seat(d)) this.seat(d).classList.toggle('targeted', on);
+  }
   async event(e, before, after) {
     this.st = this.st || JSON.parse(JSON.stringify(before));
     if (!this.seat(e.d) && e.a != null && !this.seat(e.a)) return;
+    // explain the move before it plays, and keep it in the round's log
+    const txt = this.narrate(e);
+    this.say(txt);
+    AR.log.push(txt);
+    const li = document.createElement('li');
+    li.innerHTML = txt;
+    const ul = $('.arlog ul');
+    if (ul) {
+      ul.appendChild(li);
+      $('.arlog').hidden = false;
+    }
+    this.mark(e.a, e.d, true);
+    await pause(500);
     const fn = {
       grd: () => this.guard(e),
       shield: () => this.stone(e),
@@ -681,7 +812,9 @@ class ArFx {
         ).call(this, e),
     }[e.t];
     if (fn) await fn();
-    await wait(140);
+    // a moment to read before the next move
+    await pause(AR_READ);
+    this.mark(e.a, e.d, false);
   }
 
   // ---- Guard: a golden crest flies to the ally and settles over them

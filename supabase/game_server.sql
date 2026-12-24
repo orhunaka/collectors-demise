@@ -2456,7 +2456,7 @@ begin
   end loop;
   update game.arena_seats set cd = greatest(0, cd - 1), guard = null, shield = 0, act_k = null, act_t = null where match_id = p_m;
   update game.arena set log = ev, log_round = round, round = round + 1,
-         deadline = now() + make_interval(secs => 11 + least(8, 0.9 * jsonb_array_length(ev))) where id = p_m;
+         deadline = now() + make_interval(secs => 12 + least(75, 5.2 * jsonb_array_length(ev))) where id = p_m;
   select count(*) filter (where st.team = 0), count(*) filter (where st.team = 1),
          coalesce(sum(ac.hp::numeric / ac.mx) filter (where st.team = 0), 0), coalesce(sum(ac.hp::numeric / ac.mx) filter (where st.team = 1), 0)
     into v_alive0, v_alive1, v_hp0, v_hp1

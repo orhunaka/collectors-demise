@@ -277,6 +277,7 @@ const A = {
   arjoin: () => arJoin(),
   arcancel: () => arCall('cd_arena_cancel'),
   arsel: v => arSel(v),
+  arskip: () => arSkip(),
   artgt: v => arTarget(v),
   arpg: v => {
     AR.pg = Math.max(0, +v);
