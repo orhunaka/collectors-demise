@@ -836,8 +836,28 @@
   gap: 14px;
 }
 .frcard {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
+  min-width: 0;
+}
+.frtop > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.frinfo {
+  min-width: 0;
+}
+.frinfo .kv {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+}
+.frinfo .kv span:nth-child(odd) {
+  white-space: nowrap;
+}
+.frinfo .kv span:nth-child(even) {
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 .listin .frcard {
   animation: rise 0.4s both;
@@ -869,6 +889,7 @@
   font-weight: 800;
   color: var(--gold);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .frbody {
   display: grid;
@@ -904,6 +925,7 @@
   text-align: right;
 }
 .frfoot {
+  margin-top: auto;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2608,17 +2630,17 @@ button.danger {
   min-width: 22px;
   text-align: center;
 }
-.upd {
+.upbd {
   display: flex;
   gap: 5px;
   align-items: baseline;
   white-space: nowrap;
   font-weight: 700;
 }
-.upd.good b {
+.upbd.good b {
   color: var(--acc);
 }
-.upd.bad b {
+.upbd.bad b {
   color: #ff7a8a;
 }
 .row:has(.upq) {

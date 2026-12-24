@@ -260,7 +260,7 @@ async function upBatch() {
     .map(r => {
       const c = CARDS[r.id - 1],
         d = r.to - r.from;
-      return `<div class="row">${thumb(c)}<div><b>${c.name}</b><small>${r.tries} tr${r.tries === 1 ? 'y' : 'ies'} · ${r.ups} up · ${r.drops} down${r.stop ? ` · stopped: ${why[r.stop]}` : ''}</small></div><span class="upd ${d > 0 ? 'good' : d < 0 ? 'bad' : ''}">${r.from} → <b>${r.to}</b></span></div>`;
+      return `<div class="row">${thumb(c)}<div><b>${c.name}</b><small>${r.tries} tr${r.tries === 1 ? 'y' : 'ies'} · ${r.ups} up · ${r.drops} down${r.stop ? ` · stopped: ${why[r.stop]}` : ''}</small></div><span class="upbd ${d > 0 ? 'good' : d < 0 ? 'bad' : ''}">${r.from} → <b>${r.to}</b></span></div>`;
     })
     .join('')}</div><div class="ract"><button class="pri" data-a="close">Done</button></div></div>`);
 }
