@@ -150,6 +150,7 @@ const crDupes = () =>
     )
     .sort((a, b) => a.c.ri - b.c.ri || a.g - b.g);
 async function crSwitch() {
+  return; // switched off: no chance-for-coins games
   const p = CR.pick && crDupes().find(x => String(x.u) === String(CR.pick));
   if (!p) return toast('Pick a duplicate first');
   if (CR.coins < 100 || CR.coins > 10000) return toast('Add between 100 and 10,000 coins');
@@ -208,7 +209,7 @@ function vCreate() {
     );
   }
   const how = `<div class="panel crhow"><div><b>${d.sunday ? 'Sunday: results day' : 'This week'}</b><span class="mute">${d.sunday ? `New week starts in ${crCountdown(d.endsAt)}` : `Voting closes in ${crCountdown(d.endsAt)}`}</span></div>
-    <p class="mute">Upload an image and name it, and it becomes a card. Monday to Saturday, everyone can give thumbs up to the designs they like. On Sunday the design with the most thumbs up wins: its creator gets the <b>Weekly Creator</b> badge, and every player can try to win that card here with the Card Switcher. One design per player each week.</p></div>`;
+    <p class="mute">Upload an image and name it, and it becomes a card. Monday to Saturday, everyone can give thumbs up to the designs they like. On Sunday the design with the most thumbs up wins: its creator gets the <b>Weekly Creator</b> badge. One design per player each week.</p></div>`;
   let top = '';
   if (d.sunday) {
     const w = d.winner;
@@ -221,21 +222,7 @@ function vCreate() {
       top = `<div class="panel crwin"><div class="crwincard">${creatorCardHTML(w)}</div><div class="crwininfo"><div class="crcrown">🏆 This week's winner</div><h3>${esc(w.name)}</h3><p class="mute" style="margin:2px 0 12px">by <b>${esc(w.by)}</b> · 👍 ${w.votes}</p>${
         d.won
           ? `<div class="gfres win"><b>It's yours!</b><span>You won this week's creator card.</span></div>`
-          : `<p style="margin:0 0 8px">Trade in a duplicate plus coins for a chance to win this card. Rarer duplicates and more coins give a better chance.</p>
-            <label class="swlab" for="crcoins"><span>Coins</span><span class="mute" style="font-size:13px">100 to 10,000</span></label>
-            <input type="number" id="crcoins" data-cr="coins" min="100" max="10000" step="100" value="${CR.coins}">
-            <div class="crdupes">${
-              dupes.length
-                ? dupes
-                    .slice(0, 60)
-                    .map(
-                      x =>
-                        `<button class="swc ${String(CR.pick) === String(x.u) ? 'on' : ''}" data-a="crpick" data-v="${x.u}" title="${esc(x.c.name)}, grade ${x.g}">${cardHTML(x.c, x.g)}</button>`,
-                    )
-                    .join('')
-                : '<p class="mute">You need a duplicate card to play.</p>'
-            }</div>
-            <button class="gold cfgo" id="crgo" data-a="crswitch" ${p ? '' : 'disabled'}>${p ? `Try for ${fmt(CR.coins)} coins · ${(ch * 100).toFixed(1)}% chance` : 'Pick a duplicate'}</button>`
+          : `<p class="mute" style="margin:0">Congratulations to this week's creator!</p>`
       }</div></div>`;
     }
   } else if (!d.submitted) {

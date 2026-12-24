@@ -117,7 +117,7 @@ function badgesHTML() {
         // the Holo and Alt Art badges appear once variants can drop (Ascension 3)
         !(/^(holo|alt)\d$/.test(b[0]) && ascLevel() < 3) &&
         (ONLINE() || LOCAL_BADGES.includes(b[0])) &&
-        !(IN_APP() && BET_GAMES.includes(b[0])),
+        !BET_GAMES.includes(b[0]),
     );
   const when = id => new Date(got[id]).toLocaleDateString();
   const perfNote = () => 'Gives a big boost to your collection score. One of the rarest badges in the game.';

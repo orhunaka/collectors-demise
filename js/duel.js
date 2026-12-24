@@ -1,10 +1,10 @@
 // Dungeon & Minigames page: the Dungeon (which replaced Duels in v5.0) and the minigames, in tabs.
 'use strict';
 
-// The iPhone app leaves out the minigames that stake coins on chance (App Store rules on simulated gambling).
-// They stay on the website.
+// The minigames that stake coins on chance are switched off everywhere (no simulated gambling).
+// Their code stays so they could come back; take a key out of BET_GAMES to show it again.
 const BET_GAMES = ['switch', 'flip', 'gf', 'gd'];
-const gameShown = k => !(IN_APP() && BET_GAMES.includes(k));
+const gameShown = k => !BET_GAMES.includes(k);
 
 const GAME_TABS = [
   ['dg', 'Dungeon'],

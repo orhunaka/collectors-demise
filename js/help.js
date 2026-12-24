@@ -1,5 +1,5 @@
 // How to Play: a guide to every page, as a "start here" path plus one fold-out section per topic.
-// The iPhone app leaves out the betting minigames, so their sections are left out there too.
+// The betting minigames are switched off, so they are not explained here.
 'use strict';
 
 const HELP_ICON =
@@ -10,7 +10,6 @@ const menuIcon = v => (MENU.find(m => m[0] === v) || [])[2] || HELP_ICON;
 
 // [key, title, page to open (or null), one-line summary, points]
 function helpTopics() {
-  const web = !IN_APP();
   return [
     [
       'basics',
@@ -69,14 +68,6 @@ function helpTopics() {
       'Quick games on the Dungeon & Minigames page.',
       [
         '<b>Binder Maker</b>: file shuffled cards into a binder in the right order (set, then card number). Every binder earns coins and raises your Bindermaker level, which boosts your hourly income.',
-        ...(web
-          ? [
-              "<b>Card Switcher</b>: trade in a duplicate plus some coins for a chance at a card you're still missing from the same set.",
-              '<b>Coinflip</b>: bet on the Eye or the Skull. Call it right and your bet comes back doubled.',
-              '<b>Grim Fifty</b>: get closer to 50 than the dealer without going over, with a hand dealt from your own binder. A win pays 2×, exactly 50 pays 2.5×.',
-              '<b>Guess the Demise</b>: a card appears with its name hidden. Pick the right name from three in 10 seconds to double your bet. 20 rounds a day.',
-            ]
-          : []),
       ],
     ],
     [
@@ -139,7 +130,7 @@ function helpTopics() {
       'Design your own card each week.',
       [
         'Upload an image and give your card a name. From Monday to Saturday, everyone gives thumbs up to the designs they like.',
-        'On Sunday the most liked design wins: its creator gets the Weekly Creator badge, and everyone can try to win that card.',
+        'On Sunday the most liked design wins, and its creator gets the Weekly Creator badge.',
         "Creator cards don't count toward sets or your score; they're just for show.",
       ],
     ],
