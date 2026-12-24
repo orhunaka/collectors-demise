@@ -1629,7 +1629,7 @@ begin
 end $$;
 
 create or replace function game.chat_json(c game.chat, u uuid) returns jsonb language sql stable set search_path = '' as $$
-  select jsonb_build_object('id', c.id, 'name', p.name, 'asc', p.asc_level, 'me', c.user_id = u, 'body', c.body, 'hidden', c.hidden,
+  select jsonb_build_object('id', c.id, 'name', p.name, 'asc', p.asc_level, 'gm', game.is_admin(c.user_id), 'me', c.user_id = u, 'body', c.body, 'hidden', c.hidden,
                             'at', (extract(epoch from c.created_at) * 1000)::bigint)
     from game.players p where p.user_id = c.user_id $$;
 

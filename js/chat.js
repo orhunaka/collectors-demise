@@ -125,7 +125,7 @@ function chatLogHTML() {
   return list
     .map(
       m =>
-        `<div class="msg ${m.me ? 'mine' : ''} ${m.hidden ? 'hiddenmsg' : ''}"><div class="mhead"><b>${esc(clean(m.name))}</b>${m.asc ? ` <span class="ascmk">✦${m.asc}</span>` : ''}<span class="mute">${chatTime(m.at)}${m.hidden ? ' · hidden by reports' : ''}</span>${m.me ? '' : `<button class="mdel" data-a="chatmenu" data-v="${m.id}" title="Report or block" aria-label="Report or block">⋯</button>`}${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${esc(clean(m.body))}</div></div>`,
+        `<div class="msg ${m.me ? 'mine' : ''} ${m.hidden ? 'hiddenmsg' : ''}"><div class="mhead"><b>${esc(clean(m.name))}</b>${m.gm ? ' <span class="gmtag" title="Game Master">GM</span>' : ''}${m.asc ? ` <span class="ascmk">✦${m.asc}</span>` : ''}<span class="mute">${chatTime(m.at)}${m.hidden ? ' · hidden by reports' : ''}</span>${m.me ? '' : `<button class="mdel" data-a="chatmenu" data-v="${m.id}" title="Report or block" aria-label="Report or block">⋯</button>`}${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${esc(clean(m.body))}</div></div>`,
     )
     .join('');
 }
