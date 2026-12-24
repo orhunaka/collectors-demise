@@ -2613,7 +2613,8 @@ end $$;
 -- boss (+10% damage for everyone for a minute), Void pierces armour, Tide wakes exhausted cards, Stone wards the
 -- raid against the next Cataclysm. At 75/50/25% the boss changes element and is armoured for 45 seconds
 -- (half damage). Every few minutes a Cataclysm exhausts one card of every active raider for 2 minutes.
--- While this is a test, it is only open to admins and gives no rewards; the page shows what each raider would get.
+-- The daily boss is open to everyone from 21:00 to 22:00 Türkiye time and pays real rewards. Admins can also summon
+-- test bosses at any time, which only they can see and which pay nothing.
 create table if not exists game.wb (
   id bigserial primary key,
   test boolean not null default true,
@@ -2625,6 +2626,10 @@ create table if not exists game.wb (
   armor_until timestamptz, weak_until timestamptz, ward boolean not null default false,
   next_cata timestamptz not null, cata_every int not null default 300,
   final_by uuid, ended_at timestamptz);
+-- the daily boss (21:00-22:00 Türkiye time = 18:00-19:00 UTC); test bosses have no day
+alter table game.wb add column if not exists day date;
+alter table game.wb add column if not exists rewarded boolean not null default false;
+create unique index if not exists wb_day on game.wb (day) where not test;
 create table if not exists game.wb_players (
   wb_id bigint not null references game.wb (id) on delete cascade,
   user_id uuid not null references game.players (user_id) on delete cascade,
@@ -2657,6 +2662,59 @@ create or replace function game.wb_boss_name(p_el text) returns text language sq
                    when 'stone' then 'The Old Mountain' when 'storm' then 'Tempest Roc'
                    when 'grove' then 'The Rotwood Matriarch' else 'The Hollow Sovereign' end $$;
 
+-- The daily boss: 18:00-19:00 UTC (21:00-22:00 in Türkiye)
+create or replace function game.wb_start_at(d date) returns timestamptz language sql immutable set search_path = '' as $$
+  select (d::timestamp + interval '18 hours') at time zone 'UTC' $$;
+create or replace function game.wb_next() returns timestamptz language sql stable set search_path = '' as $$
+  select case when now() < game.wb_start_at((now() at time zone 'UTC')::date) then game.wb_start_at((now() at time zone 'UTC')::date)
+              else game.wb_start_at((now() at time zone 'UTC')::date + 1) end $$;
+
+-- Raise today's boss when the hour begins (the first player to look starts it)
+create or replace function game.wb_ensure() returns void language plpgsql set search_path = '' as $$
+declare d date := (now() at time zone 'UTC')::date; v_st timestamptz := game.wb_start_at((now() at time zone 'UTC')::date);
+  v_el text; v_hp int;
+begin
+  if now() < v_st or now() >= v_st + interval '1 hour' then return; end if;
+  if exists (select 1 from game.wb where not test and day = d) then return; end if;
+  perform pg_advisory_xact_lock(77002);
+  if exists (select 1 from game.wb where not test and day = d) then return; end if;
+  -- a different element each day; health grows with the number of players active this week
+  v_el := (array['ember','tide','grove','storm','stone','void'])[1 + (extract(doy from d)::int % 6)];
+  v_hp := greatest(120000, 20000 * (select count(*) from game.players where income_at > now() - interval '7 days'))::int;
+  insert into game.wb (test, day, name, el, hp, mx, started_at, ends_at, next_cata, cata_every)
+  values (false, d, game.wb_boss_name(v_el), v_el, v_hp, v_hp, v_st, v_st + interval '1 hour', now() + interval '5 minutes', 300);
+  insert into game.wb_feed (wb_id, kind, info) select id, 'start', name || ' rises! Every collector, to arms!' from game.wb where not test and day = d;
+end $$;
+
+-- Which boss a player sees: today's live boss, else (for admins) their test boss, else the last daily result
+create or replace function game.wb_pick(u uuid) returns bigint language sql stable set search_path = '' as $$
+  select coalesce(
+    (select id from game.wb where not test and status = 'live' order by id desc limit 1),
+    (select id from game.wb where test and game.is_admin(u) and (status = 'live' or ended_at > now() - interval '2 hours')
+      order by id desc limit 1),
+    (select id from game.wb where not test and ended_at > now() - interval '20 hours' order by id desc limit 1)) $$;
+
+-- Pay out a daily boss once it is over: coins and packs by chest, badges, and the Raider's Crest frame for the top 10
+create or replace function game.wb_finish(p_id bigint) returns void language plpgsql set search_path = '' as $$
+declare b game.wb; p record; r jsonb; v_key text; v_now jsonb := to_jsonb((extract(epoch from now()) * 1000)::bigint);
+begin
+  select * into b from game.wb where id = p_id for update;
+  if b.test or b.rewarded or b.status not in ('won', 'lost') then return; end if;
+  update game.wb set rewarded = true where id = p_id;
+  for p in select * from game.wb_players where wb_id = p_id and dmg > 0 loop
+    r := game.wb_reward(p_id, p.user_id);
+    -- packs are Elite packs of the newest set the player has unlocked
+    v_key := (array['elite', 'ecl_elite', 'req_elite'])[1 + (select max(s) from generate_series(0, 2) s where game.unlocked(p.user_id, s))];
+    update game.players set coins = coins + (r ->> 'coins')::int,
+           packs = jsonb_set(packs, array[v_key], to_jsonb(coalesce((packs ->> v_key)::int, 0) + (r ->> 'packs')::int)),
+           badges = badges || case when b.status = 'won' and not badges ? 'wb0' then jsonb_build_object('wb0', v_now) else '{}' end
+                           || case when b.final_by = p.user_id and not badges ? 'wb1' then jsonb_build_object('wb1', v_now) else '{}' end,
+           cos_own = case when (r ->> 'frame')::boolean and not 'fr3' = any(cos_own) then array_append(cos_own, 'fr3') else cos_own end
+     where user_id = p.user_id;
+    perform game.stat_add(p.user_id, 'wbr', 1);
+  end loop;
+end $$;
+
 -- Catch up on time: the end of the hour and any Cataclysms that are due
 create or replace function game.wb_tick(p_id bigint) returns void language plpgsql set search_path = '' as $$
 declare b game.wb; p record; v_slot int;
@@ -2684,6 +2742,7 @@ begin
   if now() >= b.ends_at then
     update game.wb set status = 'lost', ended_at = b.ends_at where id = p_id;
     insert into game.wb_feed (wb_id, at, kind, info) values (p_id, b.ends_at, 'lost', 'Time is up. The boss survives… this time.');
+    perform game.wb_finish(p_id);
   end if;
 end $$;
 
@@ -2707,8 +2766,9 @@ create or replace function game.wb_reward(p_id bigint, u uuid) returns jsonb lan
 create or replace function game.wb_view(u uuid) returns jsonb language plpgsql set search_path = '' as $$
 declare b game.wb; p game.wb_players; v_n int; v_next timestamptz; ms bigint := 1000;
 begin
-  select * into b from game.wb order by id desc limit 1;
-  if b.id is null then return jsonb_build_object('boss', null); end if;
+  select * into b from game.wb where id = game.wb_pick(u);
+  if b.id is null then return jsonb_build_object('boss', null, 'next', (extract(epoch from game.wb_next()) * ms)::bigint,
+    'now', (extract(epoch from now()) * ms)::bigint, 'admin', game.is_admin(u)); end if;
   select * into p from game.wb_players where wb_id = b.id and user_id = u;
   if p.user_id is not null then
     v_n := least(3, p.charges + floor(extract(epoch from now() - p.charge_at) / 20)::int);
@@ -2716,8 +2776,9 @@ begin
   end if;
   return jsonb_build_object(
     'now', (extract(epoch from now()) * ms)::bigint,
+    'next', (extract(epoch from game.wb_next()) * ms)::bigint, 'admin', game.is_admin(u),
     'boss', jsonb_build_object('id', b.id, 'name', b.name, 'el', b.el, 'hp', b.hp, 'mx', b.mx, 'status', b.status,
-      'phase', b.phase, 'test', b.test,
+      'phase', b.phase, 'test', b.test, 'paid', b.rewarded,
       'ends', (extract(epoch from b.ends_at) * ms)::bigint, 'started', (extract(epoch from b.started_at) * ms)::bigint,
       'armor', (extract(epoch from b.armor_until) * ms)::bigint, 'weak', (extract(epoch from b.weak_until) * ms)::bigint,
       'ward', b.ward, 'cata', (extract(epoch from b.next_cata) * ms)::bigint, 'cataEvery', b.cata_every,
@@ -2757,7 +2818,8 @@ begin
   v_el := case when p_el in ('ember','tide','grove','storm','stone','void') then p_el
                else (array['ember','tide','grove','storm','stone','void'])[1 + floor(random() * 6)::int] end;
   v_every := case when p_mins <= 15 then 120 else 300 end;
-  update game.wb set status = 'ended', ended_at = now() where status = 'live';
+  if exists (select 1 from game.wb where not test and status = 'live') then raise exception 'The daily World Boss is on right now.'; end if;
+  update game.wb set status = 'ended', ended_at = now() where status = 'live' and test;
   insert into game.wb (name, el, hp, mx, ends_at, next_cata, cata_every)
   values (game.wb_boss_name(v_el), v_el, p_hp, p_hp, now() + make_interval(mins => p_mins), now() + make_interval(secs => v_every), v_every);
   insert into game.wb_feed (wb_id, kind, info) select max(id), 'start', game.wb_boss_name(v_el) || ' rises!' from game.wb;
@@ -2768,17 +2830,19 @@ create or replace function public.cd_wb_end() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.wb_admin();
 begin
-  update game.wb set status = 'ended', ended_at = now() where status = 'live';
+  update game.wb set status = 'ended', ended_at = now() where status = 'live' and test;
   return game.wb_view(u);
 end $$;
 
 -- Join the raid (or change your squad) with 3 cards from your binder
 create or replace function public.cd_wb_join(p_cards int[]) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.wb_admin(); b game.wb; v_sq jsonb;
+declare u uuid := game.me(); b game.wb; v_sq jsonb;
 begin
-  select * into b from game.wb order by id desc limit 1;
+  perform game.wb_ensure();
+  select * into b from game.wb where id = game.wb_pick(u);
   if b.id is null or b.status <> 'live' then raise exception 'There is no boss to fight right now.'; end if;
+  if b.test and not game.is_admin(u) then raise exception 'There is no boss to fight right now.'; end if;
   if p_cards is null or cardinality(p_cards) <> 3 or (select count(distinct x) from unnest(p_cards) x) <> 3 then
     raise exception 'Pick 3 different cards for your raid squad.'; end if;
   select jsonb_agg(jsonb_build_object('id', k.id, 'g', g.g, 'el', k.element, 'r', k.rarity, 'pow', game.ar_pow(k.id, g.g)) order by x.o)
@@ -2796,14 +2860,15 @@ end $$;
 -- Strike with one of your 3 cards: an attack, or its element skill
 create or replace function public.cd_wb_strike(p_slot int, p_skill boolean) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.wb_admin(); b game.wb; p game.wb_players; c jsonb; v_n int; v_el text; v_pow int;
+declare u uuid := game.me(); b game.wb; p game.wb_players; c jsonb; v_n int; v_el text; v_pow int;
   v_adv numeric := 1; v_arm boolean; v_mult numeric; v_d1 int; v_d2 int := 0; v_total int; v_ph int; v_new_el text;
   v_info text; v_name text; v_woke int := 0; v_hit jsonb; v_id bigint;
 begin
-  select id into v_id from game.wb order by id desc limit 1;
+  v_id := game.wb_pick(u);
   if v_id is null then raise exception 'There is no boss to fight right now.'; end if;
   perform game.wb_tick(v_id);
   select * into b from game.wb where id = v_id for update;
+  if b.test and not game.is_admin(u) then raise exception 'There is no boss to fight right now.'; end if;
   if b.status <> 'live' then raise exception 'The fight is over.'; end if;
   select * into p from game.wb_players where wb_id = b.id and user_id = u for update;
   if p.user_id is null then raise exception 'Join the raid with a squad first.'; end if;
@@ -2873,6 +2938,7 @@ begin
   if b.hp = 0 then
     update game.wb set status = 'won', final_by = u, ended_at = now() where id = b.id;
     insert into game.wb_feed (wb_id, user_id, name, kind, info) values (b.id, u, v_name, 'won', 'lands the final blow!');
+    perform game.wb_finish(b.id);
   end if;
   v_hit := jsonb_build_object('slot', p_slot, 'skill', p_skill, 'el', v_el, 'd1', v_d1, 'd2', v_d2, 'adv', v_adv,
                               'armor', v_arm, 'woke', v_woke, 'phase', v_ph > b.phase and b.hp > 0, 'won', b.hp = 0);
@@ -2881,9 +2947,10 @@ end $$;
 
 create or replace function public.cd_wb_state() returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.wb_admin(); v_id bigint;
+declare u uuid := game.me(); v_id bigint;
 begin
-  select id into v_id from game.wb order by id desc limit 1;
+  perform game.wb_ensure();
+  v_id := game.wb_pick(u);
   if v_id is not null then perform game.wb_tick(v_id); end if;
   update game.wb_players set last_at = now() where wb_id = v_id and user_id = u and last_at < now() - interval '30 seconds';
   return game.wb_view(u);

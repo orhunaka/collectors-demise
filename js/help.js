@@ -62,6 +62,19 @@ function helpTopics() {
       ],
     ],
     [
+      'wb',
+      'World Boss',
+      'wb',
+      'Every day for one hour, all collectors fight one giant boss together. Needs an account.',
+      [
+        'The boss rises every day at 21:00 Türkiye time (the menu shows the time left, or LIVE). You have one hour to bring down its shared health bar together.',
+        'Join with any 3 cards. The element that beats the boss deals 1.5× damage. At 75%, 50% and 25% health the boss changes element and hardens its armour for 45 seconds.',
+        'You hold 3 strike charges and get one back every 20 seconds. Each card can use its element skill once a minute, and skills help the whole raid: Thornbind makes everyone hit harder, Bulwark blocks the next Cataclysm, Mending Wave wakes exhausted cards, Rift pierces armour.',
+        'Every 5 minutes a Cataclysm exhausts one card of every raider for 2 minutes.',
+        "When the hour ends, everyone who dealt damage earns a chest by damage: coins and Elite packs (fewer if the boss survives). Helping slay it earns the Boss Slayer badge, the killing blow earns Final Blow, and the top 10 unlock the Raider's Crest profile frame.",
+      ],
+    ],
+    [
       'mini',
       'Arena and minigames',
       'duel',

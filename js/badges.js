@@ -2,6 +2,7 @@
 'use strict';
 
 const BADGE_ICONS = {
+  crown: '<path d="M4 18h16M5 17l-1-9 5 4 3-6 3 6 5-4-1 9z"/>',
   arena: '<path d="M5 5l11 11M14 18l4-4M16 20l4-4"/><path d="M19 5L8 16M10 18l-4-4M8 20l-4-4"/>',
   laurel:
     '<path d="M12 21V11"/><path d="M12 12c-4 0-6-3-6-7 3 0 6 2 6 7zM12 12c4 0 6-3 6-7-3 0-6 2-6 7z"/><path d="M8 17c-2 0-4-1-5-4 2-1 4 0 5 4zM16 17c2 0 4-1 5-4-2-1-4 0-5 4z"/>',
@@ -59,6 +60,8 @@ const BADGES = [
   ['dgc0', 'Dungeon Conqueror', 'Cleared the Dungeon on Normal', '#ffb347', 'skull'],
   ['dgc1', 'Nightmare Slayer', 'Cleared the Dungeon on Nightmare', '#c18bff', 'skull'],
   ['bm', 'Binder Maker', 'Finished a binder in Binder Maker', '#5fd38e', 'bm'],
+  ['wb0', 'Boss Slayer', 'Helped slay a World Boss', '#ff5c5c', 'skull'],
+  ['wb1', 'Final Blow', 'Landed the killing blow on a World Boss', '#ffcf4a', 'crown'],
   ['ar0', 'Gladiator', 'Fought a match in the Demise Arena', '#ff5c5c', 'arena'],
   ['ar1', 'Arena Champion', 'Won 10 matches in the Demise Arena', '#ffcf4a', 'laurel'],
   ['upg', 'Forgemaster', 'Upgraded a card in the Grade Forge', '#ff9d3d', 'upg'],

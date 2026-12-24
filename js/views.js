@@ -20,6 +20,11 @@ const MENU = [
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 14l3 3-3 3-3-3zM17 14l-3 3 3 3 3-3z"/></svg>',
   ],
   [
+    'wb',
+    'World Boss',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9L4 3l5 4M18 9l2-6-5 4"/><path d="M12 5c-4 0-7 3-7 7 0 3 2 6 4 7h6c2-1 4-4 4-7 0-4-3-7-7-7z"/><path d="M9 12l2 1M15 12l-2 1M10 16h4"/></svg>',
+  ],
+  [
     'quests',
     'Quests',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
@@ -139,11 +144,16 @@ function header() {
     friends: ONLINE() ? (S.friendReqs || 0) + (S.tradeReqs || 0) : 0,
     asc: ascReady() && ascOffer().length ? '✦' : 0,
     chat: ONLINE() ? chatUnread() : 0,
+    wb: ONLINE() ? wbBadge() : 0,
   };
   // only redraw the menu when it changed, so its slide-in animation doesn't replay every minute
   const menu = menuHTML(bd);
   if (header.menu !== menu) $('#dpanel').innerHTML = header.menu = menu;
-  $('.mdot').classList.toggle('hide', !Object.values(bd).some(Boolean));
+  // the World Boss countdown is informational: only a live boss lights the menu dot
+  $('.mdot').classList.toggle(
+    'hide',
+    !Object.entries(bd).some(([k, x]) => x && (k !== 'wb' || x === 'LIVE')),
+  );
 }
 
 // Phones get a dropdown in place of a row of tabs (opts: [value, label])
@@ -523,6 +533,7 @@ function render(anim) {
       profile: vProfile,
       settings: vSettings,
       help: vHelp,
+      wb: vWB,
       lb: vLb,
       friends: vFriends,
       chat: vChat,

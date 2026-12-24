@@ -326,6 +326,32 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '5.5',
+    date: '2026-12-24',
+    title: 'World Boss',
+    intro: 'Every day, one boss for everyone.',
+    groups: [
+      [
+        'The raid',
+        [
+          'A new World Boss page in the menu. Every day at 21:00 Türkiye time a giant boss rises, and every collector fights it together for one hour.',
+          'The menu shows how long until the next boss, and LIVE while it is up.',
+          'Join with any 3 cards, strike with 3 charges that refill every 20 seconds, and use element skills that help the whole raid.',
+          'The boss changes element at 75%, 50% and 25% and hardens its armour; Cataclysms exhaust your cards unless the raid is warded.',
+          'A live feed of every hit and a damage board for the whole server.',
+        ],
+      ],
+      [
+        'Rewards',
+        [
+          'Chests by damage: coins and Elite packs of your newest set.',
+          'Two new badges: Boss Slayer and Final Blow.',
+          "A new profile frame, the Raider's Crest, for the top 10 of a slain boss.",
+        ],
+      ],
+    ],
+  },
+  {
     v: '5.4',
     date: '2026-12-24',
     title: 'Demise Arena',

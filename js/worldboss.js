@@ -1,5 +1,5 @@
-// World Boss (test room): everyone in the raid fights one boss with a shared health bar.
-// Only admins can open it while it is a test; the tab appears for them alone.
+// World Boss (v5.5): every day from 21:00 to 22:00 Türkiye time, everyone fights one boss with a shared health bar.
+// Admins can also summon test bosses at any time, which only they see and which pay nothing.
 'use strict';
 
 const WB_HP = [10000, 25000, 60000, 150000, 500000];
@@ -13,8 +13,7 @@ const WB_SK = {
   void: 'Rift: pierces the boss armour',
 };
 let WB = {
-  ok: false,
-  probed: false,
+  toastDay: '',
   v: null,
   pick: [],
   pg: 0,
@@ -29,19 +28,30 @@ let WB = {
 const BEATS_F = el => BEATS[el];
 const wbNow = () => Date.now() + WB.off;
 const wbLeft = ms => Math.max(0, Math.ceil((ms - wbNow()) / 1000));
-const wbClock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const wbClock = s =>
+  s >= 3600
+    ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+    : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+// the daily hour, from the clock alone: 18:00-19:00 UTC
+const wbStartToday = () => {
+  const d = new Date();
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 18);
+};
+const wbNext = () => {
+  const t = wbStartToday();
+  return Date.now() < t + 3600e3 ? t : t + 86400e3;
+};
+const wbHourLive = () => Date.now() >= wbStartToday() && Date.now() < wbStartToday() + 3600e3;
+const wbLocalTime = ms => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+// the menu shows LIVE during the hour, otherwise how long until it starts
+function wbBadge() {
+  const b = WB.v && WB.v.boss;
+  if (wbHourLive()) return b && !b.test && b.status !== 'live' && b.started >= wbStartToday() ? 0 : 'LIVE';
+  const m = Math.ceil((wbNext() - Date.now()) / 60000);
+  return m <= 60 ? `${m}m` : `${Math.round(m / 60)}h`;
+}
 const wbLive = () => WB.v && WB.v.boss && WB.v.boss.status === 'live';
 
-// find out once whether this account may open the test room
-async function wbProbe() {
-  if (WB.probed || !ONLINE() || !S) return;
-  WB.probed = true;
-  const { data, error } = await CLOUD.sb.rpc('cd_wb_state');
-  if (error) return;
-  WB.ok = true;
-  wbApply(data);
-  if (view === 'duel') render();
-}
 async function wbCall(fn, args) {
   if (WB.busy) return null;
   WB.busy = true;
@@ -57,12 +67,20 @@ async function wbCall(fn, args) {
   if (data) wbApply(data, true);
   return data;
 }
-const wbOn = () => view === 'duel' && SW.tab === 'wb';
+const wbOn = () => view === 'wb';
 setInterval(() => {
-  if (!WB.probed) return wbProbe();
-  if (WB.ok && wbOn() && !WB.busy && !document.hidden)
+  if (!ONLINE() || !S) return;
+  if (wbOn() && !WB.busy && !document.hidden)
     CLOUD.sb.rpc('cd_wb_state').then(({ data, error }) => !error && wbApply(data));
+  // a nudge when the hour begins
+  const day = new Date().toISOString().slice(0, 10);
+  if (wbHourLive() && WB.toastDay !== day && Date.now() - wbStartToday() < 5 * 60e3) {
+    WB.toastDay = day;
+    toast('☠ The World Boss has risen! Open World Boss in the menu to fight.');
+    header();
+  }
 }, 2000);
+setInterval(() => ONLINE() && S && header(), 60e3);
 
 function wbApply(v, mine) {
   if (!v) return;
@@ -73,7 +91,15 @@ function wbApply(v, mine) {
   const fresh = (v.feed || []).filter(f => f.id > WB.lastFeed).reverse();
   if (p && $('.wbstage') && !mine) fresh.forEach((f, i) => setTimeout(() => wbOther(f), i * 350));
   if (v.feed && v.feed.length) WB.lastFeed = v.feed[0].id;
-  const key = v.boss ? `${v.boss.id}|${v.boss.status}|${!!v.me}|${v.boss.phase}` : 'none';
+  const key = v.boss ? `${v.boss.id}|${v.boss.status}|${!!v.me}|${v.boss.phase}|${v.boss.paid}` : 'none';
+  // a finished daily boss pays out on the server: bring the coins and packs in
+  if (
+    v.boss &&
+    v.boss.paid &&
+    !(p && p.boss && p.boss.paid && p.boss.id === v.boss.id) &&
+    typeof refresh === 'function'
+  )
+    refresh();
   if (!wbOn()) return;
   if (key !== WB.key || !$('.wbstage')) {
     WB.key = key;
@@ -82,16 +108,23 @@ function wbApply(v, mine) {
 }
 
 // ---------- the page ----------
+function vWB() {
+  return `<div class="vh"><h2>World Boss</h2><span class="mute">Every day at ${wbLocalTime(wbNext())} your time</span></div>${wbHTML()}`;
+}
 function wbHTML() {
-  if (!WB.ok) return `<div class="panel mute">The World Boss is not open yet.</div>`;
+  if (!ONLINE())
+    return `<div class="panel lock"><h3>The World Boss needs an account</h3><p class="mute" style="margin:0">Every day, all collectors fight one giant boss together. Play at collectorsdemise.com with an account to join the raid.</p></div>`;
   const v = WB.v;
-  if (!v) return `<div class="panel mute">Loading…</div>`;
+  if (!v) {
+    if (!WB.busy) setTimeout(() => wbCall('cd_wb_state'), 0);
+    return `<div class="panel mute">Loading…</div>`;
+  }
   const b = v.boss;
-  if (!b || b.status !== 'live') return wbSummonHTML(v);
+  if (!b || b.status !== 'live') return wbWaitHTML(v);
   return `<div class="wbwrap">
     ${wbStageHTML(v)}
     ${v.me ? wbSquadHTML(v) : wbJoinHTML()}
-    <div class="panel wbtest"><span><b>Test room:</b> only you can see this. No rewards are given; the end screen shows what raiders would earn.</span><button data-a="wbend">End boss</button></div>
+    ${b.test ? `<div class="panel wbtest"><span><b>Test boss:</b> only you can see this one. No rewards are given; the end screen shows what raiders would earn.</span><button data-a="wbend">End boss</button></div>` : ''}
     <div class="wbcols"><div class="panel"><h3>Live feed</h3><ul class="wbfeed" id="wbfeed">${wbFeedHTML(v)}</ul></div>
     <div class="panel"><h3>Top damage</h3><ol class="wbtop" id="wbtop">${wbTopHTML(v)}</ol></div></div>
     <div class="arfx" aria-hidden="true"></div>
@@ -207,28 +240,41 @@ const wbTopHTML = v =>
         .join('')
     : '<li class="mute">No damage yet. Be the first!</li>';
 
-function wbSummonHTML(v) {
-  const b = v.boss,
-    f = WB.form;
-  let last = '';
-  if (b && b.status !== 'live') {
-    const won = b.status === 'won',
-      r = v.me && v.me.reward;
-    last = `<div class="arres ${won ? 'win' : 'loss'}"><div class="arrestitle">${won ? 'Boss slain' : b.status === 'lost' ? 'The boss survived' : 'Boss ended'}</div>
-      <p class="mute">${esc(b.name)}${won && b.finalBy ? ` · final blow by <b>${esc(b.finalBy)}</b>` : ''} · ${v.total} raider${v.total === 1 ? '' : 's'}</p>
-      ${r ? `<div class="kv" style="max-width:340px;margin:10px auto"><span>Your damage</span><span>${fmt(v.me.dmg)} (${r.share}%)</span><span>Rank</span><span>#${r.rank}</span><span>Chest</span><span>${r.tier}</span><span>Would earn</span><span>${fmt(r.coins)} coins${r.packs ? ` · ${r.packs} pack${r.packs === 1 ? '' : 's'}` : ''}${r.frame ? ' · top 10 frame' : ''}</span></div><p class="mute" style="font-size:13px">Test room: nothing was given.</p>` : ''}
-      <ol class="wbtop" style="max-width:340px;margin:8px auto 0;text-align:left">${wbTopHTML(v)}</ol></div>`;
-  }
+function wbWaitHTML(v) {
+  const next = v.next || wbNext();
+  const soon = new Date(next).toDateString() === new Date().toDateString() ? 'Today' : 'Tomorrow';
+  return `<div class="wbwrap"><div class="panel wbwait"><div class="wbclockbig"><span class="mute">The next World Boss rises in</span><b data-until="${next}">${wbClock(wbLeft(next))}</b><small class="mute">${soon} at ${wbLocalTime(next)} your time · every day for one hour</small></div>
+    <ul class="wbhow">
+      <li><b>One boss, everyone together.</b> All collectors share one giant health bar. Slay it within the hour.</li>
+      <li><b>Bring 3 cards,</b> any you like. The element that beats the boss deals 1.5× damage, and the boss changes element at 75%, 50% and 25%.</li>
+      <li><b>3 strike charges,</b> one back every 20 seconds, so stay the whole hour. Element skills help the whole raid.</li>
+      <li><b>Cataclysms</b> exhaust one of your cards every 5 minutes, unless someone has warded the raid with Stone's Bulwark.</li>
+      <li><b>Rewards by damage:</b> coins and Elite packs from your chest, the Boss Slayer and Final Blow badges, and the Raider's Crest profile frame for the top 10.</li>
+    </ul></div>
+    ${wbResultHTML(v)}
+    ${v.admin ? wbSummonHTML() : ''}</div>`;
+}
+function wbResultHTML(v) {
+  const b = v.boss;
+  if (!b || b.status === 'live') return '';
+  const won = b.status === 'won',
+    r = v.me && v.me.reward;
+  return `<div class="arres ${won ? 'win' : 'loss'}"><div class="arrestitle">${won ? 'Boss slain' : b.status === 'lost' ? 'The boss survived' : 'Boss ended'}</div>
+    <p class="mute">${b.test ? 'Test boss · ' : ''}${esc(b.name)}${won && b.finalBy ? ` · final blow by <b>${esc(b.finalBy)}</b>` : ''} · ${v.total} raider${v.total === 1 ? '' : 's'}</p>
+    ${r ? `<div class="kv" style="max-width:340px;margin:10px auto"><span>Your damage</span><span>${fmt(v.me.dmg)} (${r.share}%)</span><span>Rank</span><span>#${r.rank}</span><span>Chest</span><span>${r.tier}</span><span>${b.test ? 'Would earn' : 'You earned'}</span><span>${fmt(r.coins)} coins${r.packs ? ` · ${r.packs} Elite pack${r.packs === 1 ? '' : 's'}` : ''}${r.frame ? " · Raider's Crest frame" : ''}</span></div><p class="mute" style="font-size:13px">${b.test ? 'Test boss: nothing was given.' : b.paid ? 'Your rewards are in your account.' : ''}</p>` : ''}
+    <ol class="wbtop" style="max-width:340px;margin:8px auto 0;text-align:left">${wbTopHTML(v)}</ol></div>`;
+}
+function wbSummonHTML() {
+  const f = WB.form;
   const opt = (arr, cur, fmtf) =>
     arr
       .map(x => `<option value="${x}" ${String(x) === String(cur) ? 'selected' : ''}>${fmtf(x)}</option>`)
       .join('');
-  return `<div class="wbwrap">${last}
-    <div class="panel"><h3>Summon a test boss</h3><p class="mute" style="margin:0 0 12px">Only you can see this room. Pick how long the fight lasts and how much health the boss has. Cataclysms come every 2 minutes in fights of 15 minutes or less, every 5 minutes in longer ones.</p>
+  return `<details class="panel wbadmin"><summary><b>Admin:</b> summon a test boss</summary><p class="mute" style="margin:10px 0 12px">Only you can see test bosses, and they pay nothing. Pick how long the fight lasts and how much health the boss has. Cataclysms come every 2 minutes in fights of 15 minutes or less, every 5 minutes in longer ones.</p>
     <div class="wbform"><label>Length<select data-wbf="mins">${opt(WB_MINS, f.mins, x => `${x} minutes`)}</select></label>
     <label>Health<select data-wbf="hp">${opt(WB_HP, f.hp, x => fmt(x))}</select></label>
     <label>Element<select data-wbf="el"><option value="">Random</option>${ELK.map(k => `<option value="${k}" ${f.el === k ? 'selected' : ''}>${EL[k].n}</option>`).join('')}</select></label></div>
-    <button class="gold" data-a="wbstart" style="margin-top:12px">☠ Summon the boss</button></div></div>`;
+    <button class="gold" data-a="wbstart" style="margin-top:12px">☠ Summon a test boss</button></details>`;
 }
 document.addEventListener('change', e => {
   const k = e.target.dataset && e.target.dataset.wbf;
@@ -260,7 +306,7 @@ setInterval(() => {
   if (!wbOn()) return;
   $$('[data-until]').forEach(el => {
     const s = wbLeft(+el.dataset.until);
-    el.textContent = el.closest('.wbclock, .wbexh, .wbchip.cata') ? wbClock(s) : `${s}s`;
+    el.textContent = el.closest('.wbclock, .wbexh, .wbchip.cata, .wbclockbig') ? wbClock(s) : `${s}s`;
   });
 }, 250);
 

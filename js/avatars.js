@@ -92,6 +92,18 @@ const FRAMES = [
     ${ring(24, 50.5, 55.5, (a, c, s, r1, r2, i) => (i % 6 ? `<path d="M${60 + c * r1} ${60 + s * r1}L${60 + c * r2} ${60 + s * r2}" stroke="#3fe0c0" stroke-width="1.4" opacity=".8"/>` : ''))}
     ${ring(4, 0, 53, (a, c, s, r1, r2) => `<path d="M${60 + c * r2} ${60 + s * r2 - 6}l5 6-5 6-5-6z" fill="#c18bff" stroke="#fff" stroke-width="1"/>`)}`,
   ],
+  // unlocked by the top 10 raiders of a slain World Boss
+  [
+    "Raider's Crest",
+    `<circle cx="60" cy="60" r="49" fill="none" stroke="#7a1424" stroke-width="7"/>
+    <circle cx="60" cy="60" r="49" fill="none" stroke="#ffcf4a" stroke-width="2.2" stroke-dasharray="6 4"/>
+    <circle cx="60" cy="60" r="55" fill="none" stroke="#ffcf4a" stroke-width="1.4" opacity=".8"/>
+    ${ring(8, 49, 57, (a, c, s, r1, r2, i) => (i % 2 ? `<path d="M${60 + c * r1} ${60 + s * r1}L${60 + c * r2} ${60 + s * r2}" stroke="#ffcf4a" stroke-width="2.4" stroke-linecap="round"/>` : ''))}
+    <path d="M44 6l32 0-4 9H48z" fill="#7a1424" stroke="#ffcf4a" stroke-width="1.4"/>
+    <path d="M52 3l-6 14M68 3l6 14" stroke="#e9e0cf" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="60" cy="9" r="4.5" fill="#e9e0cf"/><circle cx="58.4" cy="8.6" r="1" fill="#2a0d18"/><circle cx="61.6" cy="8.6" r="1" fill="#2a0d18"/>
+    <path d="M44 114l32 0-4-9H48z" fill="#7a1424" stroke="#ffcf4a" stroke-width="1.4"/>`,
+  ],
 ];
 
 const avOwned = i => i < AV_START || ((S && S.cosOwn) || []).includes('av' + i);

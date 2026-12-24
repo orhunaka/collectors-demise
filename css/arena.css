@@ -1522,3 +1522,69 @@ button.arf {
     line-height: 1.25;
   }
 }
+.wbwait {
+  text-align: center;
+  background: radial-gradient(70% 90% at 50% 0%, rgba(255, 92, 92, 0.16), transparent 70%), var(--pan);
+}
+.wbclockbig {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.wbclockbig b {
+  font:
+    900 clamp(40px, 10vw, 64px) Cinzel,
+    Georgia,
+    serif;
+  color: var(--gold);
+  text-shadow: 0 0 24px rgba(255, 207, 74, 0.45);
+  letter-spacing: 0.04em;
+}
+.wbhow {
+  text-align: left;
+  max-width: 560px;
+  margin: 0 auto;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 14.5px;
+}
+.wbhow li::marker {
+  color: var(--gold);
+}
+.wbadmin summary {
+  cursor: pointer;
+}
+.wbwait {
+  text-align: center;
+  background: radial-gradient(70% 90% at 50% 0%, rgba(255, 92, 92, 0.16), transparent 70%), var(--pan);
+}
+.wbclockbig {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.wbclockbig b {
+  font:
+    900 clamp(40px, 10vw, 64px) Cinzel,
+    Georgia,
+    serif;
+  color: var(--gold);
+  text-shadow: 0 0 24px rgba(255, 207, 74, 0.45);
+  letter-spacing: 0.04em;
+}
+.wbhow {
+  text-align: left;
+  max-width: 560px;
+  margin: 0 auto;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 14.5px;
+}
+.wbhow li::marker {
+  color: var(--gold);
+}
+.wbadmin summary {
+  cursor: pointer;
+}
