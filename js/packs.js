@@ -42,7 +42,7 @@ async function openPack(k) {
       render();
       return;
     }
-    pulls = res.pulls.map(p => ({ c: CARDS[p.id - 1], g: p.g, isNew: p.isNew, up: p.up }));
+    pulls = res.pulls.map(p => ({ c: CARDS[p.id - 1], g: p.g, isNew: p.isNew, up: p.up, v: p.v || 0 }));
     if (res.unlocked && res.unlocked.length)
       setTimeout(() => {
         const si = Math.max(
@@ -83,9 +83,10 @@ function openLocal(k) {
     if (P.guar && i === P.k - 1 && r < P.guar && !pulls.some(p => p.c.ri >= P.guar)) r = P.guar;
     const c = pick(pool(r)),
       g = grain(roll(P.gem * (1 + 0.25 * perkLv('gem')))),
-      pb = best(c.id);
-    (S.cards[c.id] = S.cards[c.id] || []).push({ u: ++S.uid, g });
-    const p = { c, g, isNew: pb == null, up: pb != null && g > pb };
+      pb = best(c.id),
+      v = rollVariant(c);
+    (S.cards[c.id] = S.cards[c.id] || []).push({ u: ++S.uid, g, v });
+    const p = { c, g, v, isNew: pb == null, up: pb != null && g > pb };
     pulls.push(p);
     qev('pull', p);
     S.stats.pulled++;
@@ -116,7 +117,7 @@ async function buyOpen(k) {
       render();
       return;
     }
-    pulls = res.pulls.map(p => ({ c: CARDS[p.id - 1], g: p.g, isNew: p.isNew, up: p.up }));
+    pulls = res.pulls.map(p => ({ c: CARDS[p.id - 1], g: p.g, isNew: p.isNew, up: p.up, v: p.v || 0 }));
     const unl = [...new Set(res.unlocked || [])];
     if (unl.length)
       setTimeout(() => toast(`${unl.join(' and ')} unlocked! Check the Pack Shop for your free pack.`), 1600);
@@ -147,7 +148,7 @@ function bulkSummary(k, n, pulls, gain) {
   $('#mbox').innerHTML =
     `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal"><h2>${n} × ${P.n}</h2>
   <div class="bulkstats"><span><b>${pulls.length}</b> cards</span><span class="new"><b>${nw}</b> new</span><span class="up"><b>${up}</b> upgrade${up === 1 ? '' : 's'}</span><span><b>${dup}</b> duplicate${dup === 1 ? '' : 's'}</span><span class="bsc">Score <b>+${fmt(gain)}</b></span></div>
-  <div class="sumg bulkg">${pulls.map((p, i) => `<div class="sumc" style="--i:${Math.min(i, 24) * 0.4}">${cardHTML(p.c, p.g)}${tagHTML(p)}</div>`).join('')}</div>
+  <div class="sumg bulkg">${pulls.map((p, i) => `<div class="sumc" style="--i:${Math.min(i, 24) * 0.4}">${cardHTML(p.c, p.g, p.v)}${tagHTML(p)}</div>`).join('')}</div>
   <div class="ract">${S.coins >= P.price * BULK ? `<button class="gold" data-a="buyopen" data-v="${k}">Buy 10 &amp; Open again · ${fmt(P.price * BULK)}</button>` : ''}<button class="pri" data-a="close">Done</button></div></div>`;
   $('#mbox').scrollTop = 0;
   $('.bulkg').scrollTop = 0;
@@ -159,8 +160,20 @@ function bulkSummary(k, n, pulls, gain) {
   if (top >= 2 && first) setTimeout(() => burst(first, RAR[top].col, top >= 4 ? 30 : 16), 600);
 }
 
+// From Ascension 3, an Epic or better pull is a Holo 10% of the time and an Alt Art 4% (offline; the server does the same)
+const rollVariant = c => {
+  if (c.ri < 3 || ascLevel() < 3) return 0;
+  const x = Math.random();
+  return x < 0.04 ? 2 : x < 0.14 ? 1 : 0;
+};
 const tagHTML = p =>
-  p.isNew ? '<span class="tag new">New</span>' : p.up ? '<span class="tag up">Upgrade</span>' : '';
+  p.v
+    ? `<span class="tag ${p.v === 2 ? 'alt' : 'holo'}">${VAR[p.v]}</span>`
+    : p.isNew
+      ? '<span class="tag new">New</span>'
+      : p.up
+        ? '<span class="tag up">Upgrade</span>'
+        : '';
 let RV = null;
 function startReveal(k, pulls, gain) {
   const P = PACKS[k];
@@ -169,7 +182,7 @@ function startReveal(k, pulls, gain) {
   $('#mbox').classList.add('revealing');
   $('#mbox').innerHTML =
     `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal rv"><div class="rvh"><h2>${P.n}</h2><span class="pill" id="rvc"></span></div>
-  <div class="stack" id="stack">${pulls.map((p, i) => `<div class="sk" data-i="${i}"><div class="skin" style="--i:${pulls.length - 1 - i}"><div class="fi"><div class="fb ${p.c.ri >= 3 ? 'g' + p.c.ri : ''}">CD</div><div class="ff">${cardHTML(p.c, p.g)}${tagHTML(p)}</div></div></div></div>`).join('')}</div>
+  <div class="stack" id="stack">${pulls.map((p, i) => `<div class="sk" data-i="${i}"><div class="skin" style="--i:${pulls.length - 1 - i}"><div class="fi"><div class="fb ${p.c.ri >= 3 ? 'g' + p.c.ri : ''}">CD</div><div class="ff">${cardHTML(p.c, p.g, p.v)}${tagHTML(p)}</div></div></div></div>`).join('')}</div>
   <p class="hint" id="hint"><span>↑</span> <em>Swipe up for the next card</em></p>
   <div class="tray" id="tray" aria-label="Cards revealed so far"></div>
   <div class="ract"><button data-a="revall">Reveal all</button></div></div>`;
@@ -295,7 +308,7 @@ function packSummary() {
   $('#mbox').classList.remove('revealing', 'bulkbox');
   $('#mbox').innerHTML =
     `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal"><h2>${P.n}</h2><p class="mute" style="text-align:center;margin:6px 0 0">Collection score +${fmt(gain)} · ${nw} new · ${dup} duplicate${dup === 1 ? '' : 's'}</p>
-  <div class="sumg">${pulls.map((p, i) => `<div class="sumc" style="--i:${i}">${cardHTML(p.c, p.g)}${tagHTML(p)}</div>`).join('')}</div>
+  <div class="sumg">${pulls.map((p, i) => `<div class="sumc" style="--i:${i}">${cardHTML(p.c, p.g, p.v)}${tagHTML(p)}</div>`).join('')}</div>
   <div class="ract">${S.packs[k] > 0 ? `<button data-a="open" data-v="${k}">Open another (${S.packs[k]})</button>` : ''}<button class="pri" data-a="close">Done</button></div></div>`;
   const tb = pulls[pulls.length - 1].c.ri,
     last = $$('.sumc').pop();

@@ -83,16 +83,17 @@ const A = {
     $('.pager')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
   sellall: () => {
-    const d = dupes();
+    // Holo and Alt Art copies are only ever sold one by one
+    const d = dupes().filter(x => !x.x.v);
     if (d.length)
-      outAll('.row', async () => {
+      outAll('.row:not(.var)', async () => {
         await sell(d);
         MK.pg = 0;
         render();
       });
   },
   sellcu: async () => {
-    const d = dupes().filter(x => x.c.ri <= 1);
+    const d = dupes().filter(x => x.c.ri <= 1 && !x.x.v);
     if (d.length) {
       await sell(d);
       render();
@@ -413,6 +414,9 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.matches && e.target.matches('[data-crfile]')) crPickFile(e.target);
+  // the phone dropdowns that stand in for tab rows
+  const sel = e.target.dataset?.sel;
+  if (sel && A[sel]) A[sel](e.target.value, e.target);
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'frcode') {

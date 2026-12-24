@@ -42,7 +42,7 @@ function switcherHTML() {
         `<h4 class="swset">${g.st.n} <span class="mute">· ${missingIn(g.si).length} still missing</span></h4><div class="swgrid">${g.items
           .map(
             d =>
-              `<button class="swc ${String(d.x.u) === String(SW.sel) ? 'on' : ''}" data-a="swpick" data-v="${d.x.u}" aria-label="${esc(d.c.name)}, grade ${d.x.g}">${cardHTML(d.c, d.x.g)}</button>`,
+              `<button class="swc ${String(d.x.u) === String(SW.sel) ? 'on' : ''}" data-a="swpick" data-v="${d.x.u}" aria-label="${esc(d.c.name)}, grade ${d.x.g}">${cardHTML(d.c, d.x.g, d.x.v)}</button>`,
           )
           .join('')}</div>`,
     )
@@ -52,7 +52,7 @@ function switcherHTML() {
     coins = Math.max(SWITCH.min, Math.min(SW.coins, mx));
   SW.coins = coins;
   const enough = S.coins >= SWITCH.min;
-  const side = `<div class="panel swside"><div class="swbig">${cardHTML(c, sel.x.g)}</div>
+  const side = `<div class="panel swside"><div class="swbig">${cardHTML(c, sel.x.g, sel.x.v)}</div>
     <div class="swctl"><div class="mute">Trading in</div><b style="font-family:Cinzel,serif;font-size:20px">${c.name}</b><div class="mute" style="font-size:14px">${RAR[c.ri].n} · grade ${sel.x.g} · ${SETS[c.set].n}</div>
     <label class="swlab" for="swcoins"><span>Coins to add</span><b id="swcv">${fmt(coins)}</b></label>
     <input type="range" id="swcoins" data-sw="coins" min="${SWITCH.min}" max="${Math.max(SWITCH.min, mx)}" step="5" value="${coins}" ${enough ? '' : 'disabled'}>

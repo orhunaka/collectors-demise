@@ -165,3 +165,110 @@
 .s2 .cn {
   color: #f3d7dc;
 }
+
+/* ---------- Card variants (v5.2) ---------- */
+/* Holo: a rainbow foil over the whole card, with a moving glare and a sparkle texture */
+.card.vholo {
+  box-shadow:
+    0 0 0 2px #fff4,
+    0 0 18px #9af4ff66,
+    0 0 30px #ff9ad544;
+}
+.card.vholo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 20% 30%, #fff 0 0.6px, transparent 1.4px) 0 0 / 9% 7%,
+    radial-gradient(circle at 70% 60%, #fff 0 0.5px, transparent 1.2px) 0 0 / 13% 11%,
+    linear-gradient(
+      125deg,
+      #ff5ea8 0%,
+      #ffb347 14%,
+      #fff59a 28%,
+      #6effc4 42%,
+      #5ecbff 56%,
+      #b78cff 70%,
+      #ff5ea8 84%,
+      #ffb347 100%
+    );
+  background-size:
+    9% 7%,
+    13% 11%,
+    250% 250%;
+  mix-blend-mode: color-dodge;
+  opacity: 0.38;
+  animation: vholo 5s ease-in-out infinite alternate;
+}
+.card.vholo .cart::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, #ffffffaa 46%, transparent 60%);
+  background-size: 250% 100%;
+  mix-blend-mode: overlay;
+  animation: holo 3.2s linear infinite;
+}
+@keyframes vholo {
+  from {
+    background-position:
+      0 0,
+      0 0,
+      0% 50%;
+  }
+  to {
+    background-position:
+      4px 6px,
+      -6px 3px,
+      100% 50%;
+  }
+}
+.thumb.vholo {
+  box-shadow:
+    0 0 0 2px #9af4ff,
+    0 0 12px #ff9ad588;
+}
+/* Alt Art: the art panel becomes a sketchbook page */
+.card.valt .cart {
+  background: #efe6d2;
+  border-color: #cdbf9f;
+  box-shadow: inset 0 0 12px #8a7a5a55;
+}
+.card.valt .cart svg {
+  filter: none !important;
+}
+.card.valt .cart::after {
+  display: none;
+}
+.card.valt::before {
+  display: none;
+}
+.card.valt {
+  box-shadow:
+    0 0 0 2px #efe6d2aa,
+    0 0 16px #efe6d244;
+}
+.thumb.valt {
+  background: #efe6d2;
+  box-shadow: 0 0 0 2px #efe6d2;
+}
+.vtag {
+  font-weight: 900;
+  padding: 0 0.35em;
+  border-radius: 0.4em;
+  background: linear-gradient(90deg, #ff9ad5, #9af4ff, #fff59a);
+  color: #1a1225;
+}
+.valt .vtag {
+  background: #efe6d2;
+  color: #3b342c;
+}
+.vtag.alt {
+  background: #efe6d2;
+  color: #3b342c;
+}

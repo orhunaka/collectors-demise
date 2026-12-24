@@ -38,6 +38,8 @@ create table if not exists game.copies (
   grade      int  not null check (grade between 1 and 100),
   created_at timestamptz not null default now());
 create index if not exists copies_user_card on game.copies (user_id, card_id);
+-- Card variants (v5.2): 0 normal, 1 Holo, 2 Alt Art (sketchbook). Epic and better, from Ascension 3 on.
+alter table game.copies add column if not exists v smallint not null default 0;
 
 create table if not exists game.quests (
   user_id uuid not null references game.players (user_id) on delete cascade,
@@ -791,7 +793,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'income', game.income(u),
     'adsLeft', case when p.ads_day = current_date then greatest(0, 10 - p.ads_n) else 10 end,
     'cards', coalesce((select jsonb_object_agg(z.card_id::text, z.arr) from (
-        select card_id, jsonb_agg(jsonb_build_object('u', id, 'g', grade) order by id) arr
+        select card_id, jsonb_agg(jsonb_build_object('u', id, 'g', grade, 'v', v) order by id) arr
         from game.copies where user_id = u group by card_id) z), '{}'::jsonb),
     'quests', coalesce((select jsonb_agg(jsonb_build_object('id', q.qid, 'slot', q.slot, 't', q.t, 'n', q.n,
         'x', q.x, 'p', q.p, 'txt', q.txt, 'rw', q.rw) order by q.slot)
@@ -863,10 +865,17 @@ begin
   return jsonb_build_object('state', game.state(u), 'pack', v_key);
 end $$;
 
+create or replace function game.vmult(v int) returns int language sql immutable set search_path = '' as $$
+  select case v when 1 then 2 when 2 then 3 else 1 end $$;
+-- The variant of a new pull: from Ascension 3, an Epic or better card is a Holo 10% of the time and an Alt Art 4%
+create or replace function game.roll_variant(u uuid, r int) returns int language sql volatile set search_path = '' as $$
+  select case when r < 3 or (select asc_level from game.players where user_id = u) < 3 then 0
+              else (select case when x < 0.04 then 2 when x < 0.14 then 1 else 0 end from (select random() x) y) end $$;
+
 create or replace function public.cd_open_pack(p_pack text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; pk game.packs; i int; r int; v_card int; v_el text; g int;
-  v_prev int; v_new boolean; v_up boolean; v_pulls jsonb := '[]'; v_guar boolean := false; v_best jsonb; v_unl jsonb;
+  v_prev int; v_new boolean; v_up boolean; v_pulls jsonb := '[]'; v_guar boolean := false; v_best jsonb; v_unl jsonb; v_v int;
 begin
   pl := game.lock_player(u);
   select * into pk from game.packs where key = p_pack;
@@ -885,8 +894,9 @@ begin
     if g < 100 then g := least(99, g + 2 * game.perk(u, 'grain')); end if;
     select max(grade) into v_prev from game.copies where user_id = u and card_id = v_card;
     v_new := v_prev is null; v_up := v_prev is not null and g > v_prev;
-    insert into game.copies (user_id, card_id, grade) values (u, v_card, g);
-    v_pulls := v_pulls || jsonb_build_object('id', v_card, 'g', g, 'isNew', v_new, 'up', v_up);
+    v_v := game.roll_variant(u, r);
+    insert into game.copies (user_id, card_id, grade, v) values (u, v_card, g, v_v);
+    v_pulls := v_pulls || jsonb_build_object('id', v_card, 'g', g, 'isNew', v_new, 'up', v_up, 'v', v_v);
     perform game.qev(u, 'pull', jsonb_build_object('r', r, 'g', g, 'el', v_el, 'isNew', v_new, 'set', pk.set_idx));
     select stats -> 'best' into v_best from game.players where user_id = u;
     if v_best is null or jsonb_typeof(v_best) <> 'object'
@@ -946,9 +956,9 @@ begin
   with best as (
     select distinct on (card_id) id from game.copies where user_id = u order by card_id, grade desc, id asc),
   sel as (
-    select c.id, c.card_id, c.grade from game.copies c
+    select c.id, c.card_id, c.grade, c.v from game.copies c
      where c.user_id = u and c.id = any(p_ids) and c.id not in (select id from best))
-  select round(coalesce(sum(game.value(card_id, grade)), 0) * (1 + 0.2 * game.perk(u, 'sense')))::int, count(*)::int, array_agg(id)
+  select round(coalesce(sum(game.value(card_id, grade) * game.vmult(v)), 0) * (1 + 0.2 * game.perk(u, 'sense')))::int, count(*)::int, array_agg(id)
     into v_total, v_cnt, v_ids from sel;
   if v_cnt = 0 then raise exception 'There is nothing to sell. Your best copy of each card is always kept.'; end if;
   delete from game.copies where id = any(v_ids) and user_id = u;
@@ -1173,7 +1183,7 @@ create or replace function game.are_friends(x uuid, y uuid) returns boolean lang
 
 -- The copies as {u: copy id, id: card id, g: grade}, in the order given
 create or replace function game.copy_list(u uuid, p_ids bigint[]) returns jsonb language sql stable set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('u', c.id, 'id', c.card_id, 'g', c.grade) order by x.n), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('u', c.id, 'id', c.card_id, 'g', c.grade, 'v', c.v) order by x.n), '[]'::jsonb)
     from unnest(p_ids) with ordinality x(cid, n) join game.copies c on c.id = x.cid and c.user_id = u $$;
 
 create or replace function game.trade_json(t game.trades, u uuid) returns jsonb language sql stable set search_path = '' as $$
@@ -1295,7 +1305,7 @@ begin
   select user_id into v_other from game.players where friend_code = upper(coalesce(p_code, ''));
   if v_other is null or not game.are_friends(u, v_other) then raise exception 'You can only trade with friends.'; end if;
   return jsonb_build_object('name', (select name from game.players where user_id = v_other), 'code', upper(p_code),
-    'cards', coalesce((select jsonb_agg(jsonb_build_object('u', id, 'id', card_id, 'g', grade) order by card_id, grade desc, id)
+    'cards', coalesce((select jsonb_agg(jsonb_build_object('u', id, 'id', card_id, 'g', grade, 'v', v) order by card_id, grade desc, id)
                          from game.copies where user_id = v_other), '[]'::jsonb));
 end $$;
 
@@ -1694,8 +1704,8 @@ begin
   select * into b from game.copies where user_id = u and card_id = p_card order by grade desc, id asc limit 1;
   if not found then raise exception 'You do not own this card yet.'; end if;
   if b.grade >= 100 then raise exception 'This card is already Pristine 100.'; end if;
-  select * into d from game.copies where user_id = u and card_id = p_card and id <> b.id order by grade asc, id asc limit 1;
-  if not found then raise exception 'You need a duplicate of this card to upgrade it.'; end if;
+  select * into d from game.copies where user_id = u and card_id = p_card and id <> b.id and v = 0 order by grade asc, id asc limit 1;
+  if not found then raise exception 'You need a duplicate of this card to upgrade it (Holo and Alt Art copies are never used up).'; end if;
   v_cost := game.up_cost(p_card, b.grade);
   if pl.coins < v_cost then raise exception 'You need % coins for this upgrade.', v_cost; end if;
   delete from game.copies where id = d.id;

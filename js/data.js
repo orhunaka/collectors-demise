@@ -326,6 +326,28 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '5.2',
+    date: '2026-12-24',
+    title: 'Holo and Alt Art',
+    intro: 'Two new looks for your best cards, for collectors who have ascended three times.',
+    groups: [
+      [
+        'Card variants',
+        [
+          'From Ascension 3, any Epic, Legendary or Mythic you pull can come out as a Holo (a full rainbow foil) or an Alt Art (a sketchbook drawing).',
+          'Holo copies sell for 2× and Alt Art for 3×. Sell-all buttons and the Grade Forge never use them up.',
+          'Your binder shows off your fanciest version of each card.',
+        ],
+      ],
+      [
+        'On your phone',
+        [
+          'The Pack Shop and Dungeon & Minigames now use a dropdown to switch sets and games, instead of a row of buttons.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '5.1',
     date: '2026-12-23',
     title: 'Guess the Demise',

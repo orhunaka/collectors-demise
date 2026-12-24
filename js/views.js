@@ -145,8 +145,24 @@ function header() {
   $('.mdot').classList.toggle('hide', !Object.values(bd).some(Boolean));
 }
 
-const setTabs = (cur, act) =>
-  `<div class="tabs">${SETS.map((st, si) => `<button class="${si === cur ? 'on' : ''}" data-a="${act}" data-v="${si}">${unlocked(si) ? '' : '🔒 '}${st.n} · ${uniqIn(si)}/50</button>`).join('')}</div>`;
+// Phones get a dropdown in place of a row of tabs (opts: [value, label])
+const mobileSelect = (opts, cur, act, label) =>
+  `<label class="msel"><span class="sr">${label}</span><select data-sel="${act}" aria-label="${label}">${opts
+    .map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${l}</option>`)
+    .join('')}</select></label>`;
+const setTabs = (cur, act, mobile) => {
+  const label = si => `${unlocked(si) ? '' : '🔒 '}${SETS[si].n} · ${uniqIn(si)}/50`;
+  return `<div class="tabs ${mobile ? 'mhide' : ''}">${SETS.map((st, si) => `<button class="${si === cur ? 'on' : ''}" data-a="${act}" data-v="${si}">${label(si)}</button>`).join('')}</div>${
+    mobile
+      ? mobileSelect(
+          SETS.map((st, si) => [si, label(si)]),
+          cur,
+          act,
+          'Choose a set',
+        )
+      : ''
+  }`;
+};
 const lockHTML = si =>
   `<div class="panel lock"><svg viewBox="0 0 24 24" fill="none" stroke="#c18bff" stroke-width="1.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><h3>${SETS[si].n} is sealed</h3><p class="mute" style="max-width:32em;margin:0 auto 14px">Discover ${UNLOCK_AT} ${SETS[si - 1].n} cards to unlock it. You have ${uniqIn(si - 1)}. Its packs cost ${SETS[si].mult}× more, and its cards sell for ${SETS[si].mult}× more and count for more score.</p><div class="bar" style="max-width:360px;margin:auto"><i style="width:${Math.min(100, (uniqIn(si - 1) / UNLOCK_AT) * 100)}%"></i></div></div>`;
 
@@ -206,7 +222,7 @@ function vCol() {
         const n = copies(c.id).length,
           st = `style="--i:${Math.min(i, 40)}"`;
         return n
-          ? `<button class="slot" ${st} data-a="card" data-v="${c.id}" aria-label="${c.name}">${n > 1 ? `<span class="cnt">×${n}</span>` : ''}${cardHTML(c, best(c.id))}</button>`
+          ? `<button class="slot" ${st} data-a="card" data-v="${c.id}" aria-label="${c.name}">${n > 1 ? `<span class="cnt">×${n}</span>` : ''}${cardHTML(c, best(c.id), showCopy(c.id).v)}</button>`
           : `<button class="slot" ${st} data-a="miss" data-v="${c.id}" aria-label="Undiscovered card ${cno(c)}"><div class="miss r${c.r}"><span>${cno(c)}</span><small>${RAR[c.ri].n}</small></div></button>`;
       })
       .join('') || '<p class="mute">No cards match these filters.</p>'
@@ -237,7 +253,7 @@ function vPacks() {
   return `<div class="vh"><h2>Pack Shop</h2><span class="mute">Each new set costs ${SETS[1].mult}× the one before it.</span></div>
   <div class="panel free" id="free">${freeHTML()}</div>
   <p class="inote"><span class="coin"></span>Your binder earns <b>${fmt(incomeInfo().rate)} coins an hour</b>, even while you're away (up to ${hrs(+incomeInfo().capH)} hours). <button class="lnk" data-a="nav" data-v="profile">How it works</button></p>
-  ${setTabs(si, 'pset')}
+  ${setTabs(si, 'pset', true)}
   ${
     !unlocked(si)
       ? lockHTML(si)
@@ -271,24 +287,27 @@ function vQuests() {
 
 function vMarket() {
   const d = dupes(),
-    tot = d.reduce((s, x) => s + sellValue(x.c, x.x.g), 0),
+    bulk = d.filter(x => !x.x.v),
+    tot = bulk.reduce((s, x) => s + sellValue(x.c, x.x.g), 0),
     low = d.filter(x => x.c.ri <= 1),
     lt = low.reduce((s, x) => s + sellValue(x.c, x.x.g), 0),
     pg = mkPage(d.length);
   return `<div class="vh"><h2>Market</h2><span class="mute">Your best copy of each card is always kept.</span></div>
   <div class="panel sum"><div class="big">${d.length}<small> duplicates · ${fmt(tot)} coins</small></div>
-  <button data-a="sellcu" ${low.length ? '' : 'disabled'}>Sell Common & Uncommon (${fmt(lt)})</button><button class="gold" data-a="sellall" ${d.length ? '' : 'disabled'}>Sell all duplicates</button></div>
+  <button data-a="sellcu" ${low.length ? '' : 'disabled'}>Sell Common & Uncommon (${fmt(lt)})</button><button class="gold" data-a="sellall" ${bulk.length ? '' : 'disabled'}>Sell all duplicates</button></div>
   <p class="mute" style="font-size:14px;margin:0 0 12px">Price = rarity base × grade × set. Mint 90+ is worth 2.5×, Gem Mint 95+ 4×, a Pristine 100 12×. ${SETS.slice(
     1,
   )
     .map(st => `${st.n} cards sell for ${st.mult}×`)
-    .join(', ')}. If you pull a better copy, your old best becomes a duplicate.</p>
+    .join(
+      ', ',
+    )}. If you pull a better copy, your old best becomes a duplicate. Holo copies sell for 2× and Alt Art for 3×; the sell-all buttons never sell them.</p>
   ${pg.html}<div class="rows">${
     d
       .slice(pg.from, pg.to)
       .map(
         ({ c, x }, i) =>
-          `<div class="row" style="--i:${Math.min(i, 20)}">${thumb(c)}<div><b>${c.name}</b><small>${SETS[c.set].n} · ${RAR[c.ri].n} · Grade ${x.g} ${tier(x.g)}</small></div><span class="v"><span class="coin"></span>${fmt(sellValue(c, x.g))}</span><button data-a="sellc" data-v="${c.id}:${x.u}">Sell</button></div>`,
+          `<div class="row ${x.v ? 'var' : ''}" style="--i:${Math.min(i, 20)}">${thumb(c, x.v)}<div><b>${c.name}${x.v ? ` <span class="vtag ${x.v === 2 ? 'alt' : ''}">${VAR[x.v]}</span>` : ''}</b><small>${SETS[c.set].n} · ${RAR[c.ri].n} · Grade ${x.g} ${tier(x.g)}</small></div><span class="v"><span class="coin"></span>${fmt(sellValue(c, x.g, x.v))}</span><button data-a="sellc" data-v="${c.id}:${x.u}">Sell</button></div>`,
       )
       .join('') ||
     '<div class="panel mute">No duplicates yet. Open packs and extra copies will show up here.</div>'
@@ -523,12 +542,12 @@ function detail(id) {
     cs = sorted(id),
     E = EL[c.el],
     b = cs[0];
-  modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g)}</div></div><div><span class="mute">${SETS[c.set].n} ${cno(c)} · ${E.n} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
+  modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g, showCopy(id).v)}</div></div><div><span class="mute">${SETS[c.set].n} ${cno(c)} · ${E.n} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
   <div class="slab"><span>Grade ${b.g}</span><span>${tier(b.g)}</span></div>
   ${cs.length > 1 && b.g < 100 ? `<button class="upbtn" data-a="upfrom" data-v="${id}">Upgrade in the Grade Forge · ${Math.round(upOdds(b.g) * 100)}%</button>` : ''}
   <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span><span>Dungeon power</span><span>${RP[c.ri] + Math.round(b.g / 10)} + surge</span><span>Strong against</span><span>${EL[BEATS[c.el]].n}</span><span>Score contribution</span><span>${fmt(RAR[c.ri].pts * SETS[c.set].pts * (0.4 + (0.6 * b.g) / 100))}</span></div>
   <p class="flv">${c.fl}</p><b>Your copies (${cs.length})</b>
-  <div class="cps">${cs.map((x, i) => `<div class="cp"><span>Grade <b>${x.g}</b> · ${tier(x.g)}</span>${i === 0 ? '<span class="chip" style="min-height:30px">Kept in binder</span>' : `<button data-a="sellc" data-v="${id}:${x.u}">Sell · ${fmt(value(c, x.g))}</button>`}</div>`).join('')}</div></div></div>`);
+  <div class="cps">${cs.map((x, i) => `<div class="cp"><span>${x.v ? `<b class="vtag ${x.v === 2 ? 'alt' : ''}">${VAR[x.v]}</b> ` : ''}Grade <b>${x.g}</b> · ${tier(x.g)}</span>${i === 0 ? '<span class="chip" style="min-height:30px">Kept in binder</span>' : `<button data-a="sellc" data-v="${id}:${x.u}">Sell · ${fmt(sellValue(c, x.g, x.v))}</button>`}</div>`).join('')}</div></div></div>`);
   const t = $('.tilt');
   t.addEventListener('pointermove', e => {
     const r = t.getBoundingClientRect(),
@@ -548,7 +567,7 @@ async function sell(list) {
   let coins = 0;
   for (const { c, x } of list) {
     S.cards[c.id] = copies(c.id).filter(y => y.u !== x.u);
-    coins += sellValue(c, x.g);
+    coins += sellValue(c, x.g, x.v);
   }
   S.coins += coins;
   S.stats.sold += list.length;

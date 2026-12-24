@@ -6,23 +6,29 @@
 const BET_GAMES = ['switch', 'flip', 'gf', 'gd'];
 const gameShown = k => !(IN_APP() && BET_GAMES.includes(k));
 
+const GAME_TABS = [
+  ['dg', 'Dungeon'],
+  ['switch', 'Card Switcher'],
+  ['flip', 'Coinflip'],
+  ['bm', 'Binder Maker'],
+  ['gf', 'Grim Fifty'],
+  ['gd', 'Guess the Demise'],
+];
+
 function vDuel() {
   if (!gameShown(SW.tab)) SW.tab = 'dg';
   const tabs = `<div class="vh"><h2>Dungeon &amp; Minigames</h2><span class="mute">${S.stats.dgc ? `${fmt(S.stats.dgc)} clear${S.stats.dgc === 1 ? '' : 's'}` : ''}</span></div>
-  <div class="tabs" role="tablist">${[
-    ['dg', 'Dungeon'],
-    ['switch', 'Card Switcher'],
-    ['flip', 'Coinflip'],
-    ['bm', 'Binder Maker'],
-    ['gf', 'Grim Fifty'],
-    ['gd', 'Guess the Demise'],
-  ]
-    .filter(([k]) => gameShown(k))
+  <div class="tabs mhide" role="tablist">${GAME_TABS.filter(([k]) => gameShown(k))
     .map(
       ([k, l]) =>
         `<button role="tab" aria-selected="${SW.tab === k}" class="${SW.tab === k ? 'on' : ''}" data-a="mgtab" data-v="${k}">${l}</button>`,
     )
-    .join('')}</div>`;
+    .join('')}</div>${mobileSelect(
+    GAME_TABS.filter(([k]) => gameShown(k)),
+    SW.tab,
+    'mgtab',
+    'Choose a game',
+  )}`;
   if (SW.tab === 'switch') return tabs + switcherHTML();
   if (SW.tab === 'flip') return tabs + flipHTML();
   if (SW.tab === 'bm') return tabs + binderHTML();

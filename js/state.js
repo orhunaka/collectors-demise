@@ -25,6 +25,13 @@ const freeSet = () => {
 };
 const freePack = () => PK(freeSet(), 'basic');
 const sorted = id => [...copies(id)].sort((a, b) => b.g - a.g);
+// The copy to show off: an Alt Art first, then a Holo, then the best grade
+const showCopy = id => [...copies(id)].sort((a, b) => (b.v || 0) - (a.v || 0) || b.g - a.g)[0];
+// Duplicates the Grade Forge may use up: never the best copy, never a Holo or Alt Art
+const fodder = id =>
+  sorted(id)
+    .slice(1)
+    .filter(x => !x.v);
 function dupes() {
   const o = [];
   for (const c of CARDS)

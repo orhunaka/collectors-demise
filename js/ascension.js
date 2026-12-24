@@ -67,7 +67,9 @@ const luckOdds = odds => {
     t = o.reduce((a, b) => a + b, 0);
   return o.map(x => (x / t) * 100);
 };
-const sellValue = (c, g) => Math.round(value(c, g) * (1 + 0.2 * perkLv('sense')));
+// Holo copies sell for 2x, Alt Art for 3x
+const sellValue = (c, g, v) =>
+  Math.round(value(c, g) * (v === 1 ? 2 : v === 2 ? 3 : 1) * (1 + 0.2 * perkLv('sense')));
 
 const ascLevel = () => (S && S.asc) || 0;
 const ascReady = () => SETS.every((_, si) => uniqIn(si) >= setCards(si).length);

@@ -2366,3 +2366,13 @@ button.danger {
 .bdtester.reis .bdname {
   color: #ffcf4a;
 }
+
+/* Variant tags on revealed pulls */
+.tag.holo {
+  background: linear-gradient(90deg, #ff9ad5, #9af4ff, #fff59a);
+  color: #1a1225;
+}
+.tag.alt {
+  background: #efe6d2;
+  color: #3b342c;
+}

@@ -85,9 +85,46 @@ function art(c) {
   return (artCache[key] =
     `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${p}${d}<g transform="translate(50 52) rotate(${rot}) scale(${sc}) translate(-50 -52)"><path d="${sym}" fill="${E.c1}" fill-opacity=".92" fill-rule="evenodd" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="${sym}" fill="#fff" fill-rule="evenodd" opacity=".28" transform="translate(50 52) scale(.5) translate(-50 -48)"/></g></svg>`);
 }
-function cardHTML(c, g) {
-  const E = EL[c.el];
-  return `<div class="card r${c.r} s${c.set}" style="--c1:${E.c1};--c2:${E.c2}"><div class="ctop"><span class="cn">${c.name}</span><span class="cno">${cno(c)}</span></div><div class="cart">${art(c)}</div><div class="cbot"><span class="crr">${RAR[c.ri].n}</span>${g != null ? `<span class="cg ${gcls(g)}">${g}</span>` : ''}</div></div>`;
+// Alt Art (v5.2): the same card as a pencil sketch on paper, with a watercolour wash in its element colour
+const sketchCache = {};
+function artSketch(c) {
+  const key = c.id;
+  if (sketchCache[key]) return sketchCache[key];
+  let seed = c.id * 7919 + 17;
+  const s = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    E = EL[c.el],
+    sym = SYM[c.set][c.el],
+    j = n => ((s() - 0.5) * n).toFixed(2);
+  // the paper, with cross-hatching in the corners
+  let p = `<rect width="100" height="100" fill="#efe6d2"/><rect width="100" height="100" fill="url(#skh)" opacity=".55"/>`;
+  for (let i = 0; i < 26; i++) {
+    const x = s() * 100,
+      y = s() * 100,
+      l = 4 + s() * 10;
+    if (Math.hypot(x - 50, y - 52) < 30) continue;
+    p += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}l${l.toFixed(1)} ${(-l * 0.6).toFixed(1)}" stroke="#5b5348" stroke-width=".35" opacity=".45"/>`;
+  }
+  // loose rings, drawn twice like a quick pencil circle
+  for (let i = 0; i <= c.ri; i++) {
+    const r = 30 + i * 6;
+    p += `<ellipse cx="${50 + +j(1.5)}" cy="${52 + +j(1.5)}" rx="${(r + +j(2)).toFixed(1)}" ry="${(r + +j(2)).toFixed(1)}" fill="none" stroke="#4a443b" stroke-width=".45" opacity=".55" ${i % 2 ? 'stroke-dasharray="3 2"' : ''}/>`;
+  }
+  // watercolour wash, slightly off the lines
+  p += `<path d="${sym}" fill="${E.c1}" opacity=".32" transform="translate(${j(6)} ${j(6)}) translate(50 52) scale(1.06) translate(-50 -52)"/>`;
+  // the drawing: three wobbly passes over the symbol, then hatching inside it
+  for (let i = 0; i < 3; i++)
+    p += `<path d="${sym}" fill="none" stroke="#2f2a24" stroke-width="${(0.9 - i * 0.2).toFixed(2)}" stroke-linejoin="round" opacity="${(0.9 - i * 0.22).toFixed(2)}" fill-rule="evenodd" transform="translate(${j(1.8)} ${j(1.8)}) rotate(${j(2.4)} 50 52)"/>`;
+  p += `<path d="${sym}" fill="url(#skh2)" fill-rule="evenodd" opacity=".7"/>`;
+  // a little signature
+  p += `<path d="M72 90c2-3 4 2 6-1s3 2 5 0 2-2 4 0" fill="none" stroke="#3b342c" stroke-width=".6" opacity=".8"/>`;
+  return (sketchCache[key] =
+    `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><pattern id="skh" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0v3" stroke="#b9ad95" stroke-width=".35"/></pattern><pattern id="skh2" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(-50)"><path d="M0 0v2.2" stroke="#3b342c" stroke-width=".3"/></pattern></defs>${p}</svg>`);
 }
-const thumb = c =>
-  `<div class="thumb r${c.r}" style="--c1:${EL[c.el].c1};--c2:${EL[c.el].c2}">${art(c)}</div>`;
+// v: the copy's variant. 1 Holo (full-card rainbow foil), 2 Alt Art (sketchbook)
+const VAR = { 1: 'Holo', 2: 'Alt Art' };
+function cardHTML(c, g, v) {
+  const E = EL[c.el];
+  return `<div class="card r${c.r} s${c.set} ${v === 1 ? 'vholo' : v === 2 ? 'valt' : ''}" style="--c1:${E.c1};--c2:${E.c2}"><div class="ctop"><span class="cn">${c.name}</span><span class="cno">${cno(c)}</span></div><div class="cart">${v === 2 ? artSketch(c) : art(c)}</div><div class="cbot"><span class="crr">${v ? `<b class="vtag">${VAR[v]}</b> ` : ''}${RAR[c.ri].n}</span>${g != null ? `<span class="cg ${gcls(g)}">${g}</span>` : ''}</div></div>`;
+}
+const thumb = (c, v) =>
+  `<div class="thumb r${c.r} ${v === 1 ? 'vholo' : v === 2 ? 'valt' : ''}" style="--c1:${EL[c.el].c1};--c2:${EL[c.el].c2}">${v === 2 ? artSketch(c) : art(c)}</div>`;

@@ -106,7 +106,7 @@ function acceptTrade(id) {
 
 const miniCard = (x, tag, act) => {
   const c = tcard(x);
-  return `<${act ? `button class="trmini" data-a="${act[0]}" data-v="${act[1]}"` : 'div class="trmini"'} title="${esc(c.name)}, grade ${x.g}">${cardHTML(c, x.g)}${tag ? `<span class="trtag">${tag}</span>` : ''}</${act ? 'button' : 'div'}>`;
+  return `<${act ? `button class="trmini" data-a="${act[0]}" data-v="${act[1]}"` : 'div class="trmini"'} title="${esc(c.name)}, grade ${x.g}">${cardHTML(c, x.g, x.v)}${tag ? `<span class="trtag">${tag}</span>` : ''}</${act ? 'button' : 'div'}>`;
 };
 const coinChip = n => (n ? `<div class="trcoin"><span class="coin"></span>${fmt(n)}</div>` : '');
 const sideValue = xs => xs.reduce((s, x) => s + value(tcard(x), x.g), 0);
@@ -160,7 +160,7 @@ function tradeHTML() {
         .map(x => {
           const c = tcard(x);
           const tag = isGive ? (x.only ? 'Only copy' : x.best ? 'Best' : '') : x.have ? '' : 'New';
-          return `<button class="swc trpick ${picked.has(String(x.u)) ? 'on' : ''}" data-a="trpick" data-v="${x.u}" aria-label="${esc(c.name)}, grade ${x.g}">${cardHTML(c, x.g)}${tag ? `<span class="trtag ${tag === 'New' ? 'new' : ''}">${tag}</span>` : ''}</button>`;
+          return `<button class="swc trpick ${picked.has(String(x.u)) ? 'on' : ''}" data-a="trpick" data-v="${x.u}" aria-label="${esc(c.name)}, grade ${x.g}">${cardHTML(c, x.g, x.v)}${tag ? `<span class="trtag ${tag === 'New' ? 'new' : ''}">${tag}</span>` : ''}</button>`;
         })
         .join('')}</div>`
     : `<p class="mute" style="text-align:center;padding:20px 0">${t.only ? (isGive ? `No duplicates in ${SETS[t.set].n}. Untick "Duplicates only" to trade any card.` : `${esc(t.name)} has no ${SETS[t.set].n} cards you're missing.`) : `No ${SETS[t.set].n} cards.`}</p>`;
