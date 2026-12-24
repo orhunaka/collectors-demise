@@ -101,7 +101,7 @@ function wbApply(v, mine) {
   )
     refresh();
   if (!wbOn()) return;
-  if (key !== WB.key || !$('.wbstage')) {
+  if (key !== WB.key || !$('.wbwrap')) {
     WB.key = key;
     if (!WB.anim) render();
   } else wbPaint();
@@ -252,11 +252,11 @@ function wbWaitHTML(v) {
       <li><b>Rewards by damage:</b> coins and Elite packs from your chest, the Boss Slayer and Final Blow badges, and the Raider's Crest profile frame for the top 10.</li>
     </ul></div>
     ${wbResultHTML(v)}
-    ${v.admin ? wbSummonHTML() : ''}</div>`;
+    </div>`;
 }
 function wbResultHTML(v) {
   const b = v.boss;
-  if (!b || b.status === 'live') return '';
+  if (!b || b.status === 'live' || b.test) return '';
   const won = b.status === 'won',
     r = v.me && v.me.reward;
   return `<div class="arres ${won ? 'win' : 'loss'}"><div class="arrestitle">${won ? 'Boss slain' : b.status === 'lost' ? 'The boss survived' : 'Boss ended'}</div>
