@@ -68,8 +68,8 @@ const SETS = [
     },
   },
 ];
-// Ascension asks for every card of the first three sets; Zenith is a bonus set for now
-const ASC_SETS = 3;
+// Each Ascension asks for one more full set: the 1st needs Genesis, the 2nd Genesis and Eclipse, and so on
+const ascSets = lv => Math.min(lv + 1, SETS.length);
 // Each Ascension unlocks Holo and Alt Art for one more set: Ascension 1 Genesis, 2 Eclipse, 3 Requiem, 4 Zenith
 const varAsc = si => si + 1;
 // Element advantage, for single-element cards and Fusion cards alike (a Fusion card counts as both elements)
@@ -488,7 +488,10 @@ const UPDATES = [
       ],
       [
         'Ascension',
-        ['Zenith is a bonus set for now: Ascension still asks for every Genesis, Eclipse and Requiem card.'],
+        [
+          'Each Ascension now asks for one more complete set: the first needs only Genesis, the second Genesis and Eclipse, the third adds Requiem and the fourth Zenith.',
+          'Collecting more sets before you ascend still pays: every card adds to your score, and 20% of it is banked as Legacy.',
+        ],
       ],
     ],
   },

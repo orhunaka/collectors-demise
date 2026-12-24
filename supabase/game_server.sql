@@ -399,10 +399,13 @@ create or replace function game.asc_offer(u uuid) returns jsonb language sql sta
       from game.players p, unnest(array['gold','luck','grain','gem','forge','sense','head']) k
      where p.user_id = u and coalesce((p.perks ->> k)::int, 0) < game.perk_max(k)
      order by h limit 3) x $$;
--- Genesis, Eclipse and Requiem count; Zenith (v6.0) is a bonus set for now.
+-- Each Ascension asks for one more full set: the 1st needs Genesis, the 2nd Genesis and Eclipse, the 3rd adds
+-- Requiem, the 4th Zenith; from then on every set.
+create or replace function game.asc_sets(u uuid) returns int language sql stable set search_path = '' as $$
+  select least((select asc_level from game.players where user_id = u) + 1, game.set_count()) $$;
 create or replace function game.asc_ready(u uuid) returns boolean language sql stable set search_path = '' as $$
   select coalesce(bool_and(game.uniq_in(u, x.s) >= x.n), false)
-    from (select set_idx s, count(*) n from game.cards where set_idx < 3 group by set_idx) x $$;
+    from (select set_idx s, count(*) n from game.cards where set_idx < game.asc_sets(u) group by set_idx) x $$;
 -- Pack odds with Fortune's Favor: Rare and better weigh 20% more per level
 create or replace function game.luck_odds(odds float8[], l int) returns float8[] language sql immutable set search_path = '' as $$
   select array_agg(case when i >= 3 then o * (1 + 0.2 * l) else o end order by i)
@@ -1479,7 +1482,7 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; v_head int;
 begin
   pl := game.lock_player(u);
-  if not game.asc_ready(u) then raise exception 'Collect every card of every set to ascend.'; end if;
+  if not game.asc_ready(u) then raise exception 'Collect every card of the sets this Ascension asks for first.'; end if;
   if not game.asc_offer(u) ? p_perk then raise exception 'That perk is not on offer.'; end if;
   -- bank 20% of this run's score as legacy, before the level (and so the multiplier) goes up
   update game.players set legacy = legacy + round(0.2 * (game.player_score(u) - legacy))::int where user_id = u;

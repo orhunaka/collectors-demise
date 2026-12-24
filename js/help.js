@@ -126,7 +126,8 @@ function helpTopics() {
       'asc',
       'Start over, stronger, once you have every card.',
       [
-        "When you own every card of Genesis, Eclipse and Requiem, you can ascend (Zenith is a bonus set and doesn't count yet). Your cards, packs and coins reset; your badges, friends, stats and perks stay.",
+        'Each Ascension asks for one more complete set: your first needs only Genesis, the second Genesis and Eclipse, the third adds Requiem and the fourth Zenith. Your cards, packs and coins reset; your badges, friends, stats and perks stay.',
+        'It still pays to collect more before you ascend: every card adds to your score, and 20% of your score is banked forever as Legacy.',
         'Each time you ascend you pick one of three <b>perks</b> that last forever, like more coins an hour or better odds in packs.',
         'Each Ascension level adds 10% to your score, and 20% of your score is banked forever as <b>Legacy</b>.',
         'Every Ascension unlocks <b>Holo</b> and sketchbook <b>Alt Art</b> cards for one more set: Genesis at Ascension 1, Eclipse at 2, Requiem at 3 and Zenith at 4. In an unlocked set, Epic and better pulls can come out as a Holo or an Alt Art.',

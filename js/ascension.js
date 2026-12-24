@@ -72,7 +72,7 @@ const sellValue = (c, g, v) =>
   Math.round(value(c, g) * (v === 1 ? 2 : v === 2 ? 3 : 1) * (1 + 0.2 * perkLv('sense')));
 
 const ascLevel = () => (S && S.asc) || 0;
-const ascReady = () => SETS.slice(0, ASC_SETS).every((_, si) => uniqIn(si) >= setCards(si).length);
+const ascReady = () => SETS.slice(0, ascSets(ascLevel())).every((_, si) => uniqIn(si) >= setCards(si).length);
 // Offline: the three perks offered for the next Ascension, fixed for each level so they can't be re-rolled
 function ascOffer() {
   if (ONLINE()) return S.ascOffer || [];
@@ -154,7 +154,7 @@ function vAscend() {
     owned = PERKS.filter(p => perkLv(p[0])),
     head = perkLv('head') + (ASC.pick === 'head' ? 1 : 0);
   const done = ASC.done && Date.now() - ASC.done.at < 60000 ? ASC.done : null;
-  const prog = SETS.slice(0, ASC_SETS)
+  const prog = SETS.slice(0, ascSets(lv))
     .map((s, si) => {
       const n = uniqIn(si),
         t = setCards(si).length;
@@ -164,7 +164,7 @@ function vAscend() {
   return `<div class="vh"><h2>Ascension</h2><span class="mute">${lv ? `Ascended ${lv} time${lv === 1 ? '' : 's'}` : 'Start over, stronger'}</span></div>
   <div class="ascpg">
   ${done ? `<div class="panel ascdone"><div class="ascsigil">${perkIcon(done.k)}</div><div><h3>Ascension ${lv} complete</h3><p class="mute">${PERK[done.k][1]} is now level ${perkLv(done.k)}. Your binder is empty again; the hunt starts over.</p></div></div>` : ''}
-  <div class="panel aschead"><div class="ascbig">✦ ${lv}</div><div><b>Ascension level</b><p class="mute">Complete Genesis, Eclipse and Requiem to unlock Ascension (Zenith is a bonus set and doesn't count yet). You start again with an empty binder, and pick a perk that stays with you forever. Each Ascension level adds 10% to your collection score, and every time you ascend, 20% of your score is banked forever as Legacy.${ready ? ` Ascending now banks <b>★ ${fmt(Math.round(0.2 * (score() - legacy())))}</b>.` : ''}</p></div></div>
+  <div class="panel aschead"><div class="ascbig">✦ ${lv}</div><div><b>Ascension level</b><p class="mute">Each Ascension asks for one more complete set: Genesis for the first, then Genesis and Eclipse, then Requiem and Zenith too. Collecting the other sets first still pays, since every card adds to your score. You start again with an empty binder, and pick a perk that stays with you forever. Each Ascension level adds 10% to your collection score, and every time you ascend, 20% of your score is banked forever as Legacy.${ready ? ` Ascending now banks <b>★ ${fmt(Math.round(0.2 * (score() - legacy())))}</b>.` : ''}</p></div></div>
   <div class="panel"><h3 style="margin:0 0 12px;font-size:18px">${ready ? 'Ready to ascend' : 'Condition'}</h3>${prog}<p class="mute ascvar">Every Ascension also unlocks Holo and Alt Art for one more set: Genesis at Ascension 1, then Eclipse, Requiem and Zenith.${
     lv
       ? ` Unlocked so far: ${SETS.filter((_, i) => lv >= varAsc(i))
