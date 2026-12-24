@@ -197,69 +197,98 @@ const music = {
   },
   tick() {
     const c = SND.ctx,
-      e8 = 60 / 84 / 2;
+      e8 = 60 / 66 / 2;
     while (this.next < c.currentTime + 0.35) {
       this.play(this.step, this.next);
       this.next += e8;
       this.step = (this.step + 1) % 128;
     }
   },
-  // Gentle fantasy theme in A minor: Am-F-C-G, harp arpeggios, warm pads, a bell melody on the first 8 bars, then 8 bars of harp alone. ~46s loop.
+  // A slow pad that swells in and out under the whole bar
+  pad(m, t, len, vol, cut) {
+    const c = SND.ctx;
+    [
+      ['sawtooth', -6],
+      ['triangle', 5],
+    ].forEach(([ty, dt]) => {
+      const os = c.createOscillator(),
+        f = c.createBiquadFilter(),
+        g = c.createGain();
+      os.type = ty;
+      os.frequency.value = mf(m);
+      os.detune.value = dt;
+      f.type = 'lowpass';
+      f.frequency.value = cut;
+      f.Q.value = 0.4;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + len * 0.35);
+      g.gain.setValueAtTime(vol, t + len * 0.7);
+      g.gain.linearRampToValueAtTime(0, t + len * 1.08);
+      os.connect(f);
+      f.connect(g);
+      g.connect(this.g);
+      os.start(t);
+      os.stop(t + len * 1.1);
+    });
+  },
+  // Dark theme in D minor at 66 BPM: Dm-Bb-Gm-A, then Dm-Eb-Gm-A (the Phrygian Eb is the shadow).
+  // A low drone, dark swelling pads, a sparse plucked line, a haunting melody for 8 bars, and a distant bell
+  // that tolls every 4 bars. 16 bars, about a minute per loop.
   play(st, t) {
     const o = this.g,
-      c = SND.ctx,
       bar = st >> 3,
       b = st % 8,
+      len = (60 / 66 / 2) * 8,
       CH = [
-        [57, 60, 64, 45],
-        [57, 60, 65, 41],
-        [55, 60, 64, 48],
-        [55, 59, 62, 43],
-      ][bar % 4];
+        [50, 53, 57, 38],
+        [50, 53, 58, 34],
+        [50, 55, 58, 43],
+        [49, 52, 57, 33],
+        [50, 53, 57, 38],
+        [51, 55, 58, 39],
+        [50, 55, 58, 43],
+        [49, 52, 57, 33],
+      ][bar % 8];
     if (b === 0) {
-      CH.slice(0, 3).forEach((m, i) =>
-        [
-          ['sine', 0],
-          ['triangle', 7],
-        ].forEach(([ty, dt]) => {
-          const os = c.createOscillator(),
-            f = c.createBiquadFilter(),
-            g = c.createGain();
-          os.type = ty;
-          os.frequency.value = mf(m);
-          os.detune.value = dt;
-          f.type = 'lowpass';
-          f.frequency.value = 1300;
-          g.gain.setValueAtTime(0, t);
-          g.gain.linearRampToValueAtTime(0.022, t + 0.9);
-          g.gain.setValueAtTime(0.022, t + 2.4);
-          g.gain.linearRampToValueAtTime(0, t + 3.3);
-          os.connect(f);
-          f.connect(g);
-          g.connect(o);
-          os.start(t + i * 0.04);
-          os.stop(t + 3.4);
-        }),
-      );
-      tone({ t, m: CH[3], dur: 2.8, vol: 0.12, a: 0.06, out: o });
+      CH.slice(0, 3).forEach((m, i) => this.pad(m, t + i * 0.05, len, 0.016, 700));
+      // the drone: the root two octaves down, and the bass note of the chord
+      this.pad(38, t, len, 0.02, 260);
+      tone({ t, m: CH[3], dur: len * 0.9, vol: 0.13, a: 0.25, out: o });
+      // a distant bell every 4 bars
+      if (bar % 4 === 0) {
+        tone({ t: t + 0.02, m: 62, dur: 4.5, vol: 0.035, a: 0.002, out: o, wet: SND.mdly });
+        tone({ t: t + 0.02, m: 62 + 15, dur: 2.2, vol: 0.008, a: 0.002, out: o });
+        tone({ t: t + 0.02, m: 50, dur: 5, vol: 0.03, a: 0.002, out: o });
+      }
     }
-    const arp = [CH[3] + 12, CH[0], CH[1], CH[2], CH[0] + 12, CH[2], CH[1], CH[0]][b];
-    tone({ t, m: arp, dur: 1.1, vol: bar >= 8 ? 0.065 : 0.05, a: 0.004, out: o });
-    tone({ t, m: arp + 12, dur: 0.35, type: 'triangle', vol: 0.01, a: 0.003, out: o });
+    // a sparse, low plucked line on the beats
+    if (b % 2 === 0) {
+      const arp = [CH[3] + 12, CH[0], CH[2], CH[1]][b / 2];
+      tone({
+        t,
+        m: arp,
+        dur: 1.4,
+        type: 'triangle',
+        vol: bar >= 8 ? 0.04 : 0.03,
+        a: 0.006,
+        out: o,
+        wet: SND.mdly,
+      });
+    }
     const MEL = [
-      [76, 0, 0, 0, 72, 0, 74, 0],
-      [72, 0, 0, 0, 69, 0, 0, 0],
-      [67, 0, 72, 0, 76, 0, 0, 0],
-      [74, 0, 0, 0, 0, 0, 71, 0],
-      [76, 0, 0, 0, 79, 0, 76, 0],
-      [77, 0, 0, 0, 76, 0, 72, 0],
-      [76, 0, 0, 0, 74, 0, 72, 0],
-      [71, 0, 0, 0, 74, 0, 0, 0],
+      [69, 0, 0, 0, 0, 0, 65, 0],
+      [70, 0, 0, 0, 69, 0, 0, 0],
+      [67, 0, 0, 0, 65, 0, 62, 0],
+      [64, 0, 0, 0, 61, 0, 0, 0],
+      [62, 0, 0, 0, 65, 0, 69, 0],
+      [70, 0, 0, 0, 67, 0, 63, 0],
+      [62, 0, 0, 0, 58, 0, 0, 0],
+      [61, 0, 0, 0, 0, 0, 0, 0],
     ];
     const m = bar < 8 ? MEL[bar][b] : 0;
     if (m) {
-      tone({ t, m, dur: 1.7, vol: 0.07, a: 0.003, out: o, wet: SND.mdly });
-      tone({ t, m: m + 19, dur: 0.5, vol: 0.012, a: 0.002, out: o });
+      tone({ t, m, dur: 2.6, vol: 0.055, a: 0.08, out: o, wet: SND.mdly });
+      tone({ t, m: m - 12, dur: 2.2, type: 'triangle', vol: 0.012, a: 0.1, out: o });
     }
   },
 };
