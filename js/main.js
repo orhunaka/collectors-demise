@@ -128,6 +128,33 @@ const A = {
       toast('Reward: ' + rwTxt(q.rw));
     }, 400);
   },
+  claimall: async (v, b) => {
+    const done = S.quests.filter(q => q.p >= q.n);
+    if (done.length < 2 || BUSY) return;
+    $$('.q.done').forEach(el => el.classList.add('pop'));
+    burst(b, '#ffcf4a', 18);
+    const tot = {};
+    const add = rw => Object.keys(rw).forEach(k => (tot[k] = (tot[k] || 0) + rw[k]));
+    if (ONLINE()) {
+      b.disabled = true;
+      for (const slot of done.map(q => q.slot)) {
+        const res = await act('cd_claim_quest', { p_slot: slot, p_ad: false });
+        if (!res) break;
+        add(res.reward || {});
+      }
+      render();
+    } else {
+      await new Promise(r => setTimeout(r, 400));
+      for (const q of done) {
+        give(q.rw);
+        add(q.rw);
+        S.quests.splice(S.quests.indexOf(q), 1, newQuest());
+      }
+      save();
+      render();
+    }
+    if (Object.keys(tot).length) toast('Rewards: ' + rwTxt(tot));
+  },
   reroll: async (v, b) => {
     if (S.coins < REROLL) return;
     if (ONLINE()) {
@@ -232,6 +259,11 @@ const A = {
   blocked: () => blockedModal(),
   unblock: v => unblock(v),
   wfilter: (v, el) => setFilter(el.checked),
+  bdunowned: (v, el) => {
+    BD_UNOWNED = el.checked;
+    const p = el.closest('.badges');
+    if (p) p.outerHTML = badgesHTML();
+  },
   delacc: () => deleteAccount(),
   retryonline: () => {
     if (navigator.onLine) {

@@ -295,7 +295,9 @@ function vPacks() {
 }
 
 function vQuests() {
+  const ready = S.quests.filter(q => q.p >= q.n).length;
   return `<div class="vh"><h2>Quests</h2><span class="mute">Five active at all times. Claim one and a new one appears.</span></div>
+  ${ready > 1 ? `<div class="qall"><span><b>${ready} quests</b> ready to claim</span><button class="pri" data-a="claimall">Claim all</button></div>` : ''}
   <div class="ql">${S.quests
     .map((q, i) => {
       const d = q.p >= q.n;

@@ -104,6 +104,9 @@ function badgeIcon(id, size = 'm') {
   return `<span class="bdg ${size} ${SPECIAL.includes(id) ? 'holo ' + id : ''}" style="--bc:${col}" title="${esc(n)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BADGE_ICONS[ic]}</svg></span>`;
 }
 
+// The profile shows earned badges only, unless the "Unowned" switch is on (starts off)
+let BD_UNOWNED = false;
+
 // Profile panel: earned badges first (Gametester gets its own spotlight), then the ones still to earn
 function badgesHTML() {
   const got = S.badges || {},
@@ -127,12 +130,15 @@ function badgesHTML() {
     .join('');
   const item = (b, on) =>
     `<div class="bditem ${on ? '' : 'off'}">${badgeIcon(b[0])}<div><b>${b[1]}</b><span class="mute">${b[2]}${on ? ` · ${when(b[0])}` : ''}</span></div></div>`;
-  return `<div class="panel badges"><h3>Badges <span class="mute">${have.length} / ${have.length + left.length}</span></h3>
+  const own = have
+    .filter(b => !SPECIAL.includes(b[0]))
+    .map(b => item(b, true))
+    .join('');
+  const rest = BD_UNOWNED ? left.map(b => item(b, false)).join('') : '';
+  return `<div class="panel badges"><div class="bdhead"><h3>Badges <span class="mute">${have.length} / ${have.length + left.length}</span></h3>
+    <label class="sw"><span>Unowned</span><input type="checkbox" role="switch" data-a="bdunowned" ${BD_UNOWNED ? 'checked' : ''}><i aria-hidden="true"></i></label></div>
     ${spot}
-    <div class="bdlist">${have
-      .filter(b => !SPECIAL.includes(b[0]))
-      .map(b => item(b, true))
-      .join('')}${left.map(b => item(b, false)).join('')}</div></div>`;
+    ${own || rest ? `<div class="bdlist">${own}${rest}</div>` : `<p class="mute bdnone">${have.length ? 'Turn on Unowned to see the badges you can still earn.' : 'No badges yet. Turn on Unowned to see what you can earn.'}</p>`}</div>`;
 }
 
 // Small row of earned badges, for friend cards: one line, with "+N" for the ones that don't fit
