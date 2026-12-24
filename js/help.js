@@ -107,6 +107,7 @@ function helpTopics() {
       [
         "Each try costs coins and one duplicate of the same card (your lowest-grade copy). It's chance-based: the higher the grade, the lower the odds.",
         'A miss can sometimes lower the grade by a point or two, so decide how far to push.',
+        '<b>Batch forge</b>: use − and + on each card to choose how many tries it gets (up to its spare duplicates), then tap <b>Forge all</b> to run them in one go. A card stops early if it reaches 100 or runs out of duplicates, and everything stops if you run out of coins. Max all fills in every card at once.',
       ],
     ],
     [

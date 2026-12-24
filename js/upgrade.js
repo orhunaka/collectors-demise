@@ -11,7 +11,8 @@ const upGain = g => (g < 80 ? '+1 to +3' : g < 90 ? '+1 or +2' : '+1');
 const upLoss = g => (g < 90 ? '1 or 2' : '1');
 const upCost = (c, g) => Math.max(UPG.minCost, Math.round(value(c, g) * UPG.costPct));
 // sel: the card on the anvil. last: the result of the last try, shown until the next one.
-let UP = { sel: null, busy: false, last: null, pg: 0, per: 30 };
+// q: batch tries per card id
+let UP = { sel: null, busy: false, last: null, pg: 0, per: 30, q: {} };
 
 // Cards that can be upgraded: owned, best copy under 100, at least one duplicate
 const upCards = () =>
@@ -124,12 +125,13 @@ function vForge() {
   <p class="mute" style="font-size:14px;margin:0 0 12px">Each try costs coins and one duplicate of the same card (your lowest-grade copy is used; Holo and Alt Art copies never are). The higher the grade, the lower the chance, and a miss can lower the grade.</p>
   ${c ? upPanel(c) : ''}
   <h3 style="margin:18px 0 10px;font-size:18px">Cards you can upgrade <span class="mute">${list.length}</span></h3>
+  ${list.length ? batchBar() : ''}
   ${pg.html}<div class="rows">${
     list
       .slice(pg.from, pg.to)
       .map((x, i) => {
         const g = best(x.id);
-        return `<div class="row ${x.id === UP.sel ? 'on' : ''}" style="--i:${Math.min(i, 20)}">${thumb(x)}<div><b>${x.name}</b><small>${RAR[x.ri].n} · Grade ${g} · ${fodder(x.id).length} dup · ${Math.round(upOdds(g) * 100)}%</small></div><span class="v"><span class="coin"></span>${fmt(upCost(x, g))}</span><button data-a="upsel" data-v="${x.id}">${x.id === UP.sel ? 'Selected' : 'Select'}</button></div>`;
+        return `<div class="row ${x.id === UP.sel ? 'on' : ''}" style="--i:${Math.min(i, 20)}">${thumb(x)}<div><b>${x.name}</b><small>${RAR[x.ri].n} · Grade ${g} · ${fodder(x.id).length} dup · ${Math.round(upOdds(g) * 100)}%</small></div><span class="v"><span class="coin"></span>${fmt(upCost(x, g))}</span><div class="upq" aria-label="Tries in the batch"><button data-a="upqm" data-v="${x.id}" ${UP.q[x.id] ? '' : 'disabled'} aria-label="One try less">−</button><b>${UP.q[x.id] || 0}</b><button data-a="upqp" data-v="${x.id}" ${(UP.q[x.id] || 0) < fodder(x.id).length ? '' : 'disabled'} aria-label="One try more">+</button></div><button data-a="upsel" data-v="${x.id}">${x.id === UP.sel ? 'Selected' : 'Select'}</button></div>`;
       })
       .join('') ||
     '<div class="panel mute">No cards to upgrade yet. You need a duplicate of a card whose best copy is under 100.</div>'
@@ -146,4 +148,119 @@ function upPage(n) {
       ? `<div class="pager uppager"><button data-a="uppg" data-v="${UP.pg - 1}" ${UP.pg ? '' : 'disabled'}>‹ Prev</button><span class="mute">Page ${UP.pg + 1} of ${pages} · ${fmt(from + 1)}–${fmt(to)} of ${fmt(n)}</span><button data-a="uppg" data-v="${UP.pg + 1}" ${UP.pg < pages - 1 ? '' : 'disabled'}>Next ›</button></div>`
       : '';
   return { from, to, html };
+}
+
+// ---------- Batch forging: several cards, a number of tries each, one click ----------
+const BATCH_MAX = 200;
+// drop picks that no longer make sense (card maxed or fewer duplicates now)
+function batchClean() {
+  for (const id in UP.q) {
+    const n = Math.min(UP.q[id], fodder(+id).length);
+    if (n > 0 && best(+id) < 100) UP.q[id] = n;
+    else delete UP.q[id];
+  }
+}
+const batchTotal = () => Object.values(UP.q).reduce((a, n) => a + n, 0);
+function batchBar() {
+  batchClean();
+  const ids = Object.keys(UP.q),
+    tries = batchTotal(),
+    est = ids.reduce((a, id) => a + upCost(CARDS[id - 1], best(+id)) * UP.q[id], 0);
+  return `<div class="panel upbatch"><div><b>Batch forge</b><small class="mute">${
+    tries
+      ? `${tries} tr${tries === 1 ? 'y' : 'ies'} on ${ids.length} card${ids.length === 1 ? '' : 's'} · about ${fmt(est)} coins`
+      : 'Use − and + on the cards below to choose how many tries each gets, then forge them all at once.'
+  }</small></div><div class="upbbtns"><button data-a="upqmax">Max all</button><button data-a="upqclr" ${tries ? '' : 'disabled'}>Clear</button><button class="gold" data-a="upbatch" ${tries && !UP.busy ? '' : 'disabled'}>${UP.busy ? 'Forging…' : 'Forge all'}</button></div></div>`;
+}
+function upQ(id, d) {
+  id = +id;
+  const n = Math.max(0, Math.min(fodder(id).length, (UP.q[id] || 0) + d));
+  if (d > 0 && batchTotal() >= BATCH_MAX) return toast(`At most ${BATCH_MAX} tries at once`);
+  if (n) UP.q[id] = n;
+  else delete UP.q[id];
+  render();
+}
+function upQMax() {
+  UP.q = {};
+  let left = BATCH_MAX;
+  for (const c of upCards()) {
+    const n = Math.min(fodder(c.id).length, left);
+    if (n) UP.q[c.id] = n;
+    left -= n;
+    if (!left) break;
+  }
+  render();
+}
+// offline: the same rules as the server, one try at a time
+function batchLocal(ids, ns) {
+  const out = [];
+  for (let i = 0; i < ids.length; i++) {
+    const c = CARDS[ids[i] - 1],
+      r = { id: c.id, from: best(c.id), to: best(c.id), tries: 0, ups: 0, drops: 0, cost: 0, stop: null };
+    for (let k = 0; k < ns[i]; k++) {
+      const g = best(c.id);
+      if (g >= 100) {
+        r.stop = 'max';
+        break;
+      }
+      if (!fodder(c.id).length) {
+        r.stop = 'dups';
+        break;
+      }
+      if (S.coins < upCost(c, g)) {
+        r.stop = 'coins';
+        break;
+      }
+      const t = upLocal(c);
+      r.tries++;
+      r.cost += t.cost;
+      r.to = t.to;
+      if (t.out === 'up') r.ups++;
+      else if (t.out === 'drop') r.drops++;
+    }
+    out.push(r);
+    if (r.stop === 'coins') break;
+  }
+  return out;
+}
+async function upBatch() {
+  batchClean();
+  const ids = Object.keys(UP.q).map(Number),
+    ns = ids.map(id => UP.q[id]);
+  if (!ids.length || UP.busy) return;
+  UP.busy = true;
+  render();
+  const wait = new Promise(r => setTimeout(r, 900));
+  let results;
+  if (ONLINE()) {
+    const res = await act('cd_upgrade_batch', { p_cards: ids, p_n: ns }, true);
+    await wait;
+    if (res && res.state) setState(res.state);
+    results = res && res.results;
+  } else {
+    await wait;
+    results = batchLocal(ids, ns);
+  }
+  UP.busy = false;
+  if (!results) return render();
+  UP.q = {};
+  UP.last = null;
+  render();
+  const ups = results.filter(r => r.to > r.from).length,
+    hit100 = results.filter(r => r.to >= 100 && r.from < 100);
+  if (hit100.length) hit100.forEach(r => toast(`${CARDS[r.id - 1].name} reached Pristine 100!`));
+  const why = {
+    max: 'reached 100',
+    dups: 'out of duplicates',
+    coins: 'out of coins',
+    none: 'card not owned',
+  };
+  modal(`<div class="upbres"><h2>Batch forged</h2><p class="mute" style="margin:0 0 14px">${results.reduce((a, r) => a + r.tries, 0)} tries · ${fmt(results.reduce((a, r) => a + r.cost, 0))} coins · ${ups} card${ups === 1 ? '' : 's'} improved</p>
+  <div class="rows">${results
+    .map(r => {
+      const c = CARDS[r.id - 1],
+        d = r.to - r.from;
+      return `<div class="row">${thumb(c)}<div><b>${c.name}</b><small>${r.tries} tr${r.tries === 1 ? 'y' : 'ies'} · ${r.ups} up · ${r.drops} down${r.stop ? ` · stopped: ${why[r.stop]}` : ''}</small></div><span class="upd ${d > 0 ? 'good' : d < 0 ? 'bad' : ''}">${r.from} → <b>${r.to}</b></span></div>`;
+    })
+    .join('')}</div><div class="ract"><button class="pri" data-a="close">Done</button></div></div>`);
 }

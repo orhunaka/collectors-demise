@@ -2566,3 +2566,70 @@ button.danger {
   font-weight: 600;
   font-size: 13px;
 }
+
+/* Grade Forge: batch forging */
+.upbatch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  border-color: rgba(255, 207, 74, 0.4);
+}
+.upbatch > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.upbatch small {
+  font-size: 14px;
+}
+.upbbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.upq {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.upq button {
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  font-size: 18px;
+  border-radius: 10px;
+}
+.upq b {
+  min-width: 22px;
+  text-align: center;
+}
+.upd {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.upd.good b {
+  color: var(--acc);
+}
+.upd.bad b {
+  color: #ff7a8a;
+}
+.row:has(.upq) {
+  grid-template-columns: 52px minmax(0, 1fr) auto auto auto;
+}
+@media (max-width: 760px) {
+  .row:has(.upq) {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    row-gap: 8px;
+  }
+  .row:has(.upq) .upq {
+    grid-column: 2;
+  }
+}

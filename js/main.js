@@ -287,6 +287,14 @@ const A = {
   },
   cfquick: v => cfQuick(v),
   helpgo: v => helpGo(v),
+  upqp: v => upQ(v, 1),
+  upqm: v => upQ(v, -1),
+  upqmax: () => upQMax(),
+  upqclr: () => {
+    UP.q = {};
+    render();
+  },
+  upbatch: () => upBatch(),
   gdgo: () => gdStart(),
   gdpick: v => gdGuess(v),
   gdquick: v => gdQuick(v),
