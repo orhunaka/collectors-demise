@@ -636,6 +636,9 @@ alter table game.chat enable row level security;
 alter table game.chat_reads enable row level security;
 -- reporting and blocking (App Store rule for apps where players talk to each other)
 alter table game.chat add column if not exists hidden boolean not null default false;  -- 3 reports hide a message
+-- automatic messages from the game itself (e.g. 'promo': follow us on Instagram and YouTube). The game draws them
+-- from this key (so they can later be shown in each player's language); body is the English fallback.
+alter table game.chat add column if not exists sys text;
 create table if not exists game.chat_reports (
   chat_id    bigint not null references game.chat (id) on delete cascade,
   user_id    uuid not null references game.players (user_id) on delete cascade,
@@ -653,7 +656,7 @@ create or replace function game.blocked(u uuid, o uuid) returns boolean language
   select exists (select 1 from game.blocks where user_id = u and blocked = o) $$;
 -- what a player may see of a message: not hidden by reports, not reported by them, not from someone they blocked
 create or replace function game.chat_visible(c game.chat, u uuid) returns boolean language sql stable set search_path = '' as $$
-  select c.user_id = u or (not c.hidden and not game.blocked(u, c.user_id)
+  select c.user_id = u or c.sys is not null or (not c.hidden and not game.blocked(u, c.user_id)
          and not exists (select 1 from game.chat_reports r where r.chat_id = c.id and r.user_id = u)) $$;
 create or replace function game.dm_room(x uuid, y uuid) returns text language sql immutable set search_path = '' as $$
   select 'dm:' || least(x::text, y::text) || ':' || greatest(x::text, y::text) $$;
@@ -674,7 +677,7 @@ create or replace function game.chat_unread(u uuid) returns jsonb language sql s
     from (select count(*) n from (
       select 1 from game.chat c
         left join game.chat_reads r on r.user_id = u and r.room = 'global'
-       where c.room = 'global' and c.user_id <> u and game.chat_visible(c, u)
+       where c.room = 'global' and c.user_id <> u and c.sys is null and game.chat_visible(c, u)
          and c.id > coalesce(r.last_id, 0)
          and (r.user_id is not null or c.created_at > now() - interval '1 day')
        limit 99) m) g), '{}'::jsonb) $$;
@@ -1726,7 +1729,7 @@ end $$;
 
 create or replace function game.chat_json(c game.chat, u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('id', c.id, 'name', p.name, 'asc', p.asc_level, 'gm', game.is_admin(c.user_id), 'me', c.user_id = u, 'body', c.body, 'hidden', c.hidden,
-                            'at', (extract(epoch from c.created_at) * 1000)::bigint)
+                            'at', (extract(epoch from c.created_at) * 1000)::bigint, 'sys', c.sys)
     from game.players p where p.user_id = c.user_id $$;
 
 -- Messages of a room: the last 60, or only the ones after p_after. Marks them as read.
@@ -1773,6 +1776,7 @@ begin
   select * into c from game.chat where id = p_id;
   if not found or (c.room <> 'global' and c.room not like '%' || u::text || '%') then raise exception 'Message not found.'; end if;
   if c.user_id = u then raise exception 'You can''t report your own message.'; end if;
+  if c.sys is not null then raise exception 'That is a message from the game.'; end if;
   insert into game.chat_reports (chat_id, user_id) values (p_id, u) on conflict do nothing;
   if (select count(*) from game.chat_reports where chat_id = p_id) >= 3 then
     update game.chat set hidden = true where id = p_id; end if;
@@ -1787,6 +1791,7 @@ begin
   select * into c from game.chat where id = p_id;
   if not found or (c.room <> 'global' and c.room not like '%' || u::text || '%') then raise exception 'Message not found.'; end if;
   if c.user_id = u then raise exception 'You can''t block yourself.'; end if;
+  if c.sys is not null then raise exception 'That is a message from the game.'; end if;
   insert into game.blocks (user_id, blocked) values (u, c.user_id) on conflict do nothing;
   return jsonb_build_object('ok', true);
 end $$;
@@ -1813,6 +1818,26 @@ begin
   delete from game.chat where id = p_id;
   return jsonb_build_object('ok', true);
 end $$;
+
+-- The every-3-hours "follow us" message in the public room (run by a pg_cron job, set up outside this file).
+-- It skips a turn when nobody has written since the last one, and replaces the previous one, so the room
+-- never fills up with announcements. Posted under the first admin's account, shown as "Collector's Demise".
+create or replace function game.chat_promo() returns boolean language plpgsql security definer set search_path = '' as $$
+declare a uuid; v_last bigint;
+begin
+  select user_id into a from game.admins order by user_id limit 1;
+  if a is null or not exists (select 1 from game.players where user_id = a) then return false; end if;
+  select max(id) into v_last from game.chat where room = 'global' and sys = 'promo';
+  if v_last is not null and not exists (select 1 from game.chat where room = 'global' and sys is null and id > v_last) then
+    return false;
+  end if;
+  delete from game.chat where room = 'global' and sys = 'promo';
+  insert into game.chat (room, user_id, body, sys) values ('global', a,
+    'Enjoying the game? Follow us for sneak peeks of new cards, update news and giveaways! instagram.com/collectorsdemise · youtube.com/@CollectorsDemise',
+    'promo');
+  return true;
+end $$;
+revoke all on function game.chat_promo() from public;
 
 -- ---------- delete account ----------
 -- Removes the player's login and, through the cascades on game.players, every bit of their game data
