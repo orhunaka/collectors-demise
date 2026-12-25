@@ -124,15 +124,33 @@ const chatTime = at => {
     : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${t}`;
 };
 
+// Messages from the game itself, drawn from their key so they can later follow the player's language
+const SYS_LINKS = {
+  ig: ['https://www.instagram.com/collectorsdemise/', 'Instagram · @collectorsdemise'],
+  yt: ['https://www.youtube.com/@CollectorsDemise', "YouTube · Collector's Demise"],
+};
+function sysMsgHTML(m) {
+  const txt =
+    m.sys === 'promo'
+      ? 'Enjoying the game? Follow us for sneak peeks of new cards, update news and giveaways!'
+      : esc(m.body);
+  const links =
+    m.sys === 'promo'
+      ? `<div class="slinks">${['ig', 'yt'].map(k => `<a class="${k}" href="${SYS_LINKS[k][0]}" target="_blank" rel="noopener noreferrer">${SYS_LINKS[k][1]}</a>`).join('')}</div>`
+      : '';
+  return `<div class="msg sys"><div class="mhead"><b><span class="sysic">✦</span>Collector's Demise</b><span class="mute">${chatTime(m.at)}</span>${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${txt}</div>${links}</div>`;
+}
+
 function chatLogHTML() {
   const list = CHAT.msgs[chatKey()];
   if (!list) return '<div class="chatempty mute">Loading messages…</div>';
   if (!list.length)
     return `<div class="chatempty mute">${CHAT.room ? 'No messages yet. Say hello!' : 'No messages yet. Be the first to say something!'}</div>`;
   return list
-    .map(
-      m =>
-        `<div class="msg ${m.me ? 'mine' : ''} ${m.hidden ? 'hiddenmsg' : ''}"><div class="mhead"><b>${esc(clean(m.name))}</b>${m.gm ? ' <span class="gmtag" title="Game Master">GM</span>' : ''}${m.asc ? ` <span class="ascmk">✦${m.asc}</span>` : ''}<span class="mute">${chatTime(m.at)}${m.hidden ? ' · hidden by reports' : ''}</span>${m.me ? '' : `<button class="mdel" data-a="chatmenu" data-v="${m.id}" title="Report or block" aria-label="Report or block">⋯</button>`}${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${esc(clean(m.body))}</div></div>`,
+    .map(m =>
+      m.sys
+        ? sysMsgHTML(m)
+        : `<div class="msg ${m.me ? 'mine' : ''} ${m.hidden ? 'hiddenmsg' : ''}"><div class="mhead"><b>${esc(clean(m.name))}</b>${m.gm ? ' <span class="gmtag" title="Game Master">GM</span>' : ''}${m.asc ? ` <span class="ascmk">✦${m.asc}</span>` : ''}<span class="mute">${chatTime(m.at)}${m.hidden ? ' · hidden by reports' : ''}</span>${m.me ? '' : `<button class="mdel" data-a="chatmenu" data-v="${m.id}" title="Report or block" aria-label="Report or block">⋯</button>`}${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${esc(clean(m.body))}</div></div>`,
     )
     .join('');
 }

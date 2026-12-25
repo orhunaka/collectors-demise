@@ -3153,3 +3153,51 @@ button.danger {
     grid-template-columns: 1fr;
   }
 }
+
+/* Chat: messages from the game itself (the "follow us" announcement), gold-framed with link buttons */
+.msg.sys {
+  max-width: 100%;
+  border: 1px solid #ffcf4a66;
+  background: linear-gradient(135deg, #2a2210, #1b1426 70%);
+  box-shadow: 0 0 18px #ffcf4a22;
+}
+.msg.sys .mhead b {
+  color: #ffcf4a;
+}
+.msg.sys .sysic {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #ffcf4a;
+  color: #1a1206;
+  font-size: 12px;
+  vertical-align: -4px;
+}
+.msg.sys .mbody {
+  line-height: 1.5;
+}
+.msg.sys .slinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.msg.sys .slinks a {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 99px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.msg.sys .slinks .ig {
+  background: linear-gradient(45deg, #f9a83a, #e1306c 50%, #833ab4);
+}
+.msg.sys .slinks .yt {
+  background: #e62117;
+}
