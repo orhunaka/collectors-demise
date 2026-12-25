@@ -3562,3 +3562,39 @@ button.danger {
   border-color: var(--gold, #ffcf4a);
   color: var(--gold, #ffcf4a);
 }
+/* Dungeon d20 (v6.6) */
+.dgclash .d20 {
+  display: inline-block;
+  margin: 2px 0 4px;
+  padding: 1px 9px;
+  border-radius: 99px;
+  font-weight: 800;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--line);
+}
+.dgclash .d20.nat20 {
+  color: #2a1500;
+  background: linear-gradient(180deg, #ffe27a, #f0a020);
+  border-color: #ffcf4a;
+  box-shadow: 0 0 14px rgba(255, 200, 60, 0.6);
+}
+.dgclash .d20.nat1 {
+  color: #fff;
+  background: #a3202f;
+  border-color: #ff6b6b;
+}
+.dgcrit {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  text-align: center;
+  font-weight: 900;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+.dgcrit.good {
+  color: #ffcf4a;
+}
+.dgcrit.bad {
+  color: #ff6b6b;
+}

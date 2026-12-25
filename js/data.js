@@ -493,6 +493,22 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '6.6',
+    date: '2026-12-25',
+    title: 'Roll the Dice',
+    intro: 'The Dungeon now runs on a d20, an idea from our player Ali. Thank you, Ali!',
+    groups: [
+      [
+        'Dungeon',
+        [
+          'Every clash is now decided with a d20 for you and one for the monster, instead of the small 0-6 surge. Underdogs get a real chance, and a strong party can still slip.',
+          'A natural 20 is a Critical: an automatic win that deals 2 damage. A natural 1 is a Fumble: an automatic loss. The monster can roll them too.',
+          'Element shrines now give +5 power instead of +8, so blessings help without deciding the whole run.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '6.5',
     date: '2026-12-25',
     title: 'The Boss Strikes Back',

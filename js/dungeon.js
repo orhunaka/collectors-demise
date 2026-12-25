@@ -117,7 +117,7 @@ function dgShrine(r) {
   else if (kind === 'might') r.buff += 3;
   else {
     el = dgCard(pick(r.party)).el;
-    r.ebuf[el] = (r.ebuf[el] || 0) + 8;
+    r.ebuf[el] = (r.ebuf[el] || 0) + 5;
   }
   return { node: 's', kind, el };
 }
@@ -262,10 +262,10 @@ const LOCAL = {
       base = dgPow(c),
       adv = hits(dc0, f.el) ? 8 : 0,
       bf = r.buff + (r.ebuf[cel] || 0),
-      sg = ri(0, 6),
+      sg = ri(1, 20),
       pp = base + adv + bf + sg,
       fadv = hits(f.el, dc0) ? 8 : 0,
-      fsg = ri(0, 6),
+      fsg = ri(1, 20),
       fp = f.p + fadv + fsg,
       d = pp - fp;
     let df = 0,
@@ -275,15 +275,37 @@ const LOCAL = {
     if (d > 0) df = d >= 15 ? 2 : 1;
     else if (d < 0) dc = d <= -15 ? 2 : 1;
     else df = dc = 1;
+    // v6.6 (suggested by Ali): natural 20 = Critical, natural 1 = Fumble; a 20 beats a 1, equal naturals cancel
+    let crit = null;
+    if (sg === 20 && fsg !== 20) [crit, df, dc] = ['crit', 2, 0];
+    else if (fsg === 20 && sg !== 20) [crit, df, dc] = ['fcrit', 0, 2];
+    else if (sg === 1 && fsg !== 1) [crit, df, dc] = ['fumble', 0, Math.max(dc, 1)];
+    else if (fsg === 1 && sg !== 1) [crit, df, dc] = ['ffumble', Math.max(df, 1), 0];
     if (f.rule === 'ward' && hits(dc0, f.el)) {
       df = 0;
       ward = true;
     }
-    if (f.rule === 'thorns' && d > 0 && d < 6) {
+    if (f.rule === 'thorns' && d > 0 && d < 6 && !crit) {
       dc++;
       thorn = true;
     }
-    const clash = { slot: p_slot, base, adv, bf, sg, pp, fbase: f.p, fadv, fsg, fp, df, dc, ward, thorn };
+    const clash = {
+      slot: p_slot,
+      base,
+      adv,
+      bf,
+      sg,
+      pp,
+      fbase: f.p,
+      fadv,
+      fsg,
+      fp,
+      df,
+      dc,
+      ward,
+      thorn,
+      crit,
+    };
     c.hp = Math.max(0, c.hp - dc);
     f.hp = Math.max(0, f.hp - df);
     if (f.rule === 'rage') f.p++;
@@ -546,7 +568,7 @@ function lobbyHTML(G) {
   <div class="panel dghero"><div class="dgkeys"><div><span class="mute">Keys</span><b>🗝 ${G.keys + (G.free ? 1 : 0)}</b><small class="mute">${G.free ? 'Your free key for today is ready.' : `Next free key at ${nextFree}.`}</small></div>
    <div class="dgkbtns"><button data-a="dgbuy" ${S.coins >= DG_KEY ? '' : 'disabled'}>Buy a key · ${fmt(DG_KEY)}</button>${ONLINE() && canAd() ? '<button class="adbtn" data-a="dgad">▶ Watch an ad for a key</button>' : ''}</div></div>
    <div class="dgboss" style="--c1:${EL[boss.el].c1};--c2:${EL[boss.el].c2}">${foeArt(boss.el, true)}<div><span class="mute">Boss of the week</span><b>${BOSS_N[boss.el]}</b><small>${EL[boss.el].n} · ${DG_RULE[boss.rule](boss.el)}</small><small class="mute">A new boss every Monday.</small></div></div></div>
-  <div class="panel how"><div><h3>How the Dungeon works</h3><p style="margin:0">Take a party of 5 cards down 10 floors. On each floor, choose your path: fight monsters, grab treasure, pray at a shrine or risk an event. In a fight, tap a card to attack the first monster. Power is rarity + grade ÷ 10, +8 with element advantage, plus a surge of 0–6. Win the clash to hurt the monster; lose and your card takes the hit. Beat the boss on floor 10 to clear the tier.</p></div>
+  <div class="panel how"><div><h3>How the Dungeon works</h3><p style="margin:0">Take a party of 5 cards down 10 floors. On each floor, choose your path: fight monsters, grab treasure, pray at a shrine or risk an event. In a fight, tap a card to attack the first monster. Power is rarity + grade ÷ 10, +8 with element advantage, plus a d20 roll. A natural 20 is a Critical (an automatic win for 2 damage), a natural 1 a Fumble (an automatic loss). Win the clash to hurt the monster; lose and your card takes the hit. Beat the boss on floor 10 to clear the tier.</p></div>
   <div><h3>Rules</h3><p class="mute" style="margin:0;font-size:14px">Cards have 2–4 HP by rarity and are never lost, even if they fall. Coins and packs you find are yours the moment you get them. Each run needs a key: one is free every day. Every tier has a party budget, so you'll need to build your party, not just bring your rarest cards.</p></div></div>
   <h3 class="frh">Tier</h3><div class="dgtiers">${DG_TIERS.map((n, t) => {
     const on = t === 2 ? T >= 2 : T === t,
@@ -657,7 +679,16 @@ function clashHTML(r, c, small) {
         : c.ward
           ? 'Warded: no damage'
           : `${card.name} takes ${c.dc} damage`;
-  return `<div class="dgclash ${small ? 'small' : ''}"><div class="side"><b>${card.name}</b><div class="pw" data-to="${c.pp}">${c.pp}</div><small>base ${c.base}${c.adv ? ` · element +${c.adv}` : ''}${c.bf ? ` · blessings +${c.bf}` : ''} · surge ${c.sg}</small></div><span class="vs">VS</span><div class="side foeside"><b>${c.foe || 'Monster'}</b><div class="pw" data-to="${c.fp}">${c.fp}</div><small>base ${c.fbase}${c.fadv ? ` · element +${c.fadv}` : ''} · surge ${c.fsg}</small></div><p class="dgcres ${c.df > 0 ? 'good' : 'bad'}">${res}${c.thorn ? ' · thorns cost 1 HP' : ''}${c.dc && c.df ? ` · your card −${c.dc} HP` : ''}</p></div>`;
+  // the d20s: gold on a natural 20, red on a natural 1 (older clashes may still carry a 0-6 surge)
+  const die = n =>
+    `<span class="d20 ${n === 20 ? 'nat20' : n === 1 ? 'nat1' : ''}" title="d20 roll">🎲 ${n}</span>`;
+  const crit = {
+    crit: '✨ CRITICAL! Natural 20',
+    fcrit: '💀 The monster rolls a natural 20!',
+    fumble: '💥 FUMBLE! Natural 1',
+    ffumble: '🍀 The monster fumbles: natural 1',
+  }[c.crit];
+  return `<div class="dgclash ${small ? 'small' : ''}"><div class="side"><b>${card.name}</b><div class="pw" data-to="${c.pp}">${c.pp}</div>${die(c.sg)}<small>base ${c.base}${c.adv ? ` · element +${c.adv}` : ''}${c.bf ? ` · blessings +${c.bf}` : ''}</small></div><span class="vs">VS</span><div class="side foeside"><b>${c.foe || 'Monster'}</b><div class="pw" data-to="${c.fp}">${c.fp}</div>${die(c.fsg)}<small>base ${c.fbase}${c.fadv ? ` · element +${c.fadv}` : ''}</small></div>${crit ? `<p class="dgcrit ${c.crit === 'crit' || c.crit === 'ffumble' ? 'good' : 'bad'}">${crit}</p>` : ''}<p class="dgcres ${c.df > 0 ? 'good' : 'bad'}">${res}${c.thorn ? ' · thorns cost 1 HP' : ''}${c.dc && c.df ? ` · your card −${c.dc} HP` : ''}</p></div>`;
 }
 
 function restTxt(r) {
@@ -668,7 +699,7 @@ function restTxt(r) {
       : `<h3>⚔️ Monsters defeated</h3><p>You earned ${rwTxt(i.rw || {})}.</p>`;
   if (i.node === 't') return `<h3>💰 Treasure</h3><p>You found ${rwTxt(i.rw || {})}.</p>`;
   if (i.node === 's')
-    return `<h3>✨ Shrine</h3>${i.guarded ? `<p>You beat the guards and earned ${rwTxt(i.rw || {})}.</p>` : ''}<p>${i.kind === 'heal' ? 'Your living cards are healed to full.' : i.kind === 'might' ? 'Every card gains +3 power for this run.' : `${EL[i.el].n} cards gain +8 power for this run.`}</p>`;
+    return `<h3>✨ Shrine</h3>${i.guarded ? `<p>You beat the guards and earned ${rwTxt(i.rw || {})}.</p>` : ''}<p>${i.kind === 'heal' ? 'Your living cards are healed to full.' : i.kind === 'might' ? 'Every card gains +3 power for this run.' : `${EL[i.el].n} cards gain +5 power for this run.`}</p>`;
   const res = {
     left: 'You walked away.',
     gold: `The chest was full of gold: ${rwTxt(i.rw || {})}.`,

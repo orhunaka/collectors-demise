@@ -2024,7 +2024,7 @@ begin
     update game.dungeon set buff = buff + 3 where user_id = u;
   else
     select game.dg_el(x) into v_el from game.dungeon d, jsonb_array_elements(d.party) x where d.user_id = u order by random() limit 1;
-    update game.dungeon set ebuf = jsonb_set(ebuf, array[v_el], to_jsonb(coalesce((ebuf ->> v_el)::int, 0) + 8)) where user_id = u;
+    update game.dungeon set ebuf = jsonb_set(ebuf, array[v_el], to_jsonb(coalesce((ebuf ->> v_el)::int, 0) + 5)) where user_id = u;
   end if;
   return jsonb_build_object('node', 's', 'kind', v_kind, 'el', v_el);
 end $$;
@@ -2145,7 +2145,8 @@ begin
 end $$;
 
 -- One clash: your chosen card against the first monster. Power = rarity + grade/10 + 8 for element advantage
--- + shrine and altar bonuses + a surge of 0-6. Winning by 15 or more deals 2 damage, otherwise 1; a tie hurts both.
+-- + shrine and altar bonuses + a d20 roll (v6.6, suggested by Ali; it was a 0-6 surge). Winning by 15 or more deals
+-- 2 damage, otherwise 1; a tie hurts both. A natural 20 is a Critical (wins, 2 damage); a natural 1 a Fumble (loses).
 -- Boss rules: ward (cards of the element that beats it deal no damage), rage (+1 power every clash),
 -- thorns (winning by less than 6 still costs your card 1 HP).
 create or replace function public.cd_dg_attack(p_slot int) returns jsonb
@@ -2153,6 +2154,7 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; d game.dungeon; c jsonb; f jsonb; v_cel text; v_fel text;
   v_base int; v_adv int; v_bf int; v_sg int; v_pp int; v_fadv int; v_fsg int; v_fp int; v_d int;
   v_df int := 0; v_dc int := 0; v_ward boolean := false; v_thorn boolean := false; v_kill boolean := false; v_rw jsonb; v_clash jsonb; v_info jsonb;
+  v_crit text;
 begin
   pl := game.lock_player(u);
   d := game.dg_lock(u, 'fight');
@@ -2164,23 +2166,29 @@ begin
   v_base := game.dg_cpow(c);
   v_adv := case when game.hits(v_cel, game.dg_el2(c), v_fel, null) then 8 else 0 end;
   v_bf := d.buff + coalesce((d.ebuf ->> v_cel)::int, 0);
-  v_sg := floor(random() * 7)::int;
+  v_sg := 1 + floor(random() * 20)::int;
   v_pp := v_base + v_adv + v_bf + v_sg;
   v_fadv := case when game.hits(v_fel, null, v_cel, game.dg_el2(c)) then 8 else 0 end;
-  v_fsg := floor(random() * 7)::int;
+  v_fsg := 1 + floor(random() * 20)::int;
   v_fp := (f ->> 'p')::int + v_fadv + v_fsg;
   v_d := v_pp - v_fp;
   if v_d > 0 then v_df := case when v_d >= 15 then 2 else 1 end;
   elsif v_d < 0 then v_dc := case when v_d <= -15 then 2 else 1 end;
   else v_df := 1; v_dc := 1; end if;
+  -- natural 20s and 1s (a 20 beats a 1; both sides rolling the same natural cancel out)
+  if v_sg = 20 and v_fsg <> 20 then v_crit := 'crit'; v_df := 2; v_dc := 0;
+  elsif v_fsg = 20 and v_sg <> 20 then v_crit := 'fcrit'; v_df := 0; v_dc := 2;
+  elsif v_sg = 1 and v_fsg <> 1 then v_crit := 'fumble'; v_df := 0; v_dc := greatest(v_dc, 1);
+  elsif v_fsg = 1 and v_sg <> 1 then v_crit := 'ffumble'; v_dc := 0; v_df := greatest(v_df, 1);
+  end if;
   if (f ->> 'rule') = 'ward' and game.hits(v_cel, game.dg_el2(c), v_fel, null) then v_df := 0; v_ward := true; end if;
-  if (f ->> 'rule') = 'thorns' and v_d > 0 and v_d < 6 then v_dc := v_dc + 1; v_thorn := true; end if;
+  if (f ->> 'rule') = 'thorns' and v_d > 0 and v_d < 6 and v_crit is null then v_dc := v_dc + 1; v_thorn := true; end if;
   d.party := jsonb_set(d.party, array[p_slot::text, 'hp'], to_jsonb(greatest(0, (c ->> 'hp')::int - v_dc)));
   f := f || jsonb_build_object('hp', greatest(0, (f ->> 'hp')::int - v_df));
   if (f ->> 'rule') = 'rage' then f := f || jsonb_build_object('p', (f ->> 'p')::int + 1); end if;
   v_clash := jsonb_build_object('slot', p_slot, 'base', v_base, 'adv', v_adv, 'bf', v_bf, 'sg', v_sg, 'pp', v_pp,
     'fbase', (d.foes -> 0 ->> 'p')::int, 'fadv', v_fadv, 'fsg', v_fsg, 'fp', v_fp, 'df', v_df, 'dc', v_dc,
-    'ward', v_ward, 'thorn', v_thorn);
+    'ward', v_ward, 'thorn', v_thorn, 'crit', v_crit);
   if (f ->> 'hp')::int <= 0 then
     d.foes := d.foes - 0; d.kills := d.kills + 1; v_kill := true;
     perform game.stat_add(u, 'dgk', 1);
