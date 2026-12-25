@@ -77,7 +77,8 @@ const varDone = si => [1, 2].every(v => varIn(si, v)[0] >= varIn(si, v)[1]);
 const ascReady = () =>
   SETS.slice(0, ascSets(ascLevel())).every((_, si) => uniqIn(si) >= setCards(si).length) &&
   SETS.every((_, si) => si >= ascLevel() || varDone(si));
-// Offline: the three perks offered for the next Ascension, fixed for each level so they can't be re-rolled
+// The three perks offered for the next Ascension: fixed for each level unless the player buys a Perk Reroll
+// (the server decides online; offline the same idea runs here)
 function ascOffer() {
   if (ONLINE()) return S.ascOffer || [];
   const h = str => {
@@ -86,19 +87,55 @@ function ascOffer() {
     return x;
   };
   return PERKS.filter(p => perkLv(p[0]) < p[3])
-    .map(p => [p[0], h(`${S.name}:${ascLevel()}:${p[0]}`)])
+    .map(p => [p[0], h(`${S.name}:${ascLevel()}:${S.ascSeed ? S.ascSeed + ':' : ''}${p[0]}`)])
     .sort((a, b) => a[1] - b[1])
     .slice(0, 3)
     .map(x => x[0]);
 }
 
-let ASC = { pick: null, armed: false, busy: false, done: null };
+let ASC = { pick: null, armed: false, busy: false, done: null, rrArm: false };
+
+// Perk Reroll: 50,000 coins, 15% more each time this Ascension (back to 50,000 after ascending)
+const ascRr = () => S.ascRr || 0;
+const ascRrPrice = (n = ascRr()) => Math.round(50000 * Math.pow(1.15, n));
+const ascRrOk = () => PERKS.filter(p => perkLv(p[0]) < p[3]).length > 3;
+async function ascReroll() {
+  const price = ascRrPrice();
+  if (ASC.busy || !ascRrOk()) return;
+  if (S.coins < price) return toast(`A Perk Reroll costs ${fmt(price)} coins`);
+  if (!ASC.rrArm) {
+    ASC.rrArm = true;
+    return render();
+  }
+  ASC.rrArm = false;
+  ASC.busy = true;
+  if (ONLINE()) {
+    const res = await act('cd_asc_reroll');
+    ASC.busy = false;
+    if (!res) return render();
+  } else {
+    const old = ascOffer().join();
+    let i = 0;
+    do S.ascSeed = (S.ascSeed || 0) + 1;
+    while (ascOffer().join() === old && ++i < 20);
+    S.coins -= price;
+    S.ascRr = ascRr() + 1;
+    save();
+    ASC.busy = false;
+  }
+  ASC.pick = null;
+  ASC.armed = false;
+  sfx.flip();
+  toast('Three new perks are on offer');
+  render();
+}
 
 function ascLocal(k) {
   S.legacy = legacy() + Math.round(0.2 * (score() - legacy()));
   S.perks = S.perks || {};
   S.perks[k] = (S.perks[k] || 0) + 1;
   S.asc = ascLevel() + 1;
+  S.ascRr = S.ascSeed = 0;
   const head = perkLv('head');
   S.cards = {};
   S.packs = {};
@@ -180,8 +217,9 @@ function vAscend() {
   }</p></div>
   ${
     ready && offer.length
-      ? `<div class="panel ascoffer"><h3 style="margin:0 0 4px;font-size:18px">Choose your perk</h3><p class="mute" style="margin:0 0 14px;font-size:14px">Three perks are on offer for this Ascension. The offer is fixed: it changes only after you ascend.</p>
+      ? `<div class="panel ascoffer"><h3 style="margin:0 0 4px;font-size:18px">Choose your perk</h3><p class="mute" style="margin:0 0 14px;font-size:14px">Three perks are on offer for this Ascension. Don't like them? A Perk Reroll gives you three new ones. It costs 15% more each time, and the price resets when you ascend.</p>
     <div class="perks">${offer.map(k => perkCard(k, { offer: true, on: ASC.pick === k })).join('')}</div>
+    ${ascRrOk() ? `<div class="ascrr"><button class="${ASC.rrArm ? 'armed' : ''}" data-a="ascrr" ${ASC.busy || S.coins < ascRrPrice() ? 'disabled' : ''}>🎲 ${ASC.rrArm ? 'Tap again to reroll' : 'Perk Reroll'} · ${fmt(ascRrPrice())} coins</button>${ascRr() ? `<small class="mute">Rerolled ${ascRr()}× this Ascension</small>` : ''}</div>` : ''}
     ${
       ASC.pick
         ? `<div class="ascwarn"><b>What happens when you ascend</b><ul><li>All your cards are removed, and the sets start over.</li><li>Your packs are cleared and your coins reset to ${fmt(500 + 20000 * head)}, with 3 starter packs${head ? ` and ${head} Elite pack${head === 1 ? '' : 's'}` : ''}.</li><li>Open trades, a Dungeon run and a binder in progress end.</li><li>You keep your badges, friends, stats, creator cards and every perk.</li></ul></div>

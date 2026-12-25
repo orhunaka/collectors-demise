@@ -256,6 +256,7 @@ const A = {
     render();
   },
   ascgo: () => ascGo(),
+  ascrr: () => ascReroll(),
   adclaim: v => adClaim(v),
   adfree: () => adFreePack(),
 

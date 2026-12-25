@@ -129,7 +129,7 @@ function helpTopics() {
       [
         'Each Ascension asks for one more complete set: your first needs only Genesis, the second Genesis and Eclipse, the third adds Requiem and the fourth Zenith. Once the Holo and Alt Art of a set are unlocked, they count too: your second Ascension needs every Genesis Holo and Alt Art as well. Your cards, packs and coins reset; your badges, friends, stats and perks stay.',
         'It still pays to collect more before you ascend: every card adds to your score, and 20% of your score is banked forever as Legacy.',
-        'Each time you ascend you pick one of three <b>perks</b> that last forever, like more coins an hour or better odds in packs.',
+        'Each time you ascend you pick one of three <b>perks</b> that last forever, like more coins an hour or better odds in packs. Not happy with the three on offer? A <b>Perk Reroll</b> shows three new ones for 50,000 coins, 15% more each time, back to 50,000 after you ascend.',
         'Each Ascension level adds 10% to your score, and 20% of your score is banked forever as <b>Legacy</b>.',
         'Every Ascension unlocks <b>Holo</b> and sketchbook <b>Alt Art</b> cards for one more set: Genesis at Ascension 1, Eclipse at 2, Requiem at 3 and Zenith at 4. In an unlocked set, Epic and better pulls can come out as a Holo or an Alt Art.',
       ],

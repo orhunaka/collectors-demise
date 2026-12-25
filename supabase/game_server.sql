@@ -424,13 +424,20 @@ create or replace function game.perk_max(k text) returns int language sql immuta
                 when 'forge' then 5 when 'sense' then 5 when 'head' then 5 else 0 end $$;
 create or replace function game.perk(u uuid, k text) returns int language sql stable set search_path = '' as $$
   select coalesce((select (perks ->> k)::int from game.players where user_id = u), 0) $$;
--- The three perks offered for the next Ascension. Fixed for each level, so they can't be re-rolled.
+-- Perk Reroll: how many times the offer was rerolled this Ascension (back to 0 on ascending)
+alter table game.players add column if not exists asc_rr int not null default 0;
+alter table game.players add column if not exists asc_seed int not null default 0;   -- shuffles the offer
+-- The three perks offered for the next Ascension. Fixed for each level unless the player pays for a Perk Reroll.
 create or replace function game.asc_offer(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select coalesce(jsonb_agg(k order by h), '[]'::jsonb) from (
-    select k, md5(u::text || ':' || p.asc_level || ':' || k) h
+    select k, md5(u::text || ':' || p.asc_level || case when p.asc_seed > 0 then ':' || p.asc_seed else '' end || ':' || k) h
       from game.players p, unnest(array['gold','luck','grain','gem','forge','sense','head']) k
      where p.user_id = u and coalesce((p.perks ->> k)::int, 0) < game.perk_max(k)
      order by h limit 3) x $$;
+-- Perk Reroll price: 50,000 coins, 15% more for every reroll this Ascension
+create or replace function game.asc_rr_price(n int) returns int language sql immutable set search_path = '' as $$
+  select round(50000 * power(1.15, n))::int $$;
+revoke all on function game.asc_rr_price(int) from public;
 -- Each Ascension asks for one more full set: the 1st needs Genesis, the 2nd Genesis and Eclipse, the 3rd adds
 -- Requiem, the 4th Zenith; from then on every set.
 create or replace function game.asc_sets(u uuid) returns int language sql stable set search_path = '' as $$
@@ -784,7 +791,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'incomeAt', (extract(epoch from p.income_at) * 1000)::bigint,
     'friendCode', p.friend_code,
     'badges', p.badges,
-    'asc', p.asc_level, 'perks', p.perks, 'ascOffer', game.asc_offer(u), 'legacy', p.legacy,
+    'asc', p.asc_level, 'perks', p.perks, 'ascOffer', game.asc_offer(u), 'ascRr', p.asc_rr, 'legacy', p.legacy,
     'avatar', p.avatar, 'frame', p.frame, 'bio', p.bio, 'cosOwn', to_jsonb(p.cos_own),
     'chatUnread', game.chat_unread(u),
     'friendReqs', (select count(*) from game.friends f where f.b = u and f.accepted_at is null),
@@ -1107,7 +1114,7 @@ begin
     free2_at = now(), free3_at = now(),
     badges = coalesce((select jsonb_object_agg(b.key, b.value) from jsonb_each(pl.badges) b
                         where b.key in ('reis', 'tester', 'wcreator')), '{}'::jsonb),
-    asc_level = 0, perks = '{}', legacy = 0,
+    asc_level = 0, perks = '{}', legacy = 0, asc_rr = 0, asc_seed = 0,
     dg_keys = 0, dg_free = null, dg_tier = 0, dg_best = 0
   where user_id = u;
   perform game.fill_quests(u);
@@ -1578,7 +1585,7 @@ begin
   -- bank 20% of this run's score as legacy, before the level (and so the multiplier) goes up
   update game.players set legacy = legacy + round(0.2 * (game.player_score(u) - legacy))::int where user_id = u;
   update game.players set perks = jsonb_set(perks, array[p_perk], to_jsonb(coalesce((perks ->> p_perk)::int, 0) + 1)),
-                          asc_level = asc_level + 1
+                          asc_level = asc_level + 1, asc_rr = 0, asc_seed = 0
    where user_id = u;
   v_head := game.perk(u, 'head');
   -- the fresh start: cards, packs, open trades and games in progress go; badges, friends, stats and perks stay
@@ -1593,6 +1600,35 @@ begin
    where user_id = u;
   perform game.stat_add(u, 'asc', 1);
   return jsonb_build_object('state', game.state(u), 'perk', p_perk);
+end $$;
+
+-- Perk Reroll: pay for three new perks on offer for this Ascension (needs more than 3 perks left to offer)
+create or replace function public.cd_asc_reroll() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_price int; v_old jsonb; i int := 0;
+begin
+  pl := game.lock_player(u);
+  if (select count(*) from unnest(array['gold','luck','grain','gem','forge','sense','head']) k
+       where coalesce((pl.perks ->> k)::int, 0) < game.perk_max(k)) <= 3 then
+    raise exception 'There are no other perks left to offer.'; end if;
+  v_price := game.asc_rr_price(pl.asc_rr);
+  if pl.coins < v_price then raise exception 'A Perk Reroll costs % coins.', v_price; end if;
+  v_old := game.asc_offer(u);
+  -- step on until the three perks differ from the current offer (charged once)
+  loop
+    i := i + 1;
+    update game.players set asc_seed = asc_seed + 1 where user_id = u;
+    exit when game.asc_offer(u) is distinct from v_old or i >= 20;
+  end loop;
+  update game.players set coins = coins - v_price, asc_rr = asc_rr + 1 where user_id = u;
+  perform game.stat_add(u, 'rr', 1);
+  return jsonb_build_object('state', game.state(u), 'price', v_price);
+end $$;
+revoke all on function public.cd_asc_reroll() from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_asc_reroll() from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_asc_reroll() to authenticated; end if;
 end $$;
 
 -- ---------- grade upgrading (Grade Forge) ----------

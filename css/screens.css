@@ -3550,3 +3550,15 @@ button.danger {
   opacity: 0.55;
   filter: grayscale(0.6);
 }
+/* Perk Reroll */
+.ascrr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 14px 0 0;
+}
+.ascrr button.armed {
+  border-color: var(--gold, #ffcf4a);
+  color: var(--gold, #ffcf4a);
+}
