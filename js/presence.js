@@ -13,7 +13,7 @@ function presenceJoin() {
     PRES.n = Object.keys(ch.presenceState()).length;
     showOnline();
     // keep the open list current as players come and go
-    if ($('#mbox .onlbox')) {
+    if (onlOpen()) {
       clearTimeout(PRES.t);
       PRES.t = setTimeout(onlineList, 1500);
     }
@@ -42,14 +42,15 @@ function showOnline() {
 }
 
 // The pop-up list behind the online counter. Presence only has player ids; the server turns them into names.
+// open = the pop-up is showing the list (closing only hides the pop-up, so check that too)
+const onlOpen = () => !$('#modal').classList.contains('hide') && !!$('#mbox .onlbox');
 async function onlineList() {
   if (!PRES.ch || !CLOUD.sb) return;
-  const box = $('#mbox .onlbox');
-  if (!box) modal(`<div class="onlbox"><h3>Online now</h3><p class="mute">Loading…</p></div>`);
+  if (!onlOpen()) modal(`<div class="onlbox"><h3>Online now</h3><p class="mute">Loading…</p></div>`);
   const ids = Object.keys(PRES.ch.presenceState());
   const { data, error } = await CLOUD.sb.rpc('cd_online_players', { p_ids: ids });
+  if (!onlOpen()) return; // closed meanwhile
   const el = $('#mbox .onlbox');
-  if (!el) return; // closed meanwhile
   if (error)
     return (el.innerHTML = `<h3>Online now</h3><p class="mute">Couldn't load the list. Try again in a moment.</p>`);
   const list = data || [];
