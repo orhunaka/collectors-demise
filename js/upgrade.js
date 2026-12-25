@@ -164,7 +164,7 @@ function vForge() {
   <p class="mute" style="font-size:14px;margin:0 0 12px">${
     vm
       ? 'Forge your Holo and Alt Art copies. Each try costs coins and a spare copy of the same version (a second Holo for a Holo, a second Alt Art for an Alt Art); plain copies are never used here.'
-      : 'Each try costs coins and one duplicate of the same card (your lowest-grade normal copy is used; Holo and Alt Art copies never are).'
+      : 'Each try costs coins and one normal duplicate of the same card (your lowest-grade one). To forge Holo and Alt Art copies, switch to Holo &amp; Alt Art above.'
   } The higher the grade, the lower the chance. Below 95 a miss can lower the grade; from 95 up a miss never does.</p>
   ${t && t.c ? upPanel(t.c, t.v) : ''}
   <h3 style="margin:18px 0 10px;font-size:18px">${vm ? 'Holo &amp; Alt Art you can upgrade' : 'Cards you can upgrade'} <span class="mute">${list.length}</span></h3>
