@@ -117,6 +117,7 @@ function helpTopics() {
       'Raise the grade of your best copy.',
       [
         "Each try costs coins and one duplicate of the same card (your lowest-grade copy). It's chance-based: the higher the grade, the lower the odds.",
+        'Switch to <b>Holo &amp; Alt Art</b> at the top to forge those versions. A Holo forges with a spare Holo of the same card, an Alt Art with a spare Alt Art; plain copies are never used for them.',
         'Below 95, a miss can sometimes lower the grade by a point or two, so decide how far to push. From 95 up, a miss never lowers the grade.',
         '<b>Batch forge</b>: use − and + on each card to choose how many tries it gets (up to its spare duplicates), then tap <b>Forge all</b> to run them in one go. A card stops early if it reaches 100 or runs out of duplicates, and everything stops if you run out of coins. Max all fills in every card at once.',
       ],

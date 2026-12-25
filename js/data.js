@@ -493,6 +493,22 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '6.6.2',
+    date: '2026-12-26',
+    title: 'Forge Your Holos',
+    intro: 'Holo and Alt Art cards can now be forged too.',
+    groups: [
+      [
+        'Grade Forge',
+        [
+          'A new switch at the top of the Grade Forge picks what to forge: Normal cards, or Holo & Alt Art.',
+          'A Holo is forged with a spare Holo of the same card, and an Alt Art with a spare Alt Art. Your plain duplicates are never used for them, and the best copy of each version is always kept.',
+          'Normal forging now always works on your best normal copy, so it never changes a Holo or Alt Art by accident.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '6.6.1',
     date: '2026-12-26',
     title: 'Fairer Forge',

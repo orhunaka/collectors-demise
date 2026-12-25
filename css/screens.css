@@ -3598,3 +3598,13 @@ button.danger {
 .dgcrit.bad {
   color: #ff6b6b;
 }
+/* Grade Forge: Holo / Alt Art tags next to names (v6.6.2) */
+.upinfo h3 .vtag,
+.rows .row b .vtag {
+  font-size: 0.62em;
+  white-space: nowrap;
+  vertical-align: 0.15em;
+}
+.rows .row b .vtag {
+  font-size: 0.75em;
+}

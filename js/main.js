@@ -297,6 +297,7 @@ const A = {
     $('.uppager')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
   upgo: () => upGo(),
+  upmode: v => upMode(v),
   upfrom: v => {
     closeModal();
     view = 'forge';

@@ -1640,16 +1640,20 @@ create or replace function game.up_chance(g int) returns numeric language sql im
 create or replace function game.up_cost(p_card int, g int) returns int language sql stable set search_path = '' as $$
   select greatest(25, round(game.value(p_card, g) * 0.4))::int $$;
 
--- One Forge try: the best copy of the card, one plain duplicate (never a Holo or Alt Art) and coins.
--- Returns what happened; the caller has already locked the player.
-create or replace function game.forge_once(u uuid, p_card int) returns jsonb language plpgsql set search_path = '' as $$
+-- One Forge try on one version of a card (v6.6.2: p_v 0 normal, 1 Holo, 2 Alt Art): the best copy of that version,
+-- one spare duplicate of the same version, and coins. Returns what happened; the caller has already locked the player.
+drop function if exists game.forge_once(uuid, int);
+create or replace function game.forge_once(u uuid, p_card int, p_v int default 0) returns jsonb language plpgsql set search_path = '' as $$
 declare b game.copies; d game.copies; v_cost int; v_g int; v_n int; v_out text;
 begin
-  select * into b from game.copies where user_id = u and card_id = p_card order by grade desc, id asc limit 1;
-  if not found then raise exception 'You do not own this card yet.'; end if;
+  p_v := coalesce(p_v, 0);
+  if p_v not in (0, 1, 2) then raise exception 'Unknown card version.'; end if;
+  select * into b from game.copies where user_id = u and card_id = p_card and v = p_v order by grade desc, id asc limit 1;
+  if not found then raise exception 'You do not own this version of the card yet.'; end if;
   if b.grade >= 100 then raise exception 'This card is already Pristine 100.'; end if;
-  select * into d from game.copies where user_id = u and card_id = p_card and id <> b.id and v = 0 and not game.kept(u, id) order by grade asc, id asc limit 1;
-  if not found then raise exception 'You need a duplicate of this card to upgrade it (Holo and Alt Art copies are never used up).'; end if;
+  select * into d from game.copies where user_id = u and card_id = p_card and id <> b.id and v = p_v and not game.kept(u, id) order by grade asc, id asc limit 1;
+  if not found then raise exception '%', case when p_v = 0 then 'You need a duplicate of this card to upgrade it.'
+                                              else format('You need a second %s copy of this card to upgrade it.', case when p_v = 1 then 'Holo' else 'Alt Art' end) end; end if;
   v_cost := game.up_cost(p_card, b.grade);
   if (select coins from game.players where user_id = u) < v_cost then raise exception 'You need % coins for this upgrade.', v_cost; end if;
   delete from game.copies where id = d.id;
@@ -1670,40 +1674,46 @@ begin
   return jsonb_build_object('out', v_out, 'from', b.grade, 'to', v_g, 'cost', v_cost);
 end $$;
 
-create or replace function public.cd_upgrade(p_card int) returns jsonb
+drop function if exists public.cd_upgrade(int);
+create or replace function public.cd_upgrade(p_card int, p_v int default 0) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players;
 begin
   pl := game.lock_player(u);
-  return game.forge_once(u, p_card) || jsonb_build_object('state', game.state(u));
+  return game.forge_once(u, p_card, p_v) || jsonb_build_object('state', game.state(u));
 end $$;
 
 -- Forge many cards at once: p_n[i] tries on card p_cards[i] (at most 200 tries in all). Each card stops early when it
--- reaches 100 or runs out of plain duplicates, and everything stops when the coins run out.
-create or replace function public.cd_upgrade_batch(p_cards int[], p_n int[]) returns jsonb
+-- reaches 100 or runs out of duplicates, and everything stops when the coins run out.
+-- v6.6.2: p_vs[i] says which version of the card to forge (0 normal, 1 Holo, 2 Alt Art; missing = normal)
+drop function if exists public.cd_upgrade_batch(int[], int[]);
+create or replace function public.cd_upgrade_batch(p_cards int[], p_n int[], p_vs int[] default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; i int; k int; r jsonb; v_res jsonb := '[]'; v_from int; v_to int;
-  v_tries int; v_up int; v_drop int; v_cost int; v_stop text; v_g int;
+  v_tries int; v_up int; v_drop int; v_cost int; v_stop text; v_g int; v_v int;
 begin
   pl := game.lock_player(u);
   if p_cards is null or p_n is null or cardinality(p_cards) <> cardinality(p_n) or cardinality(p_cards) = 0 then
     raise exception 'Pick at least one card to forge.'; end if;
+  if p_vs is not null and cardinality(p_vs) <> cardinality(p_cards) then raise exception 'Pick at least one card to forge.'; end if;
   if (select sum(greatest(n, 0)) from unnest(p_n) n) > 200 then raise exception 'At most 200 tries at once.'; end if;
   for i in 1 .. cardinality(p_cards) loop
-    v_from := (select max(grade) from game.copies where user_id = u and card_id = p_cards[i]);
+    v_v := coalesce(p_vs[i], 0);
+    if v_v not in (0, 1, 2) then raise exception 'Unknown card version.'; end if;
+    v_from := (select max(grade) from game.copies where user_id = u and card_id = p_cards[i] and v = v_v);
     v_to := v_from; v_tries := 0; v_up := 0; v_drop := 0; v_cost := 0; v_stop := null;
     for k in 1 .. greatest(coalesce(p_n[i], 0), 0) loop
-      select max(grade) into v_g from game.copies where user_id = u and card_id = p_cards[i];
+      select max(grade) into v_g from game.copies where user_id = u and card_id = p_cards[i] and v = v_v;
       if v_g is null then v_stop := 'none'; exit; end if;
       if v_g >= 100 then v_stop := 'max'; exit; end if;
-      if not exists (select 1 from game.copies c where c.user_id = u and c.card_id = p_cards[i] and c.v = 0
+      if not exists (select 1 from game.copies c where c.user_id = u and c.card_id = p_cards[i] and c.v = v_v
                        and not game.kept(u, c.id)) then v_stop := 'dups'; exit; end if;
       if (select coins from game.players where user_id = u) < game.up_cost(p_cards[i], v_g) then v_stop := 'coins'; exit; end if;
-      r := game.forge_once(u, p_cards[i]);
+      r := game.forge_once(u, p_cards[i], v_v);
       v_tries := v_tries + 1; v_cost := v_cost + (r ->> 'cost')::int; v_to := (r ->> 'to')::int;
       if r ->> 'out' = 'up' then v_up := v_up + 1; elsif r ->> 'out' = 'drop' then v_drop := v_drop + 1; end if;
     end loop;
-    v_res := v_res || jsonb_build_object('id', p_cards[i], 'from', v_from, 'to', v_to, 'tries', v_tries,
+    v_res := v_res || jsonb_build_object('id', p_cards[i], 'v', v_v, 'from', v_from, 'to', v_to, 'tries', v_tries,
       'ups', v_up, 'drops', v_drop, 'cost', v_cost, 'stop', v_stop);
     exit when v_stop = 'coins';
   end loop;
@@ -2287,12 +2297,17 @@ begin
   end loop;
 end $$;
 
-revoke all on function game.forge_once(uuid, int) from public;
-revoke all on function public.cd_upgrade_batch(int[], int[]) from public;
+revoke all on function game.forge_once(uuid, int, int) from public;
+revoke all on function public.cd_upgrade(int, int) from public;
+revoke all on function public.cd_upgrade_batch(int[], int[], int[]) from public;
 do $$
 begin
-  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_upgrade_batch(int[], int[]) from anon; end if;
-  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_upgrade_batch(int[], int[]) to authenticated; end if;
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on function public.cd_upgrade(int, int) from anon;
+    revoke all on function public.cd_upgrade_batch(int[], int[], int[]) from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    grant execute on function public.cd_upgrade(int, int) to authenticated;
+    grant execute on function public.cd_upgrade_batch(int[], int[], int[]) to authenticated; end if;
 end $$;
 
 -- Profile picture, frame and "about me". Pictures 0-4 and frames 0-2 are owned by everyone; later ones need unlocking.
