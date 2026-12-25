@@ -531,14 +531,14 @@ function vLb() {
         if (!top[i]) return '<div></div>'; // keeps #1 in the middle
         const r = top[i],
           pl = Math.min(r.rank, 3);
-        return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b>${esc(r.name)}${r.asc ? ` <span class="ascmk">✦${r.asc}</span>` : ''}${r.me ? ' (you)' : ''}</b><span>${val(kind, r)}</span><i style="height:${hs[i]}px"></i></div>`;
+        return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b>${esc(r.name)}${r.asc ? ` <span class="ascmk">✦${r.asc}</span>` : ''}${r.me ? ' (you)' : ''}</b><span>${val(kind, r)}</span><i style="height:${Math.round(hs[i] * (kind === 'asc' ? 1.4 : 1))}px"></i></div>`;
       })
       .join('')}</div>`;
     const mine =
       d.me && !top.some(x => x.me)
         ? `<div class="lrow me" style="margin-top:12px"><span class="lrk">#${d.me.rank}</span><b>${esc(d.me.name)}${d.me.asc ? ` <span class="ascmk">✦${d.me.asc}</span>` : ''} (you)</b><span class="lv">${val(kind, d.me)}</span></div>`
         : '';
-    return `<div class="panel lbsec">${h}${podium}${mine}</div>`;
+    return `<div class="panel lbsec ${kind === 'asc' ? 'lbbig' : ''}">${h}${podium}${mine}</div>`;
   };
   return (
     head +

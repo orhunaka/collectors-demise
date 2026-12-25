@@ -584,6 +584,26 @@ header .who {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     max-width: 980px;
   }
+  /* Ascension Legacy leads: the full width, with a bigger podium; the other boards follow two to a row */
+  .lbgrid .lbbig {
+    grid-column: 1 / -1;
+    padding: 18px 22px;
+  }
+  .lbbig .lbt {
+    font-size: 22px;
+  }
+  .lbsec.lbbig .podium {
+    max-width: 560px;
+  }
+  .lbsec.lbbig .medal {
+    width: 44px;
+    height: 44px;
+    font-size: 20px;
+  }
+  .lbsec.lbbig .pod b,
+  .lbsec.lbbig .pod span {
+    font-size: 15px;
+  }
 }
 .lbsec {
   margin: 0;
