@@ -3,7 +3,9 @@
 // offline play uses the same odds here.
 'use strict';
 
-const UPG = { dropOnMiss: 0.4, minCost: 25, costPct: 0.4 };
+const UPG = { dropOnMiss: 0.4, safeFrom: 95, minCost: 25, costPct: 0.4 };
+// a miss can lower the grade only below 95: from 95 up a miss just keeps it (v6.6.1)
+const upCanDrop = g => g < UPG.safeFrom;
 const upChance = g => (g >= 99 ? 0.1 : g >= 95 ? 0.2 : g >= 90 ? 0.3 : g >= 80 ? 0.45 : g >= 70 ? 0.6 : 0.75);
 // with Forge Mastery: +4% per level
 const upOdds = g => Math.min(1, upChance(g) + 0.04 * perkLv('forge'));
@@ -35,7 +37,7 @@ function upLocal(c) {
       from < 80 ? 1 + Math.floor(Math.random() * 3) : from < 90 ? 1 + Math.floor(Math.random() * 2) : 1;
     to = Math.min(100, from + n);
     out = 'up';
-  } else if (Math.random() < UPG.dropOnMiss) {
+  } else if (upCanDrop(from) && Math.random() < UPG.dropOnMiss) {
     to = Math.max(1, from - (from < 90 ? 1 + Math.floor(Math.random() * 2) : 1));
     out = 'drop';
   }
@@ -109,7 +111,7 @@ function upPanel(c) {
       ${
         maxed
           ? '<p class="mute" style="margin:10px 0 0">Pristine 100. This card cannot go any higher.</p>'
-          : `<div class="kv upkv"><span>Chance of success</span><span>${pc}%</span><span>On success</span><span>${upGain(g)} grade</span><span>On a miss</span><span>${Math.round(UPG.dropOnMiss * 100)}% chance to lose ${upLoss(g)}</span><span>Cost</span><span><span class="coin"></span>${fmt(cost)} + 1 duplicate</span></div>
+          : `<div class="kv upkv"><span>Chance of success</span><span>${pc}%</span><span>On success</span><span>${upGain(g)} grade</span><span>On a miss</span><span>${upCanDrop(g) ? `${Math.round(UPG.dropOnMiss * 100)}% chance to lose ${upLoss(g)}` : 'No grade loss (95+)'}</span><span>Cost</span><span><span class="coin"></span>${fmt(cost)} + 1 duplicate</span></div>
       <button class="gold upgo" data-a="upgo" ${UP.busy || !dup || S.coins < cost ? 'disabled' : ''}>${UP.busy ? 'Forging…' : !dup ? 'No duplicates left' : S.coins < cost ? 'Not enough coins' : `Upgrade · ${fmt(cost)}`}</button>`
       }
     </div></div>`;
@@ -122,7 +124,7 @@ function vForge() {
   const c = UP.sel && CARDS[UP.sel - 1],
     pg = upPage(list.length);
   return `<div class="vh"><h2>Grade Forge</h2></div>
-  <p class="mute" style="font-size:14px;margin:0 0 12px">Each try costs coins and one duplicate of the same card (your lowest-grade copy is used; Holo and Alt Art copies never are). The higher the grade, the lower the chance, and a miss can lower the grade.</p>
+  <p class="mute" style="font-size:14px;margin:0 0 12px">Each try costs coins and one duplicate of the same card (your lowest-grade copy is used; Holo and Alt Art copies never are). The higher the grade, the lower the chance. Below 95 a miss can lower the grade; from 95 up a miss never does.</p>
   ${c ? upPanel(c) : ''}
   <h3 style="margin:18px 0 10px;font-size:18px">Cards you can upgrade <span class="mute">${list.length}</span></h3>
   ${list.length ? batchBar() : ''}

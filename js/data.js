@@ -493,6 +493,20 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '6.6.1',
+    date: '2026-12-26',
+    title: 'Fairer Forge',
+    intro: 'Pristine 100 is now reachable through the Grade Forge.',
+    groups: [
+      [
+        'Grade Forge',
+        [
+          'From grade 95 up, a miss no longer lowers the grade. It used to push cards back down almost as often as they went up, which made 100 nearly impossible to forge.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '6.6',
     date: '2026-12-25',
     title: 'Roll the Dice',

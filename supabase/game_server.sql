@@ -1633,7 +1633,7 @@ end $$;
 
 -- ---------- grade upgrading (Grade Forge) ----------
 -- Upgrade the best copy of a card: costs coins plus one duplicate of the same card (the lowest-grade one).
--- Success raises the grade; a miss can also lower it. The game shows the same odds (js/upgrade.js).
+-- Success raises the grade; below 95 a miss can also lower it. The game shows the same odds (js/upgrade.js).
 create or replace function game.up_chance(g int) returns numeric language sql immutable set search_path = '' as $$
   select case when g >= 99 then 0.10 when g >= 95 then 0.20 when g >= 90 then 0.30
               when g >= 80 then 0.45 when g >= 70 then 0.60 else 0.75 end::numeric $$;
@@ -1657,7 +1657,8 @@ begin
   if random() < game.up_chance(b.grade) + 0.04 * game.perk(u, 'forge') then
     v_n := case when b.grade < 80 then 1 + floor(random() * 3) when b.grade < 90 then 1 + floor(random() * 2) else 1 end;
     v_g := least(100, b.grade + v_n); v_out := 'up';
-  elsif random() < 0.4 then
+  -- a miss can lower the grade only below 95 (v6.6.1): from 95 up the grade just stays
+  elsif b.grade < 95 and random() < 0.4 then
     v_n := case when b.grade < 90 then 1 + floor(random() * 2) else 1 end;
     v_g := greatest(1, b.grade - v_n); v_out := 'drop';
   else
