@@ -502,7 +502,7 @@ const UPDATES = [
         'New page: Lore',
         [
           "The Collector's journal, in the menu under How to Play: how the cards began, why the sun went dark, and what the Collector's Demise really is.",
-          'One chapter for each set. A new chapter opens with every set you unlock.',
+          'One chapter for each set. Each Ascension opens a new chapter: Ascension 1 opens chapter I, and so on.',
         ],
       ],
     ],

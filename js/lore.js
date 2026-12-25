@@ -1,4 +1,4 @@
-// Lore: the journal of the Collector, one chapter per set. A chapter opens when its set is unlocked,
+// Lore: the journal of the Collector, one chapter per set. A chapter opens with each Ascension (Ascension 1 opens chapter I),
 // so the story unfolds as you play. The Collector is the one who made this world (and this game).
 'use strict';
 
@@ -49,14 +49,14 @@ function vLore() {
   const chapters = LORE.map((ch, si) => {
     const st = SETS[si];
     if (!st) return '';
-    const open = unlocked(si),
+    const open = ascLevel() >= si + 1,
       myth = CARDS.find(c => c.set === si && c.ri === 5) || CARDS.find(c => c.set === si);
     const head = `<div class="lchh"><span class="lnum">Chapter ${ROMAN(si + 1)}</span><h3>${ch.t}</h3><span class="mute">${st.n}</span></div>`;
     if (!open)
-      return `<article class="panel lch locked" style="--i:${si}">${head}<p class="mute lockt">🔒 Unlock the ${st.n} set to read this chapter.</p></article>`;
+      return `<article class="panel lch locked" style="--i:${si}">${head}<p class="mute lockt">🔒 Reach Ascension ${si + 1} to read this chapter.</p></article>`;
     return `<article class="panel lch s${si}" style="--i:${si}"><div class="lart">${cardHTML(myth, null, si ? 1 : 0)}</div><div class="ltxt">${head}${ch.p.map(t => `<p>${t}</p>`).join('')}</div></article>`;
   }).join('');
   return `<div class="vh"><h2>Lore</h2></div>
-  <p class="lintro">The journal of the Collector, the one who made this world. A new chapter opens with every set you unlock.</p>
+  <p class="lintro">The journal of the Collector, the one who made this world. Each Ascension opens a new chapter.</p>
   <div class="lore listin">${chapters}</div>`;
 }
