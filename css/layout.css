@@ -662,7 +662,13 @@ header .who {
   cursor: pointer;
 }
 .onlbox h3 {
-  margin: 0 0 14px;
+  /* as tall as the close button, so the list starts below it */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: -6px 0 16px;
+  padding-right: 56px;
 }
 .onll {
   display: grid;
