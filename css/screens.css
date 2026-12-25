@@ -305,7 +305,8 @@
 .free h3 {
   font-size: 22px;
 }
-.free div {
+/* only the text block pushes the rest right: the timer (or button) sits at the panel's right edge */
+.free > div:first-child {
   margin-right: auto;
 }
 
