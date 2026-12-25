@@ -165,7 +165,7 @@ function vChat() {
     chatPaint.seen = chatKey();
   }, 0);
   const fr = CHAT.room && FR.data && FR.data.friends.find(f => f.code === CHAT.room);
-  return `<div class="vh"><h2>Chat</h2><span class="mute">${CHAT.room ? `Private chat with ${esc(fr ? fr.name : 'a friend')}` : 'A public room for all players'}</span></div>
+  return `<div class="vh"><h2>Chat</h2>${CHAT.room ? `<span class="mute">Private chat with ${esc(fr ? fr.name : 'a friend')}</span>` : ''}</div>
   <div class="chatwrap">
     <div class="chatrooms" id="chatrooms">${chatRoomsHTML()}</div>
     <div class="panel chatbox">

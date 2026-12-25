@@ -121,7 +121,7 @@ function vForge() {
   if (!UP.sel && list.length) UP.sel = list[0].id;
   const c = UP.sel && CARDS[UP.sel - 1],
     pg = upPage(list.length);
-  return `<div class="vh"><h2>Grade Forge</h2><span class="mute">Raise the grade of your best copies.</span></div>
+  return `<div class="vh"><h2>Grade Forge</h2></div>
   <p class="mute" style="font-size:14px;margin:0 0 12px">Each try costs coins and one duplicate of the same card (your lowest-grade copy is used; Holo and Alt Art copies never are). The higher the grade, the lower the chance, and a miss can lower the grade.</p>
   ${c ? upPanel(c) : ''}
   <h3 style="margin:18px 0 10px;font-size:18px">Cards you can upgrade <span class="mute">${list.length}</span></h3>

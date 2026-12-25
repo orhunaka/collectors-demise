@@ -314,7 +314,7 @@ function varPacksHTML(si) {
 function vPacks() {
   const si = pset,
     st = SETS[si];
-  return `<div class="vh"><h2>Pack Shop</h2><span class="mute">Each new set costs more than the one before it, and its cards are worth more.</span></div>
+  return `<div class="vh"><h2>Pack Shop</h2></div>
   <div class="panel free" id="free">${freeHTML()}</div>
   <p class="inote"><span class="coin"></span>Your binder earns <b>${fmt(incomeInfo().rate)} coins an hour</b>, even while you're away (up to ${hrs(+incomeInfo().capH)} hours). <button class="lnk" data-a="nav" data-v="profile">How it works</button></p>
   ${setTabs(si, 'pset', true)}
@@ -327,7 +327,7 @@ function vPacks() {
 
 function vQuests() {
   const ready = S.quests.filter(q => q.p >= q.n).length;
-  return `<div class="vh"><h2>Quests</h2><span class="mute">Five active at all times. Claim one and a new one appears.</span></div>
+  return `<div class="vh"><h2>Quests</h2></div>
   ${ready > 1 ? `<div class="qall"><span><b>${ready} quests</b> ready to claim</span><button class="pri" data-a="claimall">Claim all</button></div>` : ''}
   <div class="ql">${S.quests
     .map((q, i) => {
@@ -348,7 +348,7 @@ function vMarket() {
     vd = d.filter(x => x.x.v),
     vt = vd.reduce((s, x) => s + sellValue(x.c, x.x.g, x.x.v), 0),
     pg = mkPage(d.length);
-  return `<div class="vh"><h2>Market</h2><span class="mute">Your best copy of each card is always kept.</span></div>
+  return `<div class="vh"><h2>Market</h2></div>
   <div class="panel sum"><div class="big">${d.length}<small> duplicates · ${fmt(tot)} coins</small></div>
   <div class="sumb"><button data-a="sellcu" ${low.length ? '' : 'disabled'}>Sell Common & Uncommon (${fmt(lt)})</button><button class="gold" data-a="sellall" ${bulk.length ? '' : 'disabled'}>Sell all duplicates</button>
   <button class="var" data-a="sellvar" ${vd.length ? '' : 'disabled'}>Sell Holo & Alt Art duplicates (${fmt(vt)})</button></div></div>
@@ -400,7 +400,7 @@ function vProfile() {
     all = CARDS.flatMap(c => copies(c.id).map(x => x.g)),
     cv = CARDS.reduce((s, c) => s + (best(c.id) != null ? value(c, best(c.id)) : 0), 0);
   const prog = rk.next ? ((sc - RANKS[rk.i][0]) / (rk.next[0] - RANKS[rk.i][0])) * 100 : 100;
-  return `<div class="vh"><h2>Profile</h2><span class="mute">Collector profile</span></div>
+  return `<div class="vh"><h2>Profile</h2></div>
   ${profileHead()}
   <div class="pgrid"><div class="panel"><div class="mute">Rank</div><div class="big" style="font-size:clamp(30px,5vw,44px)">${rk.n}</div><div class="bar" style="margin:12px 0 6px"><i style="width:${prog}%"></i></div><small class="mute">${rk.next ? `${fmt(sc)} / ${fmt(rk.next[0])} to ${rk.next[1]}` : 'Top rank reached'}</small>
    <h3 style="margin:18px 0 8px;font-size:18px">Collection score</h3><div class="kv">${SETS.map((s, si) => {
@@ -445,7 +445,7 @@ function applyZoom(z) {
 function vSettings() {
   const vol = (id, k, label, v) =>
     `<label class="vol" for="${id}"><span>${label}</span><input type="range" id="${id}" data-vol="${k}" min="0" max="100" step="1" value="${Math.round(v * 100)}"><b id="${id}-v">${Math.round(v * 100)}%</b></label>`;
-  return `<div class="vh"><h2>Settings</h2><span class="mute">Sound and account</span></div>
+  return `<div class="vh"><h2>Settings</h2></div>
   <div class="sgrid">
   <div class="panel"><h3>Sound</h3>
    ${vol('volm', 'm', 'Music', SND.mv)}
@@ -558,7 +558,7 @@ function vLb() {
 // Updates: release notes, newest first (the list lives in data.js)
 function vUpdates() {
   return (
-    `<div class="vh"><h2>Updates</h2><span class="mute">What's new in Collector's Demise</span></div>` +
+    `<div class="vh"><h2>Updates</h2></div>` +
     UPDATES.map(
       (u, i, all) =>
         (u.v.split('.')[0] !== (all[i - 1] || { v: '' }).v.split('.')[0]

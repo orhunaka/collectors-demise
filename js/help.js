@@ -208,7 +208,7 @@ function vHelp() {
     ['duel', 'Enter the Dungeon', 'Take your best cards down for loot and glory.'],
     ['col', 'Complete sets', 'Find every card and chase perfect grades.'],
   ];
-  return `<div class="vh"><h2>How to Play</h2><span class="mute">Everything in Collector's Demise, page by page.</span></div>
+  return `<div class="vh"><h2>How to Play</h2></div>
   <div class="panel hhero"><div><h3>Collect every card. Chase the perfect grade.</h3><p class="mute">Open packs to find cards, grow your binder, and use your collection in the Dungeon and minigames. Every card has a rarity and every copy a grade, so there's always something better to pull.</p></div>
   <ol class="hsteps">${steps
     .map(
