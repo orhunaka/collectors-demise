@@ -677,7 +677,7 @@ create or replace function game.chat_unread(u uuid) returns jsonb language sql s
     from (select count(*) n from (
       select 1 from game.chat c
         left join game.chat_reads r on r.user_id = u and r.room = 'global'
-       where c.room = 'global' and c.user_id <> u and c.sys is null and game.chat_visible(c, u)
+       where c.room = 'global' and (c.user_id <> u or c.sys is not null) and game.chat_visible(c, u)
          and c.id > coalesce(r.last_id, 0)
          and (r.user_id is not null or c.created_at > now() - interval '1 day')
        limit 99) m) g), '{}'::jsonb) $$;
