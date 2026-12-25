@@ -128,15 +128,16 @@ const chatTime = at => {
 const SYS_LINKS = {
   ig: ['https://www.instagram.com/collectorsdemise/', 'Instagram · @collectorsdemise'],
   yt: ['https://www.youtube.com/@CollectorsDemise', "YouTube · Collector's Demise"],
+  dc: ['https://discord.gg/H4VERdRb4Y', 'Discord · Join the server'],
 };
 function sysMsgHTML(m) {
   const txt =
     m.sys === 'promo'
-      ? 'Enjoying the game? Follow us for sneak peeks of new cards, update news and giveaways!'
+      ? 'Enjoying the game? Join our Discord and follow us for sneak peeks of new cards, update news and giveaways!'
       : esc(m.body);
   const links =
     m.sys === 'promo'
-      ? `<div class="slinks">${['ig', 'yt'].map(k => `<a class="${k}" href="${SYS_LINKS[k][0]}" target="_blank" rel="noopener noreferrer">${SYS_LINKS[k][1]}</a>`).join('')}</div>`
+      ? `<div class="slinks">${['dc', 'ig', 'yt'].map(k => `<a class="${k}" href="${SYS_LINKS[k][0]}" target="_blank" rel="noopener noreferrer">${SYS_LINKS[k][1]}</a>`).join('')}</div>`
       : '';
   return `<div class="msg sys"><div class="mhead"><b><span class="sysic">✦</span>Collector's Demise</b><span class="mute">${chatTime(m.at)}</span>${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${txt}</div>${links}</div>`;
 }
