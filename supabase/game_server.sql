@@ -859,26 +859,55 @@ begin
   return jsonb_build_object('state', game.state(u));
 end $$;
 
--- Free packs from the first set you haven't completed: a basic pack every 10 minutes, a Premium every 2 hours
--- and an Elite every 8 hours (v6.2). Each timer holds one pack until it is claimed.
+-- Free packs: a basic pack every 10 minutes, a Premium every 2 hours and an Elite every 8 hours (v6.2).
+-- Claiming one opens it on the spot: each card comes from a random set among every set the player has unlocked,
+-- with that pack type's usual odds (Holo and Alt Art still follow Ascension). Each timer holds one pack.
 drop function if exists public.cd_claim_free_pack();
 create or replace function public.cd_claim_free_pack(p_tier text default 'basic') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; v_set int; v_key text; v_at timestamptz;
+declare u uuid := game.me(); pl game.players; pk game.packs; v_at timestamptz; v_sets int[]; i int; r int; s int;
+  v_card int; v_el text; g int; v_prev int; v_new boolean; v_up boolean; v_pulls jsonb := '[]'; v_guar boolean := false;
+  v_best jsonb; v_unl jsonb; v_v int;
 begin
   pl := game.lock_player(u);
   if p_tier is null or p_tier not in ('basic', 'premium', 'elite') then raise exception 'That free pack does not exist.'; end if;
   v_at := case p_tier when 'basic' then pl.free_at when 'premium' then pl.free2_at else pl.free3_at end;
   if now() < v_at then raise exception 'Your free pack is not ready yet.'; end if;
-  v_set := game.free_set(u);
-  v_key := case when v_set > 0 then game.set_pre(v_set) || '_' else '' end || p_tier;
+  select * into pk from game.packs where key = p_tier;  -- the Genesis pack of this type: its odds, size and grades
+  v_sets := array(select x from generate_series(0, game.set_count() - 1) x where game.unlocked(u, x) order by x);
   update game.players set
     free_at  = case when p_tier = 'basic'   then now() + interval '10 minutes' else free_at end,
     free2_at = case when p_tier = 'premium' then now() + interval '2 hours'    else free2_at end,
-    free3_at = case when p_tier = 'elite'   then now() + interval '8 hours'    else free3_at end,
-    packs = jsonb_set(packs, array[v_key], to_jsonb(coalesce((packs ->> v_key)::int, 0) + 1))
+    free3_at = case when p_tier = 'elite'   then now() + interval '8 hours'    else free3_at end
   where user_id = u;
-  return jsonb_build_object('state', game.state(u), 'pack', v_key);
+  for i in 1 .. pk.k loop
+    r := game.pick_rarity(game.luck_odds(pk.odds, game.perk(u, 'luck')));
+    if pk.guar is not null and i = pk.k and r < pk.guar and not v_guar then r := pk.guar; end if;
+    if pk.guar is not null and r >= pk.guar then v_guar := true; end if;
+    s := v_sets[1 + floor(random() * array_length(v_sets, 1))::int];
+    select c.id, c.element into v_card, v_el from game.cards c
+     where c.set_idx = s and c.rarity = r order by random() limit 1;
+    g := game.roll_grade(pk.gem * (1 + 0.25 * game.perk(u, 'gem')));
+    if g < 100 then g := least(99, g + 2 * game.perk(u, 'grain')); end if;
+    v_v := game.roll_variant(u, r, s);
+    v_new := not exists (select 1 from game.copies where user_id = u and card_id = v_card);
+    select max(grade) into v_prev from game.copies where user_id = u and card_id = v_card and v = v_v;
+    v_up := v_prev is not null and g > v_prev;
+    insert into game.copies (user_id, card_id, grade, v) values (u, v_card, g, v_v);
+    v_pulls := v_pulls || jsonb_build_object('id', v_card, 'g', g, 'isNew', v_prev is null, 'up', v_up, 'v', v_v);
+    perform game.qev(u, 'pull', jsonb_build_object('r', r, 'g', g, 'el', v_el, 'isNew', v_new, 'set', s));
+    select stats -> 'best' into v_best from game.players where user_id = u;
+    if v_best is null or jsonb_typeof(v_best) <> 'object'
+       or game.value(v_card, g) > game.value((v_best ->> 'id')::int, (v_best ->> 'g')::int) then
+      update game.players set stats = jsonb_set(stats, '{best}', jsonb_build_object('id', v_card, 'g', g))
+      where user_id = u;
+    end if;
+    perform game.stat_add(u, 'pulled', 1);
+  end loop;
+  perform game.stat_add(u, 'packs', 1);
+  perform game.qev(u, 'open', jsonb_build_object('tier', pk.tier));
+  v_unl := game.check_unlocks(u);
+  return jsonb_build_object('state', game.state(u), 'pulls', v_pulls, 'unlocked', v_unl, 'tier', p_tier);
 end $$;
 
 create or replace function game.vmult(v int) returns int language sql immutable set search_path = '' as $$

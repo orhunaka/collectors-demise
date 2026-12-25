@@ -39,24 +39,7 @@ const A = {
     render();
     toast(`${P.n} added`);
   },
-  free: async v => {
-    const f = FREE.find(x => x.t === v) || FREE[0];
-    if (Date.now() < (S[f.k] || 0)) return;
-    if (ONLINE()) {
-      const res = await act('cd_claim_free_pack', { p_tier: f.t });
-      if (res) {
-        render();
-        toast(`Free ${PACKS[res.pack] ? PACKS[res.pack].n : 'pack'} claimed`);
-      }
-      return;
-    }
-    const k = freePack(f.t);
-    S.packs[k]++;
-    S[f.k] = Date.now() + f.ms;
-    save();
-    render();
-    toast(`Free ${PACKS[k].n} claimed`);
-  },
+  free: v => claimFree(v),
   card: v => detail(...String(v).split(':').map(Number)),
   vmiss: v => {
     const [id, k] = v.split(':').map(Number),

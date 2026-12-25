@@ -429,6 +429,22 @@ const FREE = [
   { t: 'premium', ms: 2 * 3600000, k: 'free2At', every: '2 hours' },
   { t: 'elite', ms: 8 * 3600000, k: 'free3At', every: '8 hours' },
 ];
+// The free packs open on the spot, with cards from every unlocked set: their own pack art and names
+const FREEP = Object.fromEntries(
+  FREE.map(({ t }, i) => [
+    'free_' + t,
+    {
+      ...TDEF[t],
+      key: 'free_' + t,
+      set: 0,
+      tier: t,
+      free: true,
+      n: ['Free Pack', 'Free Premium Pack', 'Free Elite Pack'][i],
+      el: SETS[0].pel[i],
+    },
+  ]),
+);
+const packDef = k => PACKS[k] || FREEP[k];
 const freeReady = () => FREE.filter(f => Date.now() >= (S[f.k] || 0)).length;
 const MS = [
   { n: 5, rw: { c: 50 } },
@@ -486,7 +502,7 @@ const UPDATES = [
         'Free packs',
         [
           'Alongside the free basic pack every 10 minutes, a free Premium pack now arrives every 2 hours and a free Elite pack every 8 hours.',
-          'Each one waits until you claim it, and they come from the first set you have not completed, just like the basic one.',
+          'Each one waits until you open it. Free packs open right away, with cards from every set you have unlocked.',
           'All three timers sit side by side at the top of the Pack Shop.',
         ],
       ],

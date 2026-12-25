@@ -19,7 +19,7 @@ function roll(gem) {
 // Fine Grain: +2 grade per level on pulled cards, up to 99 (a 100 stays 100)
 const grain = g => (g >= 100 ? g : Math.min(99, g + 2 * perkLv('grain')));
 function packArt(k) {
-  const P = PACKS[k],
+  const P = packDef(k),
     ti = P.var ? 2 : TIERS.indexOf(P.tier);
   return art({
     id: 900 + P.set * 10 + (P.var ? 3 + P.var : ti),
@@ -29,7 +29,7 @@ function packArt(k) {
   });
 }
 const pbox = (k, extra = '') => {
-  const P = PACKS[k];
+  const P = packDef(k);
   return `<div class="pbox s${P.set}${P.var ? ' vp' + P.var : ''}" style="--c1:${EL[P.el].c1};--c2:${EL[P.el].c2}">${packArt(k)}${extra}<h3>${P.n}</h3></div>`;
 };
 async function openPack(k) {
@@ -104,6 +104,70 @@ function openLocal(k) {
   }
   S.stats.packs++;
   qev('open', { tier: P.tier });
+  return pulls;
+}
+
+// Free packs open the moment they're claimed; each card comes from a random set among the ones you've unlocked
+async function claimFree(t) {
+  const f = FREE.find(x => x.t === t) || FREE[0],
+    k = 'free_' + f.t;
+  if (Date.now() < (S[f.k] || 0) || (ONLINE() && BUSY)) return;
+  const before = score();
+  let pulls = [];
+  sfx.tear();
+  modal(`<div class="stage">${pbox(k)}<p class="mute">Tearing it open…</p></div>`);
+  const t0 = performance.now();
+  if (ONLINE()) {
+    const res = await act('cd_claim_free_pack', { p_tier: f.t });
+    if (!res) {
+      $('#modal').classList.add('hide');
+      render();
+      return;
+    }
+    pulls = res.pulls.map(p => ({ c: CARDS[p.id - 1], g: p.g, isNew: p.isNew, up: p.up, v: p.v || 0 }));
+    const unl = [...new Set(res.unlocked || [])];
+    if (unl.length)
+      setTimeout(() => toast(`${unl.join(' and ')} unlocked! Check the Pack Shop for your free pack.`), 1600);
+  } else {
+    pulls = openFreeLocal(f.t);
+    S[f.k] = Date.now() + f.ms;
+    save();
+  }
+  const gain = score() - before;
+  pulls.sort((a, b) => a.c.ri - b.c.ri || a.g - b.g);
+  setTimeout(
+    () => {
+      if (!$('#modal').classList.contains('hide')) startReveal(k, pulls, gain);
+    },
+    Math.max(0, 950 - (performance.now() - t0)),
+  );
+}
+// Offline: the same rules as the server
+function openFreeLocal(t) {
+  const P = FREEP['free_' + t],
+    sets = SETS.map((_, si) => si).filter(unlocked),
+    pulls = [];
+  for (let i = 0; i < P.k; i++) {
+    let r = pickR(luckOdds(P.odds));
+    if (P.guar && i === P.k - 1 && r < P.guar && !pulls.some(p => p.c.ri >= P.guar)) r = P.guar;
+    const si = pick(sets),
+      c = pick(CARDS.filter(x => x.set === si && x.ri === r)),
+      g = grain(roll(P.gem * (1 + 0.25 * perkLv('gem')))),
+      v = rollVariant(c),
+      same = copies(c.id).filter(x => (x.v || 0) === v),
+      pb = same.length ? Math.max(...same.map(x => x.g)) : null,
+      cardNew = !copies(c.id).length;
+    (S.cards[c.id] = S.cards[c.id] || []).push({ u: ++S.uid, g, v });
+    const p = { c, g, v, isNew: pb == null, up: pb != null && g > pb };
+    pulls.push(p);
+    qev('pull', { ...p, isNew: cardNew });
+    S.stats.pulled++;
+    const b = S.stats.best;
+    if (!b || value(c, g) > value(CARDS[b.id - 1], b.g)) S.stats.best = { id: c.id, g };
+  }
+  S.stats.packs++;
+  qev('open', { tier: P.tier });
+  checkUnlock();
   return pulls;
 }
 
@@ -204,7 +268,7 @@ const tagHTML = p =>
         : '';
 let RV = null;
 function startReveal(k, pulls, gain) {
-  const P = PACKS[k];
+  const P = packDef(k);
   RV = { k, pulls, gain, cur: 0, ready: false };
   $('#mbox').classList.remove('bulkbox');
   $('#mbox').classList.add('revealing');
@@ -330,7 +394,7 @@ function packSummary() {
   if (!RV) return;
   const { k, pulls, gain } = RV;
   RV = null;
-  const P = PACKS[k],
+  const P = packDef(k),
     nw = pulls.filter(p => p.isNew).length,
     dup = pulls.filter(p => !p.isNew && !p.up).length;
   $('#mbox').classList.remove('revealing', 'bulkbox');

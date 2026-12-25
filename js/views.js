@@ -272,19 +272,14 @@ function vCol() {
 
 // The free packs: three timers side by side (one per pack), each holding one pack until it's claimed
 function freeHTML() {
-  const si = freeSet(),
-    why =
-      si > 0 && uniqIn(0) >= setCards(0).length
-        ? `You've completed ${SETS.filter((_, i) => i < si && uniqIn(i) >= setCards(i).length)
-            .map(s => s.n)
-            .join(' and ')}, so they come from ${SETS[si].n}.`
-        : '';
-  return `<div class="frhead"><h3>Free packs</h3><span class="mute">${why || 'One of each waits for you until you claim it.'}</span></div><div class="frg">${FREE.map(
+  const sets = SETS.filter((_, si) => unlocked(si)).map(st => st.n),
+    from = sets.length > 1 ? `${sets.slice(0, -1).join(', ')} and ${sets[sets.length - 1]}` : sets[0];
+  return `<div class="frhead"><h3>Free packs</h3><span class="mute">They open right away, with cards from ${sets.length > 1 ? 'all your unlocked sets' : 'your unlocked set'}: ${from}.</span></div><div class="frg">${FREE.map(
     f => {
       const left = (S[f.k] || 0) - Date.now(),
-        name = PACKS[PK(si, f.t)].n;
+        name = FREEP['free_' + f.t].n;
       return left <= 0
-        ? `<div class="frs ready"><div><b>${name}</b><small class="mute">Every ${f.every}</small></div><button class="pri" data-a="free" data-v="${f.t}">Claim</button></div>`
+        ? `<div class="frs ready"><div><b>${name}</b><small class="mute">Every ${f.every}</small></div><button class="pri" data-a="free" data-v="${f.t}">Open</button></div>`
         : `<div class="frs"><div><b>${name}</b><small class="mute">Every ${f.every}</small></div><div class="frees">${f.t === 'basic' && canAd() ? '<button class="adbtn" data-a="adfree"><span class="adplay">▶</span> Get it now</button>' : ''}<span class="pill frt" data-k="${f.k}">${tm(left)}</span></div></div>`;
     },
   ).join('')}</div>`;
