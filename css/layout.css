@@ -440,8 +440,14 @@ header .who b {
     --side: 264px;
   }
   body.playing #game {
-    margin-left: max(var(--side), calc(calc(50vw / var(--z, 1)) - 570px));
+    --ml: max(var(--side), calc(calc(50vw / var(--z, 1)) - 570px));
+    margin-left: var(--ml);
     margin-right: auto;
+  }
+  /* The header reaches the window's right edge (the counters sit there), while the page content stays centred:
+     it pulls its right side out by the empty space beside the content column, keeping a 32px gap at the edge. */
+  body.playing header {
+    margin-right: calc(-1 * max(0px, calc(100vw / var(--z, 1)) - var(--ml) - 1140px));
   }
   body.playing #drawer,
   body.playing #drawer.hide {
