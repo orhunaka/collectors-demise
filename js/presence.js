@@ -12,6 +12,11 @@ function presenceJoin() {
   ch.on('presence', { event: 'sync' }, () => {
     PRES.n = Object.keys(ch.presenceState()).length;
     showOnline();
+    // keep the open list current as players come and go
+    if ($('#mbox .onlbox')) {
+      clearTimeout(PRES.t);
+      PRES.t = setTimeout(onlineList, 1500);
+    }
   }).subscribe(st => {
     if (st === 'SUBSCRIBED') ch.track({ at: Date.now() }).catch(() => {});
   });
@@ -34,6 +39,26 @@ function showOnline() {
     t = fmt(PRES.n);
   if (b.textContent !== t) b.textContent = t;
   e.title = `${t} player${PRES.n === 1 ? '' : 's'} online now`;
+}
+
+// The pop-up list behind the online counter. Presence only has player ids; the server turns them into names.
+async function onlineList() {
+  if (!PRES.ch || !CLOUD.sb) return;
+  const box = $('#mbox .onlbox');
+  if (!box) modal(`<div class="onlbox"><h3>Online now</h3><p class="mute">Loading…</p></div>`);
+  const ids = Object.keys(PRES.ch.presenceState());
+  const { data, error } = await CLOUD.sb.rpc('cd_online_players', { p_ids: ids });
+  const el = $('#mbox .onlbox');
+  if (!el) return; // closed meanwhile
+  if (error)
+    return (el.innerHTML = `<h3>Online now</h3><p class="mute">Couldn't load the list. Try again in a moment.</p>`);
+  const list = data || [];
+  el.innerHTML = `<h3>Online now <span class="mute">· ${fmt(list.length)}</span></h3><div class="onll">${list
+    .map(
+      (p, i) =>
+        `<div class="onlr" style="--i:${Math.min(i, 15)}">${avatarHTML(p.avatar || 0, p.frame || 0, 40)}<b>${esc(p.name)}${p.asc ? ` <span class="ascmk">✦${p.asc}</span>` : ''}</b><span class="onlt">${p.gm ? '<span class="gmtag">GM</span>' : ''}${p.me ? '<span class="chip">You</span>' : p.friend ? '<span class="chip fr">Friend</span>' : ''}</span></div>`,
+    )
+    .join('')}</div>`;
 }
 
 // Phones can drop the connection while the game is in the background; rejoin when it comes back.

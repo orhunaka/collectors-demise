@@ -656,3 +656,52 @@ header .who {
     display: none;
   }
 }
+
+/* Online counter opens the list of players online */
+.pill.onl {
+  cursor: pointer;
+}
+.onlbox h3 {
+  margin: 0 0 14px;
+}
+.onll {
+  display: grid;
+  gap: 8px;
+  max-height: min(calc(60vh / var(--z, 1)), 520px);
+  overflow-y: auto;
+}
+.onlr {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--pan);
+  border: 1px solid var(--line);
+  animation: rise 0.3s calc(var(--i) * 40ms) both;
+}
+.onlr b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.onlt {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.onlt .chip {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.onlt .chip.fr {
+  color: var(--ok, #3fdcb8);
+}
+.onlr .av {
+  width: var(--s);
+  height: var(--s);
+  animation: none;
+}

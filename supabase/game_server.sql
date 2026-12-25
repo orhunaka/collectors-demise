@@ -3041,3 +3041,26 @@ create index if not exists design_winners_design_idx on game.design_winners (des
 create index if not exists friends_a_idx on game.friends (a);
 create index if not exists wb_feed_wb_idx on game.wb_feed (wb_id);
 create index if not exists wb_players_user_idx on game.wb_players (user_id);
+
+-- ---------- who is online ----------
+-- The online list (Realtime presence) only carries player ids; this turns them into what the list shows.
+-- Only public profile bits (the same as the leaderboard and chat), at most 200 ids, signed-in players only.
+create or replace function public.cd_online_players(p_ids uuid[]) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me();
+begin
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('name', p.name, 'avatar', p.avatar, 'frame', p.frame, 'asc', p.asc_level,
+             'gm', game.is_admin(p.user_id), 'me', p.user_id = u,
+             'friend', exists (select 1 from game.friends f where f.accepted_at is not null
+                                and ((f.a = u and f.b = p.user_id) or (f.b = u and f.a = p.user_id))))
+           order by p.user_id = u desc, p.asc_level desc, lower(p.name))
+      from game.players p
+     where p.user_id = any(p_ids[1:200])
+       and not exists (select 1 from game.blocks bl where bl.user_id = u and bl.blocked = p.user_id)), '[]'::jsonb);
+end $$;
+revoke all on function public.cd_online_players(uuid[]) from public;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_online_players(uuid[]) from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_online_players(uuid[]) to authenticated; end if;
+end $$;

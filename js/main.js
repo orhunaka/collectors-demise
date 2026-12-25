@@ -98,6 +98,7 @@ const A = {
       });
   },
   // Holo and Alt Art copies beyond the best of each kind; the second tap confirms
+  online: () => onlineList(),
   sellvar: (v, b) => {
     const d = dupes().filter(x => x.x.v);
     if (!d.length) return;
@@ -502,6 +503,10 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'frcode') {
     e.preventDefault();
     return addFriend();
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'onl') {
+    e.preventDefault();
+    return onlineList();
   }
   if (e.key === 'Escape' && !$('#drawer').classList.contains('hide')) {
     closeMenu();
