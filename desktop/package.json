@@ -1,0 +1,17 @@
+{
+  "name": "collectors-demise",
+  "version": "6.0.0",
+  "description": "Collector's Demise: a dark fantasy card-collecting game",
+  "main": "main.js",
+  "author": "Collector's Demise",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@electron/universal": "^3.0.6",
+    "electron": "^45.8.2",
+    "png2icons": "^2.0.1",
+    "resedit": "^3.1.1"
+  },
+  "productName": "Collector's Demise",
+  "private": true
+}

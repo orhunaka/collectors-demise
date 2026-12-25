@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Collector's Demise</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0714; color: #f1ecfa; font: 16px/1.5 -apple-system, 'Segoe UI', system-ui, sans-serif; }
+  body { display: grid; place-items: center; padding: 24px; box-sizing: border-box;
+    background: radial-gradient(600px 400px at 50% 30%, #2a1747, #0c0714 70%); }
+  .box { max-width: 340px; text-align: center; }
+  img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 12px 40px #000a; }
+  h1 { font: 800 24px Georgia, serif; margin: 22px 0 8px; }
+  p { color: #ab9dc2; margin: 0 0 22px; }
+  button { font: 700 17px -apple-system, 'Segoe UI', system-ui, sans-serif; color: #120c1c; background: #ffcf4a; border: 0; border-radius: 14px; padding: 13px 28px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <img src="offline-icon.png" alt="">
+  <h1>You're offline</h1>
+  <p>Collector's Demise needs an internet connection to keep your collection safe. Check your connection and try again. We'll keep trying in the background too.</p>
+  <button onclick="location.href='https://collectorsdemise.com/'">Try again</button>
+</div>
+<script>
+  // try again on its own every 10 seconds, and as soon as the computer is back online
+  const go = () => (location.href = 'https://collectorsdemise.com/');
+  addEventListener('online', go);
+  setInterval(() => navigator.onLine && go(), 10000);
+</script>
+</body>
+</html>
