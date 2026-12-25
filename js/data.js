@@ -420,6 +420,14 @@ SETS.forEach((st, si) =>
   }),
 );
 const FREE_MS = 10 * 60 * 1000;
+// v6.2 the free packs: a basic one every 10 minutes, a Premium every 2 hours, an Elite every 8 hours.
+// Each timer holds one pack until it's claimed. k is the timer's field in the save / server state.
+const FREE = [
+  { t: 'basic', ms: FREE_MS, k: 'freeAt', every: '10 minutes' },
+  { t: 'premium', ms: 2 * 3600000, k: 'free2At', every: '2 hours' },
+  { t: 'elite', ms: 8 * 3600000, k: 'free3At', every: '8 hours' },
+];
+const freeReady = () => FREE.filter(f => Date.now() >= (S[f.k] || 0)).length;
 const MS = [
   { n: 5, rw: { c: 50 } },
   { n: 10, rw: { basic: 1 } },
@@ -466,6 +474,22 @@ const RANKS = [
 
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
+  {
+    v: '6.2',
+    date: '2026-12-25',
+    title: 'More free packs',
+    intro: 'The free pack has company.',
+    groups: [
+      [
+        'Free packs',
+        [
+          'Alongside the free basic pack every 10 minutes, a free Premium pack now arrives every 2 hours and a free Elite pack every 8 hours.',
+          'Each one waits until you claim it, and they come from the first set you have not completed, just like the basic one.',
+          'All three timers sit side by side at the top of the Pack Shop.',
+        ],
+      ],
+    ],
+  },
   {
     v: '6.1.1',
     date: '2026-12-25',

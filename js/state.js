@@ -27,7 +27,7 @@ const freeSet = () => {
   const si = SETS.findIndex((_, i) => unlocked(i) && uniqIn(i) < setCards(i).length);
   return si < 0 ? 0 : si;
 };
-const freePack = () => PK(freeSet(), 'basic');
+const freePack = (t = 'basic') => PK(freeSet(), t);
 const sorted = id => [...copies(id)].sort((a, b) => b.g - a.g);
 // The copy to show off: an Alt Art first, then a Holo, then the best grade
 const showCopy = id => [...copies(id)].sort((a, b) => (b.v || 0) - (a.v || 0) || b.g - a.g)[0];
@@ -227,6 +227,8 @@ function fresh(name) {
     stats: { packs: 0, pulled: 0, sold: 0, earned: 0, best: null },
     claimed: [],
     freeAt: Date.now(),
+    free2At: Date.now(),
+    free3At: Date.now(),
     incomeAt: Date.now(),
     uid: 0,
   };
@@ -242,6 +244,9 @@ function migrate() {
   }
   S.packs = S.packs || {};
   for (const k in PACKS) S.packs[k] = S.packs[k] || 0;
+  // v6.2 older saves: the free Premium and Elite packs start ready
+  S.free2At = S.free2At || Date.now();
+  S.free3At = S.free3At || Date.now();
   S.stats = Object.assign({ packs: 0, pulled: 0, sold: 0, earned: 0, best: null, w: 0, l: 0, d: 0 }, S.stats);
   S.claimed = S.claimed || [];
   S.perks = S.perks || {};

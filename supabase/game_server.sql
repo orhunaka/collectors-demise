@@ -33,6 +33,9 @@ create table if not exists game.players (
   income_at  timestamptz not null default now(),
   created_at timestamptz not null default now());
 alter table game.players add column if not exists income_at timestamptz not null default now();
+-- v6.2 free Premium (every 2 hours) and Elite (every 8 hours) packs, next to the free basic pack
+alter table game.players add column if not exists free2_at timestamptz not null default now();
+alter table game.players add column if not exists free3_at timestamptz not null default now();
 alter table game.players alter column coins set default 500;
 
 create table if not exists game.copies (
@@ -767,6 +770,8 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'v', 3, 'name', p.name, 'coins', p.coins, 'packs', p.packs, 'stats', p.stats,
     'claimed', to_jsonb(p.claimed),
     'freeAt', (extract(epoch from p.free_at) * 1000)::bigint,
+    'free2At', (extract(epoch from p.free2_at) * 1000)::bigint,
+    'free3At', (extract(epoch from p.free3_at) * 1000)::bigint,
     'freeSet', game.free_set(u),
     'incomeAt', (extract(epoch from p.income_at) * 1000)::bigint,
     'friendCode', p.friend_code,
@@ -841,15 +846,23 @@ begin
   return jsonb_build_object('state', game.state(u));
 end $$;
 
-create or replace function public.cd_claim_free_pack() returns jsonb
+-- Free packs from the first set you haven't completed: a basic pack every 10 minutes, a Premium every 2 hours
+-- and an Elite every 8 hours (v6.2). Each timer holds one pack until it is claimed.
+drop function if exists public.cd_claim_free_pack();
+create or replace function public.cd_claim_free_pack(p_tier text default 'basic') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; v_set int; v_key text;
+declare u uuid := game.me(); pl game.players; v_set int; v_key text; v_at timestamptz;
 begin
   pl := game.lock_player(u);
-  if now() < pl.free_at then raise exception 'Your free pack is not ready yet.'; end if;
+  if p_tier is null or p_tier not in ('basic', 'premium', 'elite') then raise exception 'That free pack does not exist.'; end if;
+  v_at := case p_tier when 'basic' then pl.free_at when 'premium' then pl.free2_at else pl.free3_at end;
+  if now() < v_at then raise exception 'Your free pack is not ready yet.'; end if;
   v_set := game.free_set(u);
-  v_key := case when v_set > 0 then game.set_pre(v_set) || '_' else '' end || 'basic';
-  update game.players set free_at = now() + interval '10 minutes',
+  v_key := case when v_set > 0 then game.set_pre(v_set) || '_' else '' end || p_tier;
+  update game.players set
+    free_at  = case when p_tier = 'basic'   then now() + interval '10 minutes' else free_at end,
+    free2_at = case when p_tier = 'premium' then now() + interval '2 hours'    else free2_at end,
+    free3_at = case when p_tier = 'elite'   then now() + interval '8 hours'    else free3_at end,
     packs = jsonb_set(packs, array[v_key], to_jsonb(coalesce((packs ->> v_key)::int, 0) + 1))
   where user_id = u;
   return jsonb_build_object('state', game.state(u), 'pack', v_key);
@@ -1051,6 +1064,7 @@ begin
   -- A full wipe, Ascension included. Kept: one-time badges (The "Reis", Gametester, Weekly Creator),
   -- unlocked profile pictures and frames, the profile itself, friends and chat.
   update game.players set coins = 500, packs = game.fresh_packs(), stats = '{}', claimed = '{}', free_at = now(), income_at = now(),
+    free2_at = now(), free3_at = now(),
     badges = coalesce((select jsonb_object_agg(b.key, b.value) from jsonb_each(pl.badges) b
                         where b.key in ('reis', 'tester', 'wcreator')), '{}'::jsonb),
     asc_level = 0, perks = '{}', legacy = 0,
@@ -1536,7 +1550,7 @@ begin
   update game.players
      set coins = 500 + 20000 * v_head,
          packs = jsonb_set(game.fresh_packs(), '{elite}', to_jsonb(v_head)),
-         claimed = '{}', free_at = now(), income_at = now()
+         claimed = '{}', free_at = now(), free2_at = now(), free3_at = now(), income_at = now()
    where user_id = u;
   perform game.stat_add(u, 'asc', 1);
   return jsonb_build_object('state', game.state(u), 'perk', p_perk);

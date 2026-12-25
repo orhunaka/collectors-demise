@@ -106,7 +106,7 @@ function ascLocal(k) {
   Object.assign(S.packs, { basic: 2, premium: 1, elite: head });
   S.coins = 500 + 20000 * head;
   S.claimed = [];
-  S.freeAt = Date.now();
+  S.freeAt = S.free2At = S.free3At = Date.now();
   S.incomeAt = Date.now();
   S.fifty = null;
   S.binder = null;

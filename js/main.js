@@ -39,19 +39,20 @@ const A = {
     render();
     toast(`${P.n} added`);
   },
-  free: async () => {
-    if (Date.now() < S.freeAt) return;
+  free: async v => {
+    const f = FREE.find(x => x.t === v) || FREE[0];
+    if (Date.now() < (S[f.k] || 0)) return;
     if (ONLINE()) {
-      const res = await act('cd_claim_free_pack');
+      const res = await act('cd_claim_free_pack', { p_tier: f.t });
       if (res) {
         render();
         toast(`Free ${PACKS[res.pack] ? PACKS[res.pack].n : 'pack'} claimed`);
       }
       return;
     }
-    const k = freePack();
+    const k = freePack(f.t);
     S.packs[k]++;
-    S.freeAt = Date.now() + FREE_MS;
+    S[f.k] = Date.now() + f.ms;
     save();
     render();
     toast(`Free ${PACKS[k].n} claimed`);
@@ -657,16 +658,15 @@ function enter() {
 let wasReady = null;
 setInterval(() => {
   if (!S || view !== 'packs' || !$('#modal').classList.contains('hide')) return;
-  const left = S.freeAt - Date.now(),
-    ready = left <= 0;
+  // redraw when a timer runs out (its Claim button appears); otherwise just tick the countdowns
+  const ready = freeReady();
   if (wasReady !== null && ready !== wasReady) {
     wasReady = ready;
     render();
     return;
   }
   wasReady = ready;
-  const t = $('#freeT');
-  if (t) t.textContent = tm(left);
+  $$('.frt').forEach(t => (t.textContent = tm((S[t.dataset.k] || 0) - Date.now())));
 }, 1000);
 
 const hot = window.claude?.hot;

@@ -140,7 +140,7 @@ function header() {
         ELK.filter(k => setDone(si, k) && !S.claimed.includes(pre(si) + 'e' + k)).length,
       0,
     ),
-    packs: Object.values(S.packs).reduce((a, b) => a + b, 0) + (Date.now() >= S.freeAt ? 1 : 0),
+    packs: Object.values(S.packs).reduce((a, b) => a + b, 0) + freeReady(),
     friends: ONLINE() ? (S.friendReqs || 0) + (S.tradeReqs || 0) : 0,
     asc: ascReady() && ascOffer().length ? '✦' : 0,
     chat: ONLINE() ? chatUnread() : 0,
@@ -254,23 +254,31 @@ function vCol() {
   }</div>`;
 }
 
+// The free packs: three timers side by side (one per pack), each holding one pack until it's claimed
 function freeHTML() {
-  const left = S.freeAt - Date.now(),
-    si = freeSet(),
-    name = PACKS[PK(si, 'basic')].n,
+  const si = freeSet(),
     why =
       si > 0 && uniqIn(0) >= setCards(0).length
-        ? ` You've completed ${SETS.filter((_, i) => i < si && uniqIn(i) >= setCards(i).length)
+        ? `You've completed ${SETS.filter((_, i) => i < si && uniqIn(i) >= setCards(i).length)
             .map(s => s.n)
-            .join(' and ')}, so it comes from ${SETS[si].n}.`
+            .join(' and ')}, so they come from ${SETS[si].n}.`
         : '';
-  return left <= 0
-    ? `<div><h3>Free ${name} ready</h3><span class="mute">A new one arrives every 10 minutes.${why}</span></div><button class="pri" data-a="free">Claim free pack</button>`
-    : `<div><h3>Next free pack</h3><span class="mute">A free ${name} arrives every 10 minutes.${why}</span></div><div class="frees">${canAd() ? '<button class="adbtn" data-a="adfree"><span class="adplay">▶</span> Get it now</button>' : ''}<span class="pill" id="freeT">${tm(left)}</span></div>`;
+  return `<div class="frhead"><h3>Free packs</h3><span class="mute">${why || 'One of each waits for you until you claim it.'}</span></div><div class="frg">${FREE.map(
+    f => {
+      const left = (S[f.k] || 0) - Date.now(),
+        name = PACKS[PK(si, f.t)].n;
+      return left <= 0
+        ? `<div class="frs ready"><div><b>${name}</b><small class="mute">Every ${f.every}</small></div><button class="pri" data-a="free" data-v="${f.t}">Claim</button></div>`
+        : `<div class="frs"><div><b>${name}</b><small class="mute">Every ${f.every}</small></div><div class="frees">${f.t === 'basic' && canAd() ? '<button class="adbtn" data-a="adfree"><span class="adplay">▶</span> Get it now</button>' : ''}<span class="pill frt" data-k="${f.k}">${tm(left)}</span></div></div>`;
+    },
+  ).join('')}</div>`;
 }
+// countdown: m:ss, or h:mm:ss for the longer timers
 const tm = ms => {
-  const s = Math.ceil(ms / 1000);
-  return `${Math.floor(s / 60)}:${pad(s % 60)}`;
+  const s = Math.max(0, Math.ceil(ms / 1000)),
+    h = Math.floor(s / 3600),
+    m = Math.floor((s % 3600) / 60);
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 };
 // one pack in the shop: art, what it holds, its odds and the buy buttons
 function packPanel(k) {
