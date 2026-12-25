@@ -522,6 +522,8 @@ button.arf {
   inset: 0;
   pointer-events: none;
   z-index: 5;
+  /* effects that grow past the edge (rings, bursts) must not widen the page: phones zoom out when it does */
+  overflow-x: clip;
 }
 .fx {
   position: absolute;
