@@ -704,7 +704,9 @@ header .who {
   border-radius: 14px;
   background: var(--pan);
   border: 1px solid var(--line);
-  animation: rise 0.3s calc(var(--i) * 40ms) both;
+  /* drops in from just above: sliding up from below pushed the last row past the list's bottom for a moment,
+     which flashed a scrollbar */
+  animation: onlin 0.3s calc(var(--i) * 40ms) both;
 }
 .onlr b {
   flex: 1;
@@ -746,4 +748,10 @@ header .who {
   width: var(--s);
   height: var(--s);
   animation: none;
+}
+@keyframes onlin {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
 }
