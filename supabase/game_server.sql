@@ -909,11 +909,14 @@ begin
      where c.set_idx = pk.set_idx and c.rarity = r order by random() limit 1;
     g := game.roll_grade(pk.gem * (1 + 0.25 * game.perk(u, 'gem')));
     if g < 100 then g := least(99, g + 2 * game.perk(u, 'grain')); end if;
-    select max(grade) into v_prev from game.copies where user_id = u and card_id = v_card;
-    v_new := v_prev is null; v_up := v_prev is not null and g > v_prev;
     v_v := coalesce(pk.var, game.roll_variant(u, r, pk.set_idx));
+    -- quests count a card as new only the first time the card itself turns up...
+    v_new := not exists (select 1 from game.copies where user_id = u and card_id = v_card);
+    -- ...but the reveal judges each version on its own: a first Holo (or Alt Art) is new, not a duplicate
+    select max(grade) into v_prev from game.copies where user_id = u and card_id = v_card and v = v_v;
+    v_up := v_prev is not null and g > v_prev;
     insert into game.copies (user_id, card_id, grade, v) values (u, v_card, g, v_v);
-    v_pulls := v_pulls || jsonb_build_object('id', v_card, 'g', g, 'isNew', v_new, 'up', v_up, 'v', v_v);
+    v_pulls := v_pulls || jsonb_build_object('id', v_card, 'g', g, 'isNew', v_prev is null, 'up', v_up, 'v', v_v);
     perform game.qev(u, 'pull', jsonb_build_object('r', r, 'g', g, 'el', v_el, 'isNew', v_new, 'set', pk.set_idx));
     select stats -> 'best' into v_best from game.players where user_id = u;
     if v_best is null or jsonb_typeof(v_best) <> 'object'

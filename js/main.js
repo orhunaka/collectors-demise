@@ -61,7 +61,9 @@ const A = {
   vmiss: v => {
     const [id, k] = v.split(':').map(Number),
       c = CARDS[id - 1];
-    toast(`${VAR[k]} ${cno(c)} undiscovered · can drop from ${RAR[c.ri].n} pulls from Ascension 3`);
+    toast(
+      `${VAR[k]} ${cnoV(c, k)} undiscovered · ${SETS[c.set].n} ${RAR[c.ri].n} pulls can be ${VAR[k]} from Ascension ${varAsc(c.set)}`,
+    );
   },
   miss: v => {
     const c = CARDS[v - 1];

@@ -149,7 +149,7 @@ const VAR = { 1: 'Holo', 2: 'Alt Art' };
 function cardHTML(c, g, v) {
   const E = EL[c.el],
     F = c.el2 && EL[c.el2];
-  return `<div class="card r${c.r} s${c.set} ${F ? 'fus' : ''} ${v === 1 ? 'vholo' : v === 2 ? 'valt' : ''}" style="--c1:${E.c1};--c2:${E.c2}${F ? `;--f1:${F.c1};--f2:${F.c2}` : ''}">${F ? '<span class="fustag" aria-label="Fusion card">⟡</span>' : ''}<div class="ctop"><span class="cn">${c.name}</span><span class="cno">${cno(c)}</span></div><div class="cart">${v === 2 ? artSketch(c) : art(c)}</div><div class="cbot"><span class="crr">${v ? `<b class="vtag">${VAR[v]}</b> ` : ''}${RAR[c.ri].n}</span>${g != null ? `<span class="cg ${gcls(g)}">${g}</span>` : ''}</div></div>`;
+  return `<div class="card r${c.r} s${c.set} ${F ? 'fus' : ''} ${v === 1 ? 'vholo' : v === 2 ? 'valt' : ''}" style="--c1:${E.c1};--c2:${E.c2}${F ? `;--f1:${F.c1};--f2:${F.c2}` : ''}">${F ? '<span class="fustag" aria-label="Fusion card">⟡</span>' : ''}<div class="ctop"><span class="cn">${c.name}</span><span class="cno">${cnoV(c, v)}</span></div><div class="cart">${v === 2 ? artSketch(c) : art(c)}</div><div class="cbot"><span class="crr">${v ? `<b class="vtag">${VAR[v]}</b> ` : ''}${RAR[c.ri].n}</span>${g != null ? `<span class="cg ${gcls(g)}">${g}</span>` : ''}</div></div>`;
 }
 const thumb = (c, v) =>
   `<div class="thumb r${c.r} ${v === 1 ? 'vholo' : v === 2 ? 'valt' : ''}" style="--c1:${EL[c.el].c1};--c2:${c.el2 ? EL[c.el2].c2 : EL[c.el].c2}">${v === 2 ? artSketch(c) : art(c)}</div>`;

@@ -263,7 +263,7 @@ function vCol() {
         if (n)
           return `<button class="slot" ${st} data-a="card" data-v="${c.id}${v == null ? '' : ':' + v}" aria-label="${v ? VAR[v] + ' ' : ''}${c.name}">${n > 1 ? `<span class="cnt">×${n}</span>` : ''}${cardHTML(c, cs[0].g, v == null ? showCopy(c.id).v : v)}</button>`;
         return v
-          ? `<button class="slot" ${st} data-a="vmiss" data-v="${c.id}:${v}" aria-label="Undiscovered ${VAR[v]} ${cno(c)}"><div class="miss r${c.r} vmiss${v}"><span>${cno(c)}</span><small>${VAR[v]}</small></div></button>`
+          ? `<button class="slot" ${st} data-a="vmiss" data-v="${c.id}:${v}" aria-label="Undiscovered ${VAR[v]} ${cnoV(c, v)}"><div class="miss r${c.r} vmiss${v}"><span>${cnoV(c, v)}</span><small>${VAR[v]}</small></div></button>`
           : `<button class="slot" ${st} data-a="miss" data-v="${c.id}" aria-label="Undiscovered card ${cno(c)}"><div class="miss r${c.r}"><span>${cno(c)}</span><small>${RAR[c.ri].n}</small></div></button>`;
       })
       .join('') || '<p class="mute">No cards match these filters.</p>'
@@ -654,7 +654,7 @@ function detail(id, v) {
     k = kept(id),
     b = (v != null && cs.find(x => (x.v || 0) === v)) || cs[0],
     shownV = v != null && cs.some(x => (x.v || 0) === v) ? v : showCopy(id).v;
-  modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g, shownV)}</div></div><div><span class="mute">${SETS[c.set].n} ${cno(c)} · ${elName(c)}${c.el2 ? ' Fusion' : ''} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
+  modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g, shownV)}</div></div><div><span class="mute">${SETS[c.set].n} ${cnoV(c, shownV)} · ${elName(c)}${c.el2 ? ' Fusion' : ''} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
   <div class="slab"><span>Grade ${b.g}</span><span>${tier(b.g)}</span></div>
   ${fodder(id).length && cs[0].g < 100 ? `<button class="upbtn" data-a="upfrom" data-v="${id}">Upgrade in the Grade Forge · ${Math.round(upOdds(cs[0].g) * 100)}%</button>` : ''}
   <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span><span>Dungeon power</span><span>${RP[c.ri] + Math.round(b.g / 10)} + surge</span><span>Strong against</span><span>${els(

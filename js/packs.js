@@ -89,12 +89,15 @@ function openLocal(k) {
     if (P.guar && i === P.k - 1 && r < P.guar && !pulls.some(p => p.c.ri >= P.guar)) r = P.guar;
     const c = pick(pool(r)),
       g = grain(roll(P.gem * (1 + 0.25 * perkLv('gem')))),
-      pb = best(c.id),
-      v = P.var || rollVariant(c);
+      v = P.var || rollVariant(c),
+      // each version is judged on its own: a first Holo (or Alt Art) is new, not a duplicate
+      same = copies(c.id).filter(x => (x.v || 0) === v),
+      pb = same.length ? Math.max(...same.map(x => x.g)) : null,
+      cardNew = !copies(c.id).length;
     (S.cards[c.id] = S.cards[c.id] || []).push({ u: ++S.uid, g, v });
     const p = { c, g, v, isNew: pb == null, up: pb != null && g > pb };
     pulls.push(p);
-    qev('pull', p);
+    qev('pull', { ...p, isNew: cardNew }); // quests count a card as new only once, whatever its version
     S.stats.pulled++;
     const b = S.stats.best;
     if (!b || value(c, g) > value(CARDS[b.id - 1], b.g)) S.stats.best = { id: c.id, g };

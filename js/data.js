@@ -361,6 +361,8 @@ const gmult = g =>
 const value = (c, g) => Math.max(1, Math.round(RAR[c.ri].val * gmult(g) * SETS[c.set].mult));
 const gcls = g => (g >= 100 ? 'gp' : g >= 95 ? 'gg' : g >= 90 ? 'gm' : '');
 const cno = c => SETS[c.set].code + pad(c.no);
+// a version's own number: G49 normal, G49H Holo, G49A_A Alt Art
+const cnoV = (c, v) => cno(c) + (v === 1 ? 'H' : v === 2 ? 'A_A' : '');
 // packs
 const TIERS = ['basic', 'premium', 'elite'];
 const PK = (si, t) => (si ? SETS[si].id + '_' + t : t);
