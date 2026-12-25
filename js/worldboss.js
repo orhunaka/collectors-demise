@@ -250,9 +250,17 @@ function wbWaitHTML(v) {
       <li><b>3 strike charges,</b> one back every 20 seconds, so stay the whole hour. Element skills help the whole raid.</li>
       <li><b>Cataclysms</b> exhaust one of your cards every 5 minutes, unless someone has warded the raid with Stone's Bulwark.</li>
       <li><b>Rewards by damage:</b> coins and Elite packs from your chest, the Boss Slayer and Final Blow badges, and the Raider's Crest profile frame for the top 10.</li>
+      <li><b>Boss loot:</b> every raider who deals damage also wins one random animated crest or profile picture. If you already own it, you get nothing for that item.</li>
     </ul></div>
     ${wbResultHTML(v)}
     </div>`;
+}
+// The random crest or picture a raider won (or already had)
+function wbCosHTML(r) {
+  const k = r.cos,
+    i = +k.slice(2),
+    pic = k[0] === 'a' ? avatarHTML(i, myFr(), 72) : avatarHTML(myAv(), i, 72);
+  return `<div class="wbcos ${r.cosDup ? 'dup' : ''}">${pic}<div><small class="mute">Boss loot · ${cosKind(k)}</small><b>${esc(cosName(k))}</b><span class="mute">${r.cosDup ? 'Already yours, so nothing was given.' : 'New! Equip it from Edit profile.'}</span></div></div>`;
 }
 function wbResultHTML(v) {
   const b = v.boss;
@@ -261,7 +269,7 @@ function wbResultHTML(v) {
     r = v.me && v.me.reward;
   return `<div class="arres ${won ? 'win' : 'loss'}"><div class="arrestitle">${won ? 'Boss slain' : b.status === 'lost' ? 'The boss survived' : 'Boss ended'}</div>
     <p class="mute">${b.test ? 'Test boss · ' : ''}${esc(b.name)}${won && b.finalBy ? ` · final blow by <b>${esc(b.finalBy)}</b>` : ''} · ${v.total} raider${v.total === 1 ? '' : 's'}</p>
-    ${r ? `<div class="kv" style="max-width:340px;margin:10px auto"><span>Your damage</span><span>${fmt(v.me.dmg)} (${r.share}%)</span><span>Rank</span><span>#${r.rank}</span><span>Chest</span><span>${r.tier}</span><span>${b.test ? 'Would earn' : 'You earned'}</span><span>${fmt(r.coins)} coins${r.packs ? ` · ${r.packs} Elite pack${r.packs === 1 ? '' : 's'}` : ''}${r.frame ? " · Raider's Crest frame" : ''}</span></div><p class="mute" style="font-size:13px">${b.test ? 'Test boss: nothing was given.' : b.paid ? 'Your rewards are in your account.' : ''}</p>` : ''}
+    ${r ? `<div class="kv" style="max-width:340px;margin:10px auto"><span>Your damage</span><span>${fmt(v.me.dmg)} (${r.share}%)</span><span>Rank</span><span>#${r.rank}</span><span>Chest</span><span>${r.tier}</span><span>${b.test ? 'Would earn' : 'You earned'}</span><span>${fmt(r.coins)} coins${r.packs ? ` · ${r.packs} Elite pack${r.packs === 1 ? '' : 's'}` : ''}${r.frame ? " · Raider's Crest frame" : ''}</span></div>${r.cos ? wbCosHTML(r) : ''}<p class="mute" style="font-size:13px">${b.test ? 'Test boss: nothing was given.' : b.paid ? 'Your rewards are in your account.' : ''}</p>` : ''}
     <ol class="wbtop" style="max-width:340px;margin:8px auto 0;text-align:left">${wbTopHTML(v)}</ol></div>`;
 }
 function wbSummonHTML() {

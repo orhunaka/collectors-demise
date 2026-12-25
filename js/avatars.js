@@ -59,6 +59,59 @@ const AVATARS = [
     <path d="M0 84q12-8 25 0t25 0 25 0 25 0v16H0z" fill="#4fa9ff" opacity=".9"/>
     <path d="M0 93q12-6 25 0t25 0 25 0 25 0v7H0z" fill="#bfe3ff" opacity=".8"/>`,
   ],
+  // v6.4: World Boss pictures (5-9), won at random by raiders; animated (see .wx-* in screens.css)
+  [
+    "Titan's Eye",
+    `<rect width="100" height="100" fill="#140a24"/>
+    <g class="wx-spin30">${Array.from({ length: 12 }, (_, i) => {
+      const a = (i / 12) * Math.PI * 2;
+      return `<path d="M${50 + Math.cos(a) * 30} ${50 + Math.sin(a) * 30}L${50 + Math.cos(a) * 48} ${50 + Math.sin(a) * 48}" stroke="#ffcf4a" stroke-width="${i % 2 ? 1 : 2}" opacity=".45"/>`;
+    }).join('')}</g>
+    <g class="wx-blink"><path d="M12 50Q50 16 88 50 50 84 12 50z" fill="#f4ead2" stroke="#ffcf4a" stroke-width="2"/>
+    <circle cx="50" cy="50" r="16" fill="#c8890f"/><circle class="wx-glow" cx="50" cy="50" r="16" fill="#ffcf4a"/>
+    <ellipse cx="50" cy="50" rx="4.5" ry="12" fill="#1a0f05"/><circle cx="56" cy="43" r="3.2" fill="#fff"/></g>`,
+  ],
+  [
+    'Ember Titan',
+    `<rect width="100" height="100" fill="#1f0804"/>
+    <g class="wx-flick"><path d="M14 100Q8 70 22 52 22 70 32 74 28 54 40 36 42 56 50 60 54 40 62 30 62 52 70 56 72 40 80 48 92 66 86 100z" fill="#ff5a1f" opacity=".85"/></g>
+    <g class="wx-flick wx-d1"><path d="M24 100Q20 80 30 68 32 80 40 82 40 66 50 54 54 70 60 72 64 60 72 66 80 80 76 100z" fill="#ffb347"/></g>
+    <path d="M30 40L20 18l18 16zM70 40l10-22-18 16z" fill="#3a1a10" stroke="#ff8a3d" stroke-width="1.5"/>
+    <path d="M50 30c-14 0-22 10-22 22 0 9 4 14 8 17v9h28v-9c4-3 8-8 8-17 0-12-8-22-22-22z" fill="#2b1410" stroke="#ff8a3d" stroke-width="1.8"/>
+    <ellipse cx="41" cy="54" rx="6" ry="7" fill="#0d0402"/><ellipse cx="59" cy="54" rx="6" ry="7" fill="#0d0402"/>
+    <circle class="wx-glow" cx="41" cy="55" r="3" fill="#ffd84a"/><circle class="wx-glow" cx="59" cy="55" r="3" fill="#ffd84a"/>
+    <path d="M50 61l-3.5 6h7z" fill="#0d0402"/><path d="M42 72h16" stroke="#ff8a3d" stroke-width="1.6"/>`,
+  ],
+  [
+    'Storm Herald',
+    `<rect width="100" height="100" fill="#0c1124"/>
+    <g class="wx-rain">${Array.from({ length: 9 }, (_, i) => `<path d="M${10 + i * 10} ${58 + (i % 3) * 8}l-4 10" stroke="#9fb4ff" stroke-width="1.4" opacity=".6"/>`).join('')}</g>
+    <path class="wx-bolt" d="M54 44l-12 22h9l-6 22 18-28h-10l8-16z" fill="#fff6a8" stroke="#ffcf4a" stroke-width="1.2"/>
+    <g class="wx-drift"><path d="M14 48q0-14 15-14 4-12 18-12 14 0 18 12 16-2 18 12 6 2 6 8H14z" fill="#3a4470"/>
+    <path d="M20 50q2-10 14-10 4-8 14-8 12 0 15 10 12-1 14 8z" fill="#5a669a"/></g>
+    <circle class="wx-glow" cx="40" cy="44" r="2" fill="#bfe3ff"/><circle class="wx-glow" cx="58" cy="44" r="2" fill="#bfe3ff"/>`,
+  ],
+  [
+    'Void Leviathan',
+    `<rect width="100" height="100" fill="#0a0418"/>
+    <circle class="wx-tw" cx="16" cy="18" r="1.4" fill="#fff"/><circle class="wx-tw wx-d1" cx="84" cy="22" r="1.2" fill="#fff"/><circle class="wx-tw wx-d2" cx="78" cy="84" r="1.4" fill="#fff"/><circle class="wx-tw wx-d1" cx="12" cy="76" r="1" fill="#fff"/>
+    <g class="wx-spin30r"><circle cx="50" cy="50" r="38" fill="none" stroke="#7b3fe0" stroke-width="1.4" stroke-dasharray="4 6" opacity=".8"/>
+    <circle cx="50" cy="12" r="2.4" fill="#c18bff"/><circle cx="50" cy="88" r="2.4" fill="#c18bff"/></g>
+    <path d="M24 84Q18 60 34 50 26 40 34 28 44 18 58 22 74 26 76 42 78 56 64 60 52 64 56 76 58 86 70 88" fill="none" stroke="#3b1a6e" stroke-width="13" stroke-linecap="round"/>
+    <path d="M24 84Q18 60 34 50 26 40 34 28 44 18 58 22 74 26 76 42 78 56 64 60 52 64 56 76 58 86 70 88" fill="none" stroke="#c18bff" stroke-width="1.4" stroke-dasharray="3 5" stroke-linecap="round"/>
+    <path d="M58 22l8-10 2 12zM70 30l12-4-6 10z" fill="#c18bff"/>
+    <circle class="wx-glow" cx="62" cy="34" r="3.4" fill="#ff5cf0"/><circle cx="62" cy="34" r="1.2" fill="#0a0418"/>`,
+  ],
+  [
+    'Fallen Raider',
+    `<rect width="100" height="100" fill="#17120f"/>
+    <circle class="wx-ember" cx="24" cy="92" r="1.6" fill="#ffb347"/><circle class="wx-ember wx-d1" cx="70" cy="94" r="1.4" fill="#ff8a3d"/><circle class="wx-ember wx-d2" cx="46" cy="96" r="1.2" fill="#ffcf4a"/><circle class="wx-ember wx-d3" cx="84" cy="90" r="1.2" fill="#ffb347"/>
+    <path d="M20 100q4-22 30-24 26 2 30 24z" fill="#3b3228" stroke="#8a7350" stroke-width="1.5"/>
+    <path d="M28 54q0-30 22-32 22 2 22 32v14q-8 8-22 8-14 0-22-8z" fill="#5c5244" stroke="#b39a6a" stroke-width="2"/>
+    <path d="M50 22v54" stroke="#b39a6a" stroke-width="2" opacity=".6"/>
+    <path d="M30 50h40v7H30z" fill="#0d0a08"/><path class="wx-visor" d="M32 52.2h36v2.6H32z" fill="#3fe0c0"/>
+    <path d="M28 30q-12-8-10-22 8 10 16 12z" fill="#7a1424" stroke="#ffcf4a" stroke-width="1.2"/>`,
+  ],
 ];
 
 // [name, SVG inside a 120 × 120 box; the picture sits in the middle circle (radius 46)]
@@ -106,7 +159,91 @@ const FRAMES = [
     <circle cx="60" cy="9" r="4.5" fill="#e9e0cf"/><circle class="rc-eye" cx="58.4" cy="8.6" r="1" fill="#2a0d18"/><circle class="rc-eye" cx="61.6" cy="8.6" r="1" fill="#2a0d18"/>
     <path d="M44 114l32 0-4-9H48z" fill="#7a1424" stroke="#ffcf4a" stroke-width="1.4"/>`,
   ],
+  // v6.4: World Boss crests (4-12), won at random by raiders; animated (see .wx-* in screens.css)
+  [
+    'Ember Crest',
+    `<circle cx="60" cy="60" r="49" fill="none" stroke="#5a1a08" stroke-width="7"/>
+    ${[0, 1].map(k => `<g class="wx-flame ${k ? 'wx-d1' : ''}">${ring(12, 50, 59, (a, c, s, r1, r2, i) => (i % 2 === k ? `<path d="M${60 + Math.cos(a - 0.12) * r1} ${60 + Math.sin(a - 0.12) * r1}Q${60 + Math.cos(a + 0.1) * (r2 - 3)} ${60 + Math.sin(a + 0.1) * (r2 - 3)} ${60 + c * r2} ${60 + s * r2}Q${60 + Math.cos(a - 0.02) * (r1 + 3)} ${60 + Math.sin(a - 0.02) * (r1 + 3)} ${60 + Math.cos(a + 0.12) * r1} ${60 + Math.sin(a + 0.12) * r1}z" fill="${k ? '#ffb347' : '#ff5a1f'}"/>` : ''))}</g>`).join('')}
+    <circle class="wx-glow" cx="60" cy="60" r="49" fill="none" stroke="#ff8a3d" stroke-width="2.4"/>`,
+  ],
+  [
+    'Tide Crest',
+    `<circle cx="60" cy="60" r="49" fill="none" stroke="#0f3d6e" stroke-width="8"/>
+    <circle class="wx-spin20" cx="60" cy="60" r="49" fill="none" stroke="#4fa9ff" stroke-width="3" stroke-dasharray="12 7" stroke-linecap="round"/>
+    <circle class="wx-spin30r" cx="60" cy="60" r="55.5" fill="none" stroke="#bfe3ff" stroke-width="1.4" stroke-dasharray="2 7" stroke-linecap="round"/>
+    <g class="wx-orbit6"><circle cx="60" cy="4.5" r="2.6" fill="#e6f4ff"/></g><g class="wx-orbit9r"><circle cx="60" cy="115.5" r="2" fill="#bfe3ff"/></g>`,
+  ],
+  [
+    'Grove Crest',
+    `<circle cx="60" cy="60" r="49" fill="none" stroke="#1d4a1f" stroke-width="7"/>
+    <g class="wx-spin40">${ring(10, 0, 54, (a, c, s, r1, r2) => `<ellipse cx="${60 + c * r2}" cy="${60 + s * r2}" rx="6.5" ry="3" transform="rotate(${(a * 180) / Math.PI + 60} ${60 + c * r2} ${60 + s * r2})" fill="#4fbf5a" stroke="#1d4a1f" stroke-width=".8"/>`)}</g>
+    ${ring(5, 0, 49, (a, c, s, r1, r2, i) => `<circle class="wx-bloom ${i % 2 ? 'wx-d1' : ''}" cx="${60 + c * r2}" cy="${60 + s * r2}" r="3" fill="#ffd1f0" stroke="#ff7ac8" stroke-width="1"/>`)}`,
+  ],
+  [
+    'Storm Crest',
+    `<circle cx="60" cy="60" r="49" fill="none" stroke="#1c2140" stroke-width="8"/>
+    <circle class="wx-spin10" cx="60" cy="60" r="49" fill="none" stroke="#9fb4ff" stroke-width="1.8" stroke-dasharray="3 5"/>
+    ${ring(4, 0, 53, (a, c, s, r1, r2, i) => `<path class="wx-bolt ${['', 'wx-d1', 'wx-d2', 'wx-d3'][i]}" d="M${60 + c * r2 + 1} ${60 + s * r2 - 10}l-6 10h5l-4 10 10-13h-5l4-7z" fill="#fff6a8" stroke="#ffcf4a" stroke-width="1"/>`)}`,
+  ],
+  [
+    'Stone Crest',
+    `<circle cx="60" cy="60" r="49" fill="none" stroke="#3b3226" stroke-width="9"/>
+    <g class="wx-spin60">${ring(8, 0, 53, (a, c, s, r1, r2) => `<rect x="${60 + c * r2 - 4.5}" y="${60 + s * r2 - 4.5}" width="9" height="9" rx="1.6" transform="rotate(${(a * 180) / Math.PI + 45} ${60 + c * r2} ${60 + s * r2})" fill="#6e6150" stroke="#b39a6a" stroke-width="1"/>`)}
+    ${ring(8, 0, 53, (a, c, s, r1, r2) => `<path class="wx-glow" d="M${60 + c * r2 - 2} ${60 + s * r2}h4M${60 + c * r2} ${60 + s * r2 - 2}v4" stroke="#ffb347" stroke-width="1.4"/>`)}</g>`,
+  ],
+  [
+    'Void Crest',
+    `<circle cx="60" cy="60" r="49" fill="none" stroke="#12072a" stroke-width="8"/>
+    <circle class="wx-spin20" cx="60" cy="60" r="49" fill="none" stroke="#c18bff" stroke-width="2" stroke-dasharray="14 6 2 6"/>
+    <circle class="wx-spin10r" cx="60" cy="60" r="55" fill="none" stroke="#7b3fe0" stroke-width="2" stroke-dasharray="5 9"/>
+    <g class="wx-orbit6"><circle cx="60" cy="5" r="6" fill="#7b3fe0" opacity=".35"/><circle cx="60" cy="5" r="3" fill="#0a0418" stroke="#ff5cf0" stroke-width="1.2"/></g>`,
+  ],
+  [
+    "Titan's Halo",
+    `<g class="wx-rays">${ring(24, 50, 60, (a, c, s, r1, r2, i) => `<path d="M${60 + c * r1} ${60 + s * r1}L${60 + c * (i % 2 ? r2 - 4 : r2)} ${60 + s * (i % 2 ? r2 - 4 : r2)}" stroke="#ffcf4a" stroke-width="${i % 2 ? 1.4 : 2.6}" stroke-linecap="round"/>`)}</g>
+    <circle cx="60" cy="60" r="49" fill="none" stroke="#ffcf4a" stroke-width="5"/>
+    <circle class="wx-glow" cx="60" cy="60" r="49" fill="none" stroke="#fff6c4" stroke-width="1.6"/>
+    <path d="M44 16l4-12 6 7 6-9 6 9 6-7 4 12z" fill="#ffcf4a" stroke="#8a5f08" stroke-width="1"/>`,
+  ],
+  [
+    'Cataclysm Ring',
+    `<circle cx="60" cy="60" r="49" fill="none" stroke="#2a0a06" stroke-width="9"/>
+    <g class="wx-spin60">${ring(6, 45, 54, (a, c, s, r1, r2) => `<path class="wx-glow" d="M${60 + Math.cos(a) * 45} ${60 + Math.sin(a) * 45}L${60 + Math.cos(a + 0.08) * 49} ${60 + Math.sin(a + 0.08) * 49}L${60 + Math.cos(a - 0.03) * 51} ${60 + Math.sin(a - 0.03) * 51}L${60 + Math.cos(a + 0.05) * 54} ${60 + Math.sin(a + 0.05) * 54}" fill="none" stroke="#ff5a1f" stroke-width="1.6"/>`)}</g>
+    <circle class="wx-spin10r" cx="60" cy="60" r="56" fill="none" stroke="#ff8a3d" stroke-width="1.2" stroke-dasharray="1 9" stroke-linecap="round"/>
+    <g class="wx-orbit6"><circle cx="60" cy="11" r="2.2" fill="#ffd84a"/></g><g class="wx-orbit9r"><circle cx="60" cy="109" r="2.2" fill="#ff5a1f"/></g>`,
+  ],
+  [
+    'Prismatic Crest',
+    `<g class="wx-spin20">${['#ff5a5a', '#ffb347', '#ffe66b', '#5ee07a', '#4fa9ff', '#c18bff']
+      .map(
+        (col, i) =>
+          `<circle cx="60" cy="60" r="49" fill="none" stroke="${col}" stroke-width="6" stroke-dasharray="51.31 256.57" stroke-dashoffset="${-51.31 * i}"/>`,
+      )
+      .join('')}</g>
+    <circle class="wx-glow" cx="60" cy="60" r="55" fill="none" stroke="#fff" stroke-width="1.2"/>
+    <g class="wx-orbit6"><path d="M60 0l1.8 4.2L66 6l-4.2 1.8L60 12l-1.8-4.2L54 6l4.2-1.8z" fill="#fff"/></g>`,
+  ],
 ];
+
+// The World Boss cosmetics a raider can win (must match game.wb_cos_pool on the server)
+const WB_COS = [
+  'fr4',
+  'fr5',
+  'fr6',
+  'fr7',
+  'fr8',
+  'fr9',
+  'fr10',
+  'fr11',
+  'fr12',
+  'av5',
+  'av6',
+  'av7',
+  'av8',
+  'av9',
+];
+const cosName = k => (k[0] === 'a' ? AVATARS : FRAMES)[+k.slice(2)][0];
+const cosKind = k => (k[0] === 'a' ? 'picture' : 'crest');
 
 const avOwned = i => i < AV_START || ((S && S.cosOwn) || []).includes('av' + i);
 const frOwned = i => i < FR_START || ((S && S.cosOwn) || []).includes('fr' + i);
@@ -129,7 +266,9 @@ function pfHTML() {
       .map((x, i) =>
         owned(i)
           ? `<button class="pfopt ${i === cur ? 'on' : ''}" data-a="${act}" data-v="${i}" aria-pressed="${i === cur}" title="${esc(x[0])}">${draw(i)}<small>${esc(x[0])}</small></button>`
-          : '',
+          : WB_COS.includes((act === 'pfav' ? 'av' : 'fr') + i)
+            ? `<span class="pfopt pflock" title="World Boss reward">${draw(i)}<small>🔒 World Boss</small></span>`
+            : '',
       )
       .join('');
   return `<div class="pfed"><h2>Edit profile</h2>

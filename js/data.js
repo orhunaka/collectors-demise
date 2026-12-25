@@ -493,6 +493,23 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '6.4',
+    date: '2026-12-25',
+    title: 'Boss Loot',
+    intro: 'Every World Boss raid now drops a piece of animated loot.',
+    groups: [
+      [
+        'World Boss',
+        [
+          'Every raider who deals damage wins one random cosmetic, whether the boss falls or not. If you already own it, you get nothing for that item.',
+          "9 new animated crests: Ember, Tide, Grove, Storm, Stone and Void Crests, Titan's Halo, Cataclysm Ring and Prismatic Crest.",
+          "5 new animated profile pictures: Titan's Eye, Ember Titan, Storm Herald, Void Leviathan and Fallen Raider.",
+          'The ones you have not won yet are shown locked in Edit profile.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '6.3',
     date: '2026-12-25',
     title: 'The Lore',

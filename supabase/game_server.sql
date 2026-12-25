@@ -2786,6 +2786,10 @@ create table if not exists game.wb_players (
   sk_at timestamptz[] not null default array[null, null, null]::timestamptz[],
   last_at timestamptz not null default now(),
   primary key (wb_id, user_id));
+-- v6.4: every raider of a daily boss gets one random World Boss crest or picture ('fr4', 'av7'...);
+-- cos_dup = they already had it, so nothing was given
+alter table game.wb_players add column if not exists cos text;
+alter table game.wb_players add column if not exists cos_dup boolean;
 create table if not exists game.wb_feed (
   id bigserial primary key,
   wb_id bigint not null references game.wb (id) on delete cascade,
@@ -2841,9 +2845,16 @@ create or replace function game.wb_pick(u uuid) returns bigint language sql stab
       order by id desc limit 1),
     (select id from game.wb where not test and ended_at > now() - interval '20 hours' order by id desc limit 1)) $$;
 
--- Pay out a daily boss once it is over: coins and packs by chest, badges, and the Raider's Crest frame for the top 10
+-- The World Boss cosmetics every raider can win: 9 crests (frames 4-12) and 5 pictures (5-9), all animated
+create or replace function game.wb_cos_pool() returns text[] language sql immutable set search_path = '' as $$
+  select array['fr4','fr5','fr6','fr7','fr8','fr9','fr10','fr11','fr12','av5','av6','av7','av8','av9'] $$;
+revoke all on function game.wb_cos_pool() from public;
+
+-- Pay out a daily boss once it is over: coins and packs by chest, badges, the Raider's Crest frame for the top 10,
+-- and one random World Boss crest or picture for everyone who dealt damage (nothing if they already own it)
 create or replace function game.wb_finish(p_id bigint) returns void language plpgsql set search_path = '' as $$
 declare b game.wb; p record; r jsonb; v_key text; v_now jsonb := to_jsonb((extract(epoch from now()) * 1000)::bigint);
+  v_pool text[] := game.wb_cos_pool(); v_cos text; v_dup boolean;
 begin
   select * into b from game.wb where id = p_id for update;
   if b.test or b.rewarded or b.status not in ('won', 'lost') then return; end if;
@@ -2858,6 +2869,10 @@ begin
                            || case when b.final_by = p.user_id and not badges ? 'wb1' then jsonb_build_object('wb1', v_now) else '{}' end,
            cos_own = case when (r ->> 'frame')::boolean and not 'fr3' = any(cos_own) then array_append(cos_own, 'fr3') else cos_own end
      where user_id = p.user_id;
+    v_cos := v_pool[1 + floor(random() * array_length(v_pool, 1))::int];
+    select v_cos = any(cos_own) into v_dup from game.players where user_id = p.user_id;
+    if not v_dup then update game.players set cos_own = array_append(cos_own, v_cos) where user_id = p.user_id; end if;
+    update game.wb_players set cos = v_cos, cos_dup = v_dup where wb_id = p_id and user_id = p.user_id;
     perform game.stat_add(p.user_id, 'wbr', 1);
   end loop;
 end $$;
@@ -2902,13 +2917,13 @@ create or replace function game.wb_reward(p_id bigint, u uuid) returns jsonb lan
   select case when not exists (select 1 from me) then null else (
     select jsonb_build_object('tier', t.tier, 'coins', round(t.coins * case when b.status = 'won' then 1 else 0.4 end),
              'packs', case when b.status = 'won' then t.packs else 0 end, 'frame', me.rk <= 10 and b.status = 'won',
-             'rank', me.rk, 'share', round(me.share * 100, 1))
-      from me, game.wb b,
+             'rank', me.rk, 'share', round(me.share * 100, 1), 'cos', w.cos, 'cosDup', w.cos_dup)
+      from me, game.wb b, game.wb_players w,
            lateral (select case when me.rk = 1 then 'Mythic' when me.rk <= 3 or me.share >= 0.2 then 'Gold'
                                 when me.share >= 0.05 then 'Silver' else 'Bronze' end tier) x,
            lateral (select x.tier, (case x.tier when 'Mythic' then 6000 when 'Gold' then 3500 when 'Silver' then 2000 else 1000 end) coins,
                            (case x.tier when 'Mythic' then 3 when 'Gold' then 2 else 1 end) packs) t
-     where b.id = p_id) end $$;
+     where b.id = p_id and w.wb_id = p_id and w.user_id = u) end $$;
 
 create or replace function game.wb_view(u uuid) returns jsonb language plpgsql set search_path = '' as $$
 declare b game.wb; p game.wb_players; v_n int; v_next timestamptz; ms bigint := 1000;

@@ -3325,3 +3325,237 @@ button.danger {
     margin: 0 auto;
   }
 }
+
+/* World Boss crests and pictures (v6.4): animated. Crests turn around 60,60; pictures around 50,50 */
+.wx-spin10,
+.wx-spin10r,
+.wx-spin20,
+.wx-spin30,
+.wx-spin30r,
+.wx-spin40,
+.wx-spin60,
+.wx-orbit6,
+.wx-orbit9r,
+.wx-flame,
+.wx-rays {
+  transform-origin: 60px 60px;
+}
+.avpic .wx-spin30,
+.avpic .wx-spin30r,
+.wx-blink {
+  transform-origin: 50px 50px;
+}
+.wx-spin10 {
+  animation: wxSpin 10s linear infinite;
+}
+.wx-spin10r {
+  animation: wxSpin 10s linear infinite reverse;
+}
+.wx-spin20 {
+  animation: wxSpin 20s linear infinite;
+}
+.wx-spin30 {
+  animation: wxSpin 30s linear infinite;
+}
+.wx-spin30r {
+  animation: wxSpin 30s linear infinite reverse;
+}
+.wx-spin40 {
+  animation: wxSpin 40s linear infinite;
+}
+.wx-spin60 {
+  animation: wxSpin 60s linear infinite;
+}
+.wx-orbit6 {
+  animation: wxSpin 6s linear infinite;
+}
+.wx-orbit9r {
+  animation: wxSpin 9s linear infinite reverse;
+}
+.wx-glow {
+  animation: wxGlow 2.6s ease-in-out infinite;
+}
+.wx-flame {
+  animation: wxFlame 1.1s ease-in-out infinite alternate;
+}
+.wx-flick {
+  transform-origin: 50px 100px;
+  animation: wxFlick 0.9s ease-in-out infinite alternate;
+}
+.wx-blink {
+  animation: wxBlink 5s ease-in-out infinite;
+}
+.wx-bolt {
+  animation: wxBolt 3.4s linear infinite;
+}
+.wx-rain {
+  animation: wxRain 0.8s linear infinite;
+}
+.wx-drift {
+  animation: wxDrift 6s ease-in-out infinite alternate;
+}
+.wx-tw {
+  animation: wxGlow 1.8s ease-in-out infinite;
+}
+.wx-ember {
+  animation: wxEmber 3s linear infinite;
+}
+.wx-visor {
+  animation: wxGlow 1.6s ease-in-out infinite;
+}
+.wx-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wxBloom 2.4s ease-in-out infinite;
+}
+.wx-rays {
+  animation: wxRays 3s ease-in-out infinite;
+}
+.wx-d1 {
+  animation-delay: -0.7s;
+}
+.wx-d2 {
+  animation-delay: -1.5s;
+}
+.wx-d3 {
+  animation-delay: -2.3s;
+}
+@keyframes wxSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes wxGlow {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes wxFlame {
+  from {
+    transform: scale(0.97);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+}
+@keyframes wxFlick {
+  from {
+    transform: scaleY(0.92);
+  }
+  to {
+    transform: scaleY(1.06);
+  }
+}
+@keyframes wxBlink {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes wxBolt {
+  0%,
+  70%,
+  78%,
+  84%,
+  100% {
+    opacity: 0.3;
+  }
+  72%,
+  80% {
+    opacity: 1;
+  }
+}
+@keyframes wxRain {
+  from {
+    transform: translateY(-8px);
+  }
+  to {
+    transform: translateY(8px);
+  }
+}
+@keyframes wxDrift {
+  from {
+    transform: translateX(-3px);
+  }
+  to {
+    transform: translateX(3px);
+  }
+}
+@keyframes wxEmber {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-70px);
+    opacity: 0;
+  }
+}
+@keyframes wxBloom {
+  0%,
+  100% {
+    transform: scale(0.8);
+  }
+  50% {
+    transform: scale(1.2);
+  }
+}
+@keyframes wxRays {
+  0%,
+  100% {
+    transform: scale(0.97);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(1.02);
+    opacity: 1;
+  }
+}
+.pflock {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*='wx-'] {
+    animation: none;
+  }
+}
+.wbcos {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 340px;
+  margin: 10px auto 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 207, 74, 0.4);
+  border-radius: 14px;
+  background: rgba(255, 207, 74, 0.06);
+  text-align: left;
+}
+.wbcos > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wbcos.dup {
+  border-color: var(--line, rgba(255, 255, 255, 0.12));
+  background: none;
+}
+.wbcos.dup .av {
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
