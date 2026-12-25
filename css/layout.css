@@ -16,7 +16,7 @@ header {
   /* The fade behind the header reaches both screen edges, not just the content column.
      border-image-outset paints outside the box without making the page scroll sideways. */
   border: 0 solid;
-  border-image: linear-gradient(var(--bg) 70%, transparent) fill 0 / 0 / 0 100vw;
+  border-image: linear-gradient(var(--bg) 70%, transparent) fill 0 / 0 / 0 calc(100vw / var(--z, 1));
   flex-wrap: wrap;
 }
 header .brand {
@@ -69,7 +69,7 @@ header .brand {
   top: 0;
   bottom: 0;
   left: 0;
-  width: min(300px, 84vw);
+  width: min(300px, calc(84vw / var(--z, 1)));
   background: var(--pan);
   border-right: 1px solid var(--line);
   padding: calc(14px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
@@ -327,7 +327,7 @@ header .who b {
   margin: 8px 0 16px;
 }
 .vh h2 {
-  font-size: clamp(28px, 5vw, 40px);
+  font-size: clamp(28px, calc(5vw / var(--z, 1)), 40px);
 }
 .mute {
   color: var(--mute);
@@ -407,7 +407,7 @@ header .who b {
     opacity 0.25s,
     transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
   pointer-events: none;
-  max-width: 90vw;
+  max-width: calc(90vw / var(--z, 1));
   text-align: center;
 }
 #toast.on {
@@ -440,7 +440,7 @@ header .who b {
     --side: 264px;
   }
   body.playing #game {
-    margin-left: max(var(--side), calc(50vw - 570px));
+    margin-left: max(var(--side), calc(calc(50vw / var(--z, 1)) - 570px));
     margin-right: auto;
   }
   body.playing #drawer,

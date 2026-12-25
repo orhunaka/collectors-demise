@@ -478,7 +478,7 @@ button.arf {
 }
 .arrestitle {
   font:
-    900 clamp(38px, 9vw, 56px) Cinzel,
+    900 clamp(38px, calc(9vw / var(--z, 1)), 56px) Cinzel,
     Georgia,
     serif;
   letter-spacing: 0.06em;
@@ -1204,7 +1204,7 @@ button.arf {
 .wbhead h2 {
   margin: 0 0 4px;
   font:
-    900 clamp(22px, 4vw, 32px) Cinzel,
+    900 clamp(22px, calc(4vw / var(--z, 1)), 32px) Cinzel,
     Georgia,
     serif;
   text-shadow: 0 0 18px color-mix(in srgb, var(--c1) 60%, transparent);
@@ -1533,7 +1533,7 @@ button.arf {
 }
 .wbclockbig b {
   font:
-    900 clamp(40px, 10vw, 64px) Cinzel,
+    900 clamp(40px, calc(10vw / var(--z, 1)), 64px) Cinzel,
     Georgia,
     serif;
   color: var(--gold);
@@ -1566,7 +1566,7 @@ button.arf {
 }
 .wbclockbig b {
   font:
-    900 clamp(40px, 10vw, 64px) Cinzel,
+    900 clamp(40px, calc(10vw / var(--z, 1)), 64px) Cinzel,
     Georgia,
     serif;
   color: var(--gold);

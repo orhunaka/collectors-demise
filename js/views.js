@@ -393,6 +393,25 @@ function vProfile() {
   </div>`;
 }
 
+// Display zoom: scales the whole game (handy on big screens and in the desktop app, which has no browser zoom)
+const ZOOMS = [0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 2];
+// a level is offered only if it leaves at least 360 px of width (big zoom on a phone would cut the page off)
+// screen positions (getBoundingClientRect, pointer events) are in real pixels; divide by this to get page pixels
+const zf = () => parseFloat(document.documentElement.style.zoom) || 1;
+const zoomFits = z => z <= 1 || innerWidth / z >= 360;
+const getZoom = () => {
+  try {
+    const z = +localStorage.getItem('cd_zoom');
+    return ZOOMS.includes(z) && zoomFits(z) ? z : 1;
+  } catch (_) {
+    return 1;
+  }
+};
+function applyZoom(z) {
+  const r = document.documentElement;
+  r.style.zoom = z === 1 ? '' : z;
+  r.style.setProperty('--z', z);
+}
 function vSettings() {
   const vol = (id, k, label, v) =>
     `<label class="vol" for="${id}"><span>${label}</span><input type="range" id="${id}" data-vol="${k}" min="0" max="100" step="1" value="${Math.round(v * 100)}"><b id="${id}-v">${Math.round(v * 100)}%</b></label>`;
@@ -402,6 +421,14 @@ function vSettings() {
    ${vol('volm', 'm', 'Music', SND.mv)}
    ${vol('volf', 'f', 'Sound effects', SND.fv)}
    <button data-a="testsnd" style="margin-top:6px">Test sound effects</button>${IN_APP() ? `<label class="tgl"><span>Vibration<small class="mute">A light tap when you press buttons</small></span><input type="checkbox" data-a="haptics" ${HAPTIC.on ? 'checked' : ''}></label>` : ''}</div>
+  <div class="panel"><h3>Display</h3><label class="zsel"><span>Zoom<small class="mute">Makes everything bigger or smaller</small></span><select data-sel="zoom" aria-label="Zoom">${ZOOMS.filter(
+    zoomFits,
+  )
+    .map(
+      z =>
+        `<option value="${z}" ${z === getZoom() ? 'selected' : ''}>${Math.round(z * 100)}%${z === 1 ? ' (normal)' : ''}</option>`,
+    )
+    .join('')}</select></label></div>
   <div class="panel"><h3>${CLOUD.user ? 'Account' : 'Player'}</h3>${CLOUD.user ? `<p style="margin-top:0">Signed in as <b>${esc(CLOUD.user.email || '')}</b> (${esc(S.name)})<br><span class="mute" id="sync">${CLOUD.status || 'Saved to your account'}</span></p>` : `<p class="mute" style="margin-top:0">Playing as <b>${esc(S.name)}</b>. Progress saves in this browser under your collector name.</p>`}<div class="prow">${CLOUD.user ? '<button data-a="logout">Log out</button>' : '<button data-a="switch">Switch collector</button>'}<button data-a="reset" style="${armReset ? 'background:var(--bad);color:#fff' : ''}">${armReset ? 'Tap again to wipe' : 'Reset progress'}</button></div><small class="mute rsnote">${armReset ? 'This wipes everything: cards, coins, quests, the Dungeon, Ascension and badges. You keep one-time badges like Gametester, your profile and your unlocked pictures and frames.' : 'Reset progress starts you over from scratch, Ascension and badges included.'}</small><label class="tgl"><span>Hide offensive words<small class="mute">In chat and on player-made cards</small></span><input type="checkbox" data-a="wfilter" ${FILTER.on ? 'checked' : ''}></label>${CLOUD.user ? '<button class="lnk dellnk" style="color:inherit" data-a="blocked">Blocked players</button><button class="lnk dellnk" data-a="delaccask">Delete my account</button>' : ''}</div>
   <div class="panel"><h3>About</h3><div class="kv"><span>Version</span><span><button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></span></div><p class="mute" style="font-size:14px;margin:12px 0 0"><a href="terms.html" style="color:inherit">Terms of Use</a> · <a href="privacy.html" style="color:inherit">Privacy policy</a> · Contact: hello@collectorsdemise.com</p></div>
   </div>`;

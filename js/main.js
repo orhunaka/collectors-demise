@@ -259,6 +259,13 @@ const A = {
   blocked: () => blockedModal(),
   unblock: v => unblock(v),
   wfilter: (v, el) => setFilter(el.checked),
+  zoom: v => {
+    const z = ZOOMS.includes(+v) ? +v : 1;
+    try {
+      localStorage.setItem('cd_zoom', z);
+    } catch (_) {}
+    applyZoom(z);
+  },
   bdunowned: (v, el) => {
     BD_UNOWNED = el.checked;
     const p = el.closest('.badges');

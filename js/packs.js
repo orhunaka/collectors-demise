@@ -296,8 +296,8 @@ function bindSwipe() {
   });
   st.addEventListener('pointermove', e => {
     if (y0 == null) return;
-    dy = Math.min(0, e.clientY - y0);
-    dx = e.clientX - x0;
+    dy = Math.min(0, e.clientY - y0) / zf();
+    dx = (e.clientX - x0) / zf();
     el.style.transform = `translateY(${dy}px) rotate(${(dx * 0.05).toFixed(2)}deg)`;
   });
   const reset = () => {

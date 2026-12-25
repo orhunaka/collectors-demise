@@ -27,7 +27,7 @@ body {
     system-ui,
     sans-serif;
   overflow-x: clip;
-  min-height: 100vh;
+  min-height: calc(100vh / var(--z, 1));
 }
 h1,
 h2,

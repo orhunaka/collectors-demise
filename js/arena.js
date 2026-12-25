@@ -386,8 +386,14 @@ class ArFx {
   // centre of a seat's card, in the layer's coordinates
   at(i) {
     const b = this.layer.getBoundingClientRect(),
-      r = (this.card(i) || this.seat(i)).getBoundingClientRect();
-    return { x: r.left - b.left + r.width / 2, y: r.top - b.top + r.height / 2, w: r.width, h: r.height };
+      r = (this.card(i) || this.seat(i)).getBoundingClientRect(),
+      z = zf();
+    return {
+      x: (r.left - b.left + r.width / 2) / z,
+      y: (r.top - b.top + r.height / 2) / z,
+      w: r.width / z,
+      h: r.height / z,
+    };
   }
   el(cls, x, y, html = '', css = '') {
     const d = document.createElement('div');
@@ -575,7 +581,7 @@ class ArFx {
         while (alive) {
           const r = o.getBoundingClientRect(),
             b = this.layer.getBoundingClientRect();
-          trail(r.left - b.left + r.width / 2, r.top - b.top + r.height / 2);
+          trail((r.left - b.left + r.width / 2) / zf(), (r.top - b.top + r.height / 2) / zf());
           await pause(28);
         }
       })();

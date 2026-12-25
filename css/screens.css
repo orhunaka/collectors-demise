@@ -7,7 +7,7 @@
 }
 .big {
   font:
-    800 clamp(36px, 6vw, 56px) / 1 Cinzel,
+    800 clamp(36px, calc(6vw / var(--z, 1)), 56px) / 1 Cinzel,
     serif;
 }
 .big small {
@@ -713,7 +713,7 @@
 }
 .irate b {
   font:
-    800 clamp(30px, 5vw, 40px) Cinzel,
+    800 clamp(30px, calc(5vw / var(--z, 1)), 40px) Cinzel,
     serif;
   color: var(--gold);
 }
@@ -752,7 +752,7 @@
 }
 .frcode {
   font:
-    900 clamp(32px, 6vw, 44px) Cinzel,
+    900 clamp(32px, calc(6vw / var(--z, 1)), 44px) Cinzel,
     Georgia,
     serif;
   letter-spacing: 0.12em;
@@ -2184,8 +2184,8 @@ button.trmini::after {
 .chatbox {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  height: min(68vh, 640px);
-  height: min(68dvh, 640px);
+  height: min(calc(68vh / var(--z, 1)), 640px);
+  height: min(calc(68dvh / var(--z, 1)), 640px);
   padding: 0;
   overflow: hidden;
 }
@@ -2265,8 +2265,8 @@ button.trmini::after {
     max-width: 180px;
   }
   .chatbox {
-    height: calc(100vh - 250px);
-    height: calc(100dvh - 250px);
+    height: calc(calc(100vh / var(--z, 1)) - 250px);
+    height: calc(calc(100dvh / var(--z, 1)) - 250px);
     min-height: 320px;
   }
 }
@@ -2952,4 +2952,22 @@ button.danger {
 
 .nw {
   white-space: nowrap;
+}
+
+/* Settings: the desktop app's zoom */
+.zsel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.zsel span {
+  display: grid;
+  font-weight: 700;
+}
+.zsel small {
+  font-weight: 400;
+}
+.zsel select {
+  min-width: 140px;
 }
