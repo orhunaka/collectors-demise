@@ -135,13 +135,14 @@ async function buyOpen(k) {
     Math.max(0, 950 - (performance.now() - t0)),
   );
 }
-// Every card deals in, one after another, without any scrolling: about 1.3 s when they all fit on screen,
+// Every card deals in, one after another, without any scrolling: done with the deal sound when they all fit on screen,
 // a little slower when the list is longer than the screen (phones), so cards are still dealing as you scroll down.
 function dealOnScroll(g) {
   const cards = [...g.querySelectorAll('.sumc.wait')];
   if (!cards.length) return;
   // --i is in steps of 90 ms
-  const d = g.scrollHeight > g.clientHeight + 4 ? 0.6 : Math.min(0.5, 14 / cards.length);
+  // when they all fit (PC): the last card starts 0.83 s in and finishes with the deal sound (12 ticks, ~1.3 s)
+  const d = g.scrollHeight > g.clientHeight + 4 ? 0.6 : Math.min(0.5, 9.2 / Math.max(1, cards.length - 1));
   cards.forEach((c, i) => {
     c.style.setProperty('--i', i * d);
     c.classList.remove('wait');
