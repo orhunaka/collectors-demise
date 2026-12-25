@@ -85,7 +85,8 @@ function menuHTML(b) {
         `<button class="mi ${v === view ? 'on' : ''}" style="--i:${i}" data-a="nav" data-v="${v}">${ic}<span>${l}</span>${b[v] ? `<span class="bd">${b[v]}</span>` : ''}${v === 'chat' && b.chatpm ? `<span class="bd pm" title="Private messages">${b.chatpm}</span>` : ''}</button>`,
     ).join('') +
     `<div class="dsep"></div><button class="mi ${view === 'help' ? 'on' : ''}" style="--i:${MENU.length}" data-a="nav" data-v="help">${HELP_ICON}<span>How to Play</span></button>` +
-    `<button class="mi ${view === 'settings' ? 'on' : ''}" style="--i:${MENU.length + 1}" data-a="nav" data-v="settings">${GEAR_ICON}<span>Settings</span></button>` +
+    `<button class="mi ${view === 'lore' ? 'on' : ''}" style="--i:${MENU.length + 1}" data-a="nav" data-v="lore">${LORE_ICON}<span>Lore</span></button>` +
+    `<button class="mi ${view === 'settings' ? 'on' : ''}" style="--i:${MENU.length + 2}" data-a="nav" data-v="settings">${GEAR_ICON}<span>Settings</span></button>` +
     `<div class="dfoot">Collector's Demise <button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></div>`
   );
 }
@@ -607,6 +608,7 @@ function render(anim) {
       profile: vProfile,
       settings: vSettings,
       help: vHelp,
+      lore: vLore,
       wb: vWB,
       lb: vLb,
       friends: vFriends,

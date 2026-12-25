@@ -3243,3 +3243,85 @@ button.danger {
 .msg.sys .slinks .dc {
   background: #5865f2;
 }
+
+/* ---------- Lore: the Collector's journal ---------- */
+.lintro {
+  margin: -6px 0 18px;
+  color: var(--mut, #b7a9d3);
+  font-size: 15px;
+  max-width: 44em;
+}
+.lore {
+  display: grid;
+  gap: 16px;
+  max-width: 900px;
+}
+.lch {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  padding: 22px;
+}
+.listin .lch {
+  animation: rise 0.45s both;
+  animation-delay: calc(var(--i) * 70ms);
+}
+.lart {
+  position: sticky;
+  top: 90px;
+}
+.lart .card {
+  width: 100%;
+  transform: rotate(-3deg);
+  box-shadow: 0 14px 34px #0009;
+}
+.lchh {
+  margin-bottom: 10px;
+}
+.lnum {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.lchh h3 {
+  font-size: 26px;
+  margin: 2px 0 2px;
+}
+.ltxt p {
+  margin: 0 0 12px;
+  line-height: 1.65;
+  font-size: 16px;
+}
+.ltxt p:first-of-type::first-letter {
+  float: left;
+  font:
+    800 52px/0.85 Cinzel,
+    Georgia,
+    serif;
+  color: var(--gold);
+  margin: 4px 8px 0 0;
+}
+.lch.locked {
+  display: block;
+  opacity: 0.75;
+  border-style: dashed;
+}
+.lch.locked .lockt {
+  margin: 4px 0 0;
+}
+@media (max-width: 640px) {
+  .lch {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 18px;
+  }
+  .lart {
+    position: static;
+    width: 150px;
+    margin: 0 auto;
+  }
+}

@@ -493,6 +493,21 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '6.3',
+    date: '2026-12-25',
+    title: 'The Lore',
+    intro: "The story behind Collector's Demise, told by the Collector himself.",
+    groups: [
+      [
+        'New page: Lore',
+        [
+          "The Collector's journal, in the menu under How to Play: how the cards began, why the sun went dark, and what the Collector's Demise really is.",
+          'One chapter for each set. A new chapter opens with every set you unlock.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '6.2',
     date: '2026-12-25',
     title: 'More free packs',
