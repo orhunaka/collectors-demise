@@ -364,6 +364,30 @@
 .sum .big {
   margin-right: auto;
 }
+/* Holo & Alt Art duplicates: its own line, under the other sell buttons */
+.sumv {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: flex-end;
+}
+.sumv button.var {
+  border-color: rgba(190, 150, 255, 0.5);
+  background: linear-gradient(
+    120deg,
+    rgba(120, 200, 255, 0.14),
+    rgba(200, 120, 255, 0.16),
+    rgba(255, 210, 120, 0.12)
+  );
+}
+.sumv button.confirm {
+  border-color: var(--bad, #ff6b7a);
+  background: rgba(255, 107, 122, 0.16);
+}
+@media (max-width: 640px) {
+  .sumv {
+    justify-content: flex-start;
+  }
+}
 .rows {
   display: grid;
   gap: 8px;

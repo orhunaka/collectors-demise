@@ -318,17 +318,20 @@ function vMarket() {
     tot = bulk.reduce((s, x) => s + sellValue(x.c, x.x.g), 0),
     low = d.filter(x => x.c.ri <= 1),
     lt = low.reduce((s, x) => s + sellValue(x.c, x.x.g), 0),
+    vd = d.filter(x => x.x.v),
+    vt = vd.reduce((s, x) => s + sellValue(x.c, x.x.g, x.x.v), 0),
     pg = mkPage(d.length);
   return `<div class="vh"><h2>Market</h2><span class="mute">Your best copy of each card is always kept.</span></div>
   <div class="panel sum"><div class="big">${d.length}<small> duplicates · ${fmt(tot)} coins</small></div>
-  <button data-a="sellcu" ${low.length ? '' : 'disabled'}>Sell Common & Uncommon (${fmt(lt)})</button><button class="gold" data-a="sellall" ${bulk.length ? '' : 'disabled'}>Sell all duplicates</button></div>
+  <button data-a="sellcu" ${low.length ? '' : 'disabled'}>Sell Common & Uncommon (${fmt(lt)})</button><button class="gold" data-a="sellall" ${bulk.length ? '' : 'disabled'}>Sell all duplicates</button>
+  <div class="sumv"><button class="var" data-a="sellvar" ${vd.length ? '' : 'disabled'}>Sell Holo & Alt Art duplicates (${fmt(vt)})</button></div></div>
   <p class="mute" style="font-size:14px;margin:0 0 12px">Price = rarity base × grade × set. Mint 90+ is worth 2.5×, Gem Mint 95+ 4×, a Pristine 100 12×. ${SETS.slice(
     1,
   )
     .map(st => `${st.n} cards sell for ${st.mult}×`)
     .join(
       ', ',
-    )}. If you pull a better copy, your old best becomes a duplicate. Holo copies sell for 2× and Alt Art for 3×; the sell-all buttons never sell them.</p>
+    )}. If you pull a better copy, your old best becomes a duplicate. Holo copies sell for 2× and Alt Art for 3×; only their own button sells them, and your best Holo and best Alt Art of each card are always kept.</p>
   ${pg.html}<div class="rows">${
     d
       .slice(pg.from, pg.to)

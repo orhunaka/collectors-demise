@@ -97,6 +97,22 @@ const A = {
         render();
       });
   },
+  // Holo and Alt Art copies beyond the best of each kind; the second tap confirms
+  sellvar: (v, b) => {
+    const d = dupes().filter(x => x.x.v);
+    if (!d.length) return;
+    if (!b.dataset.ok) {
+      b.dataset.ok = '1';
+      b.classList.add('confirm');
+      b.textContent = `Tap again to sell ${d.length} Holo & Alt Art`;
+      return setTimeout(() => b.isConnected && render(), 3500);
+    }
+    outAll('.row.var', async () => {
+      await sell(d);
+      MK.pg = 0;
+      render();
+    });
+  },
   sellcu: async () => {
     const d = dupes().filter(x => x.c.ri <= 1 && !x.x.v);
     if (d.length) {
