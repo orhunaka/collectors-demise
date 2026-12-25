@@ -364,13 +364,14 @@
 .sum .big {
   margin-right: auto;
 }
-/* Holo & Alt Art duplicates: its own line, under the other sell buttons */
-.sumv {
-  flex-basis: 100%;
-  display: flex;
-  justify-content: flex-end;
+/* Market sell buttons: one block, the Holo & Alt Art button spans the full width under the other two */
+.sumb {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 10px;
 }
-.sumv button.var {
+.sumb button.var {
+  grid-column: 1 / -1;
   border-color: rgba(190, 150, 255, 0.5);
   background: linear-gradient(
     120deg,
@@ -379,15 +380,21 @@
     rgba(255, 210, 120, 0.12)
   );
 }
-.sumv button.confirm {
+.sumb button.var:disabled {
+  border-color: var(--line);
+  background: none;
+}
+.sumb button.confirm {
   border-color: var(--bad, #ff6b7a);
   background: rgba(255, 107, 122, 0.16);
 }
 @media (max-width: 640px) {
-  .sumv {
-    justify-content: flex-start;
+  .sumb {
+    grid-template-columns: 1fr;
+    width: 100%;
   }
 }
+
 .rows {
   display: grid;
   gap: 8px;

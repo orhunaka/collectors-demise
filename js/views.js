@@ -323,8 +323,8 @@ function vMarket() {
     pg = mkPage(d.length);
   return `<div class="vh"><h2>Market</h2><span class="mute">Your best copy of each card is always kept.</span></div>
   <div class="panel sum"><div class="big">${d.length}<small> duplicates · ${fmt(tot)} coins</small></div>
-  <button data-a="sellcu" ${low.length ? '' : 'disabled'}>Sell Common & Uncommon (${fmt(lt)})</button><button class="gold" data-a="sellall" ${bulk.length ? '' : 'disabled'}>Sell all duplicates</button>
-  <div class="sumv"><button class="var" data-a="sellvar" ${vd.length ? '' : 'disabled'}>Sell Holo & Alt Art duplicates (${fmt(vt)})</button></div></div>
+  <div class="sumb"><button data-a="sellcu" ${low.length ? '' : 'disabled'}>Sell Common & Uncommon (${fmt(lt)})</button><button class="gold" data-a="sellall" ${bulk.length ? '' : 'disabled'}>Sell all duplicates</button>
+  <button class="var" data-a="sellvar" ${vd.length ? '' : 'disabled'}>Sell Holo & Alt Art duplicates (${fmt(vt)})</button></div></div>
   <p class="mute" style="font-size:14px;margin:0 0 12px">Price = rarity base × grade × set. Mint 90+ is worth 2.5×, Gem Mint 95+ 4×, a Pristine 100 12×. ${SETS.slice(
     1,
   )
