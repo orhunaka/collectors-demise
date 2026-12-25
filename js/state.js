@@ -21,13 +21,6 @@ const unlocked = si => si === 0 || uniqIn(si - 1) >= UNLOCK_AT;
 const normIn = si => setCards(si).filter(c => copies(c.id).some(x => !x.v)).length;
 const varPackOk = si => ascLevel() >= varAsc(si) && normIn(si) >= setCards(si).length;
 const packOk = k => unlocked(PACKS[k].set) && (!PACKS[k].var || varPackOk(PACKS[k].set));
-// The free pack comes from the first unlocked set you haven't completed; Genesis if every one is complete.
-const freeSet = () => {
-  if (ONLINE() && S.freeSet != null) return S.freeSet;
-  const si = SETS.findIndex((_, i) => unlocked(i) && uniqIn(i) < setCards(i).length);
-  return si < 0 ? 0 : si;
-};
-const freePack = (t = 'basic') => PK(freeSet(), t);
 const sorted = id => [...copies(id)].sort((a, b) => b.g - a.g);
 // The copy to show off: an Alt Art first, then a Holo, then the best grade
 const showCopy = id => [...copies(id)].sort((a, b) => (b.v || 0) - (a.v || 0) || b.g - a.g)[0];
@@ -247,7 +240,7 @@ function migrate() {
   // v6.2 older saves: the free Premium and Elite packs start ready
   S.free2At = S.free2At || Date.now();
   S.free3At = S.free3At || Date.now();
-  S.stats = Object.assign({ packs: 0, pulled: 0, sold: 0, earned: 0, best: null, w: 0, l: 0, d: 0 }, S.stats);
+  S.stats = Object.assign({ packs: 0, pulled: 0, sold: 0, earned: 0, best: null }, S.stats);
   S.claimed = S.claimed || [];
   S.perks = S.perks || {};
   S.asc = S.asc || 0;

@@ -207,11 +207,8 @@ begin
   end if;
 end $$;
 
--- The free pack comes from the first set the player has not completed (Genesis, then Eclipse, then Requiem),
--- among the sets they have unlocked. With every unlocked set complete, it is a Genesis pack.
-create or replace function game.free_set(u uuid) returns int language sql stable set search_path = '' as $$
-  select coalesce((select s from generate_series(0, game.set_count() - 1) s
-                    where game.unlocked(u, s) and game.uniq_in(u, s) < game.set_size(s) order by s limit 1), 0) $$;
+-- free packs used to come from one set (game.free_set); since v6.2 they draw from every unlocked set
+drop function if exists game.free_set(uuid);
 
 create or replace function game.stat_add(u uuid, k text, n int) returns void language sql set search_path = '' as $$
   update game.players set stats = jsonb_set(stats, array[k], to_jsonb(coalesce((stats ->> k)::int, 0) + n))
@@ -492,8 +489,7 @@ begin
                       and not exists (select 1 from game.copies c where c.user_id = u and c.card_id = g.id)) then
     v_new := v_new || jsonb_build_object('pantheon', v_now); end if;
   for k in select x.k from (values
-      ('duel', coalesce((pl.stats ->> 'w')::int, 0) + coalesce((pl.stats ->> 'l')::int, 0) + coalesce((pl.stats ->> 'd')::int, 0)
-               + coalesce((pl.stats ->> 'dgr')::int, 0)),
+      ('duel', coalesce((pl.stats ->> 'dgr')::int, 0)),
       ('dgc0', coalesce((pl.stats ->> 'dgc0')::int, 0)), ('dgc1', coalesce((pl.stats ->> 'dgc1')::int, 0)),
       ('dgc2', coalesce((pl.stats ->> 'dgc2')::int, 0)),
       ('bm', coalesce((pl.stats ->> 'bm')::int, 0)),
@@ -785,7 +781,6 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'freeAt', (extract(epoch from p.free_at) * 1000)::bigint,
     'free2At', (extract(epoch from p.free2_at) * 1000)::bigint,
     'free3At', (extract(epoch from p.free3_at) * 1000)::bigint,
-    'freeSet', game.free_set(u),
     'incomeAt', (extract(epoch from p.income_at) * 1000)::bigint,
     'friendCode', p.friend_code,
     'badges', p.badges,
@@ -1183,8 +1178,7 @@ create or replace function game.friend_card(u uuid) returns jsonb language sql s
     'sets', (select jsonb_agg(coalesce((select count(distinct c.card_id) from game.copies c
                 join game.cards k on k.id = c.card_id where c.user_id = u and k.set_idx = s), 0) order by s)
                from generate_series(0, game.set_count() - 1) s),
-    'w', coalesce((p.stats ->> 'w')::int, 0), 'l', coalesce((p.stats ->> 'l')::int, 0),
-    'd', coalesce((p.stats ->> 'd')::int, 0), 'dgb', p.dg_best, 'dgc', coalesce((p.stats ->> 'dgc')::int, 0), 'packs', coalesce((p.stats ->> 'packs')::int, 0),
+    'dgb', p.dg_best, 'dgc', coalesce((p.stats ->> 'dgc')::int, 0), 'packs', coalesce((p.stats ->> 'packs')::int, 0),
     'best', p.stats -> 'best', 'bm', game.bm_level(u), 'rate', (game.income(u) ->> 'rate')::int,
     'badges', p.badges, 'avatar', p.avatar, 'frame', p.frame, 'bio', p.bio,
     'since', (extract(epoch from p.created_at) * 1000)::bigint)
@@ -1722,7 +1716,7 @@ begin
           + coalesce((select sum(150 * game.set_pts(set_idx)) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0)
           + game.perf_bonus(pl.badges)) * (1 + 0.1 * pl.asc_level)) + pl.legacy)::int score,
            coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
-           coalesce((pl.stats ->> 'w')::int, 0) wins, pl.asc_level ascn, pl.legacy lgc, pl.dg_best depth,
+           pl.asc_level ascn, pl.legacy lgc, pl.dg_best depth,
            pl.ar_rating rating, coalesce((pl.stats ->> 'ar')::int, 0) arp
       from game.players pl),
   ranked as (
@@ -1734,9 +1728,9 @@ begin
     'kind', v_kind,
     'total', (select count(*) from ranked),
     'top', coalesce((select jsonb_agg(jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards,
-              'wins', wins, 'asc', ascn, 'legacy', lgc, 'depth', depth, 'rating', rating, 'me', user_id = u) order by rk, name)
+              'asc', ascn, 'legacy', lgc, 'depth', depth, 'rating', rating, 'me', user_id = u) order by rk, name)
             from (select * from ranked order by rk, name limit 3) t), '[]'::jsonb),
-    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'wins', wins, 'asc', ascn, 'legacy', lgc, 'depth', depth, 'rating', rating)
+    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'asc', ascn, 'legacy', lgc, 'depth', depth, 'rating', rating)
              from ranked where user_id = u))
   into v;
   return v;
@@ -3177,3 +3171,21 @@ do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_online_players(uuid[]) from anon; end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_online_players(uuid[]) to authenticated; end if;
 end $$;
+
+
+-- ---------- housekeeping ----------
+-- Run nightly by a pg_cron job (see schedules.sql): finished Arena matches over a day old (and stuck ones nobody
+-- is in any more), and World Bosses over two days old, with their seats, cards, raiders and feed (cascades).
+create or replace function game.cleanup() returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_ar int; v_wb int;
+begin
+  delete from game.arena a
+   where (a.status <> 'live' and coalesce(a.ended_at, a.created_at) < now() - interval '1 day')
+      or (a.status = 'live' and a.deadline < now() - interval '1 day'
+          and not exists (select 1 from game.players p where p.ar_match = a.id));
+  get diagnostics v_ar = row_count;
+  delete from game.wb w where w.status <> 'live' and coalesce(w.ended_at, w.ends_at) < now() - interval '2 days';
+  get diagnostics v_wb = row_count;
+  return jsonb_build_object('arena', v_ar, 'wb', v_wb);
+end $$;
+revoke all on function game.cleanup() from public;

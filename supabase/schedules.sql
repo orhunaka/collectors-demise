@@ -3,3 +3,9 @@
 create extension if not exists pg_cron;
 select cron.unschedule('cd-chat-promo') where exists (select 1 from cron.job where jobname = 'cd-chat-promo');
 select cron.schedule('cd-chat-promo', '0 */3 * * *', 'select game.chat_promo()');
+
+-- Nightly housekeeping at 04:17 Istanbul (01:17 UTC): old Arena matches and World Bosses (game.cleanup),
+-- and scheduler logs over a week old.
+select cron.unschedule('cd-cleanup') where exists (select 1 from cron.job where jobname = 'cd-cleanup');
+select cron.schedule('cd-cleanup', '17 1 * * *',
+  $$select game.cleanup(); delete from cron.job_run_details where end_time < now() - interval '7 days'$$);

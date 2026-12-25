@@ -137,10 +137,7 @@ function setState(st) {
   S.cards = S.cards || {};
   S.claimed = S.claimed || [];
   S.quests = S.quests || [];
-  S.stats = Object.assign(
-    { packs: 0, pulled: 0, sold: 0, earned: 0, best: null, w: 0, l: 0, d: 0 },
-    S.stats || {},
-  );
+  S.stats = Object.assign({ packs: 0, pulled: 0, sold: 0, earned: 0, best: null }, S.stats || {});
   S.packs = S.packs || {};
   for (const k in PACKS) S.packs[k] = S.packs[k] || 0;
   return true;

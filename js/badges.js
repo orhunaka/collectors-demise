@@ -199,7 +199,7 @@ function awardLocal() {
     before = { ...got },
     now = Date.now();
   const earned = {
-    duel: (st.w || 0) + (st.l || 0) + (st.d || 0) + (st.dgr || 0) > 0,
+    duel: (st.dgr || 0) > 0,
     dgc0: (st.dgc0 || 0) > 0,
     dgc1: (st.dgc1 || 0) > 0,
     dgc2: (st.dgc2 || 0) > 0,
