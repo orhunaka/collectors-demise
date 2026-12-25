@@ -141,8 +141,11 @@ function dealOnScroll(g) {
   const cards = [...g.querySelectorAll('.sumc.wait')];
   if (!cards.length) return;
   // --i is in steps of 90 ms
-  // when they all fit (PC): the last card starts 0.83 s in and finishes with the deal sound (12 ticks, ~1.3 s)
-  const d = g.scrollHeight > g.clientHeight + 4 ? 0.6 : Math.min(0.5, 9.2 / Math.max(1, cards.length - 1));
+  // the last card starts 0.83 s in and finishes with the deal sound (12 ticks, ~1.3 s)
+  // computers (a mouse) always finish with the sound; touch screens keep a slower pace when the list is longer
+  // than the screen, so cards are still dealing as you scroll down
+  const pc = matchMedia('(hover: hover) and (pointer: fine)').matches,
+    d = !pc && g.scrollHeight > g.clientHeight + 4 ? 0.6 : Math.min(0.5, 9.2 / Math.max(1, cards.length - 1));
   cards.forEach((c, i) => {
     c.style.setProperty('--i', i * d);
     c.classList.remove('wait');
