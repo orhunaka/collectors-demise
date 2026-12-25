@@ -1836,7 +1836,7 @@ begin
   end if;
   delete from game.chat where room = 'global' and sys = 'promo';
   insert into game.chat (room, user_id, body, sys) values ('global', a,
-    'Enjoying the game? Follow us for sneak peeks of new cards, update news and giveaways! instagram.com/collectorsdemise · youtube.com/@CollectorsDemise',
+    'Enjoying the game? Join our Discord and follow us for sneak peeks of new cards, update news and giveaways! discord.gg/H4VERdRb4Y · instagram.com/collectorsdemise · youtube.com/@CollectorsDemise',
     'promo');
   return true;
 end $$;
