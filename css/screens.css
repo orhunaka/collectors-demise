@@ -2263,8 +2263,9 @@ button.trmini::after {
 .chatbox {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  height: min(calc(68vh / var(--z, 1)), 640px);
-  height: min(calc(68dvh / var(--z, 1)), 640px);
+  /* fills the window: everything above it (header, title) and the note below take about 214px */
+  height: max(420px, calc(calc(100vh / var(--z, 1)) - var(--chat-gap, 214px)));
+  height: max(420px, calc(calc(100dvh / var(--z, 1)) - var(--chat-gap, 214px)));
   padding: 0;
   overflow: hidden;
 }
