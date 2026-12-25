@@ -658,8 +658,10 @@ create or replace function game.chat_visible(c game.chat, u uuid) returns boolea
 create or replace function game.dm_room(x uuid, y uuid) returns text language sql immutable set search_path = '' as $$
   select 'dm:' || least(x::text, y::text) || ':' || greatest(x::text, y::text) $$;
 -- unread private messages per friend code, e.g. {"K7Q2PX": 3}
+-- Unread messages: per friend (by friend code) and, under 'global', in the public room (counted up to 99;
+-- a player who has never opened the public room counts only the last day's messages there).
 create or replace function game.chat_unread(u uuid) returns jsonb language sql stable set search_path = '' as $$
-  select coalesce(jsonb_object_agg(p.friend_code, x.n), '{}'::jsonb)
+  select coalesce((select jsonb_object_agg(p.friend_code, x.n)
     from (select case when f.a = u then f.b else f.a end o from game.friends f
            where (f.a = u or f.b = u) and f.accepted_at is not null) fr
     cross join lateral (
@@ -667,7 +669,15 @@ create or replace function game.chat_unread(u uuid) returns jsonb language sql s
        where c.room = game.dm_room(u, fr.o) and c.user_id <> u and game.chat_visible(c, u)
          and c.id > coalesce((select r.last_id from game.chat_reads r where r.user_id = u and r.room = c.room), 0)) x
     join game.players p on p.user_id = fr.o
-   where x.n > 0 $$;
+   where x.n > 0), '{}'::jsonb)
+  || coalesce((select case when g.n > 0 then jsonb_build_object('global', g.n) end
+    from (select count(*) n from (
+      select 1 from game.chat c
+        left join game.chat_reads r on r.user_id = u and r.room = 'global'
+       where c.room = 'global' and c.user_id <> u and game.chat_visible(c, u)
+         and c.id > coalesce(r.last_id, 0)
+         and (r.user_id is not null or c.created_at > now() - interval '1 day')
+       limit 99) m) g), '{}'::jsonb) $$;
 
 -- ---------- Dungeon (v5.0) ----------
 -- A roguelike run of 10 floors with a party of 5 cards. Floors 1-9 offer 2-3 paths (monster, treasure,

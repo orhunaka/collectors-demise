@@ -31,14 +31,18 @@ function chatLeave() {
 function chatPing(p) {
   if (!S) return;
   const here = view === 'chat' && !document.hidden;
+  // the public room counts under 'global', a friend's private chat under their friend code
+  let key;
   if (p.room === 'global') {
-    if (here && !CHAT.room) chatFetch();
-    return;
+    if (here && !CHAT.room) return chatFetch();
+    key = 'global';
+  } else {
+    if (!p.to || p.to !== S.friendCode) return;
+    if (here && CHAT.room === p.from) return chatFetch();
+    key = p.from;
   }
-  if (!p.to || p.to !== S.friendCode) return;
-  if (here && CHAT.room === p.from) return chatFetch();
   S.chatUnread = S.chatUnread || {};
-  S.chatUnread[p.from] = (S.chatUnread[p.from] || 0) + 1;
+  S.chatUnread[key] = Math.min(99, (S.chatUnread[key] || 0) + 1);
   if (view === 'chat') chatPaint();
   else render();
 }
@@ -104,7 +108,7 @@ async function chatDelete(id) {
 
 function chatOpen(code) {
   CHAT.room = code || '';
-  if (S.chatUnread && code) delete S.chatUnread[code];
+  if (S.chatUnread) delete S.chatUnread[code || 'global'];
   render();
   chatFetch();
 }
@@ -133,7 +137,7 @@ function chatLogHTML() {
 function chatRoomsHTML() {
   const fr = (FR.data && FR.data.friends) || [],
     un = (S && S.chatUnread) || {};
-  return `<button class="croom ${CHAT.room ? '' : 'on'}" data-a="chatroom" data-v=""><span class="crdot glob"></span>Everyone</button>${fr
+  return `<button class="croom ${CHAT.room ? '' : 'on'}" data-a="chatroom" data-v=""><span class="crdot glob"></span>Everyone${un.global ? `<span class="crbd">${un.global}</span>` : ''}</button>${fr
     .map(
       f =>
         `<button class="croom ${CHAT.room === f.code ? 'on' : ''}" data-a="chatroom" data-v="${f.code}"><span class="crdot"></span>${esc(clean(f.name))}${un[f.code] ? `<span class="crbd">${un[f.code]}</span>` : ''}</button>`,
@@ -150,6 +154,7 @@ function chatPaint() {
   const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
   log.innerHTML = chatLogHTML();
   if (rooms) rooms.innerHTML = chatRoomsHTML();
+  header(); // the menu's Chat badge follows the unread counts
   if (atEnd || !chatPaint.seen || chatPaint.seen !== chatKey()) log.scrollTop = log.scrollHeight;
   chatPaint.seen = chatKey();
 }
@@ -158,7 +163,9 @@ function vChat() {
   if (!ONLINE())
     return `<div class="vh"><h2>Chat</h2></div><div class="panel mute">Sign in to chat with other players.</div>`;
   if (!FR.data && !FR.loading) setTimeout(() => loadFriends(), 0);
-  if (!CHAT.msgs[chatKey()] && !CHAT.loading) setTimeout(() => chatFetch(), 0);
+  // fetch when the room isn't loaded yet, or has unread messages (that also marks them read)
+  if ((!CHAT.msgs[chatKey()] || (S.chatUnread || {})[CHAT.room || 'global']) && !CHAT.loading)
+    setTimeout(() => chatFetch(), 0);
   setTimeout(() => {
     const log = $('#chatlog');
     if (log) log.scrollTop = log.scrollHeight;
