@@ -20,16 +20,22 @@ function roll(gem) {
 const grain = g => (g >= 100 ? g : Math.min(99, g + 2 * perkLv('grain')));
 function packArt(k) {
   const P = PACKS[k],
-    ti = TIERS.indexOf(P.tier);
-  return art({ id: 900 + P.set * 10 + ti, el: P.el, ri: ti * 2 + 1, set: P.set });
+    ti = P.var ? 2 : TIERS.indexOf(P.tier);
+  return art({
+    id: 900 + P.set * 10 + (P.var ? 3 + P.var : ti),
+    el: P.el,
+    ri: P.var ? 5 : ti * 2 + 1,
+    set: P.set,
+  });
 }
 const pbox = (k, extra = '') => {
   const P = PACKS[k];
-  return `<div class="pbox s${P.set}" style="--c1:${EL[P.el].c1};--c2:${EL[P.el].c2}">${packArt(k)}${extra}<h3>${P.n}</h3></div>`;
+  return `<div class="pbox s${P.set}${P.var ? ' vp' + P.var : ''}" style="--c1:${EL[P.el].c1};--c2:${EL[P.el].c2}">${packArt(k)}${extra}<h3>${P.n}</h3></div>`;
 };
 async function openPack(k) {
   const P = PACKS[k];
   if (!P || S.packs[k] < 1 || (ONLINE() && BUSY)) return;
+  if (!ONLINE() && !packOk(k)) return toast('These packs are still locked');
   const before = score();
   let pulls = [];
   if (ONLINE()) {
@@ -84,7 +90,7 @@ function openLocal(k) {
     const c = pick(pool(r)),
       g = grain(roll(P.gem * (1 + 0.25 * perkLv('gem')))),
       pb = best(c.id),
-      v = rollVariant(c);
+      v = P.var || rollVariant(c);
     (S.cards[c.id] = S.cards[c.id] || []).push({ u: ++S.uid, g, v });
     const p = { c, g, v, isNew: pb == null, up: pb != null && g > pb };
     pulls.push(p);
@@ -104,6 +110,7 @@ async function buyOpen(k) {
   const P = PACKS[k],
     n = BULK;
   if (!P || (ONLINE() && BUSY)) return;
+  if (!ONLINE() && !packOk(k)) return toast('These packs are still locked');
   if (S.coins < P.price * n) return toast(`You need ${fmt(P.price * n)} coins for 10 packs`);
   const before = score();
   let pulls = [];

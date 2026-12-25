@@ -272,6 +272,37 @@ const tm = ms => {
   const s = Math.ceil(ms / 1000);
   return `${Math.floor(s / 60)}:${pad(s % 60)}`;
 };
+// one pack in the shop: art, what it holds, its odds and the buy buttons
+function packPanel(k) {
+  const P = PACKS[k],
+    si = P.set,
+    st = SETS[si];
+  return `<div class="panel pack">${pbox(k, `<span class="own">${S.packs[k]} owned</span>`)}
+  <div>${P.d}${si ? ` <b style="color:#d7dcff">${st.n} set.</b>` : ''}</div><div class="odds">${luckOdds(
+    P.odds,
+  )
+    .map((o, i) =>
+      o ? `<span class="r${RAR[i].k}"><b>${RAR[i].n}</b> ${+o.toFixed(o < 1 ? 2 : 1)}%</span>` : '',
+    )
+    .join('')}<span>Gem grade chance ${+(P.gem * (1 + 0.25 * perkLv('gem')) * 100).toFixed(1)}%</span></div>
+  <div class="prow pbtns"><button class="pri" data-a="open" data-v="${k}" ${S.packs[k] ? '' : 'disabled'}>Open</button><button class="gold" data-a="buy" data-v="${k}" ${S.coins >= P.price ? '' : 'disabled'}>Buy · ${fmt(P.price)} <span class="coin"></span></button><button class="gold b10" data-a="buyopen" data-v="${k}" ${S.coins >= P.price * 10 ? '' : 'disabled'}>Buy 10 &amp; Open · ${fmt(P.price * 10)} <span class="coin"></span></button></div></div>`;
+}
+// v6.1 a set's Holo and Alt Art packs, or what is still needed to open them
+function varPacksHTML(si) {
+  const st = SETS[si],
+    need = varAsc(si),
+    lv = ascLevel(),
+    have = normIn(si),
+    all = setCards(si).length;
+  if (varPackOk(si))
+    return `<h3 class="vph">Holo &amp; Alt Art packs</h3><div class="packs">${VTIERS.map(t => packPanel(PK(si, t))).join('')}</div>`;
+  const row = (done, txt) =>
+    `<li class="${done ? 'ok' : ''}"><span class="vpck">${done ? '✓' : ''}</span>${txt}</li>`;
+  return `<h3 class="vph">Holo &amp; Alt Art packs</h3><div class="panel vplock"><div class="vpbox">${VTIERS.map(t => pbox(PK(si, t))).join('')}</div><div><b>🔒 ${st.n} Holo Pack and Alt Art Pack</b><p class="mute">3 cards, all Epic or better, every card a Holo or an Alt Art. To open them:</p><ul class="vpreq">${row(
+    lv >= need,
+    `Reach Ascension ${need}${lv >= need ? '' : ` <span class="mute">(you're at ${lv})</span>`}`,
+  )}${row(have >= all, `Collect every normal ${st.n} card <span class="mute">(${have} / ${all})</span>`)}</ul></div></div>`;
+}
 function vPacks() {
   const si = pset,
     st = SETS[si];
@@ -282,19 +313,7 @@ function vPacks() {
   ${
     !unlocked(si)
       ? lockHTML(si)
-      : `<div class="packs">${TIERS.map(t => {
-          const k = PK(si, t),
-            P = PACKS[k];
-          return `<div class="panel pack">${pbox(k, `<span class="own">${S.packs[k]} owned</span>`)}
-  <div>${P.d}${si ? ` <b style="color:#d7dcff">${st.n} set.</b>` : ''}</div><div class="odds">${luckOdds(
-    P.odds,
-  )
-    .map((o, i) =>
-      o ? `<span class="r${RAR[i].k}"><b>${RAR[i].n}</b> ${+o.toFixed(o < 1 ? 2 : 1)}%</span>` : '',
-    )
-    .join('')}<span>Gem grade chance ${+(P.gem * (1 + 0.25 * perkLv('gem')) * 100).toFixed(1)}%</span></div>
-  <div class="prow pbtns"><button class="pri" data-a="open" data-v="${k}" ${S.packs[k] ? '' : 'disabled'}>Open</button><button class="gold" data-a="buy" data-v="${k}" ${S.coins >= P.price ? '' : 'disabled'}>Buy · ${fmt(P.price)} <span class="coin"></span></button><button class="gold b10" data-a="buyopen" data-v="${k}" ${S.coins >= P.price * 10 ? '' : 'disabled'}>Buy 10 &amp; Open · ${fmt(P.price * 10)} <span class="coin"></span></button></div></div>`;
-        }).join('')}</div>`
+      : `<div class="packs">${TIERS.map(t => packPanel(PK(si, t))).join('')}</div>${varPacksHTML(si)}`
   }`;
 }
 

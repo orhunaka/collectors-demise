@@ -17,6 +17,10 @@ const best = id => {
 const uniqIn = si => setCards(si).filter(c => copies(c.id).length).length;
 const uniq = () => CARDS.filter(c => copies(c.id).length).length;
 const unlocked = si => si === 0 || uniqIn(si - 1) >= UNLOCK_AT;
+// v6.1 a set's Holo and Alt Art packs: its variants unlocked by Ascension and a normal copy of every one of its cards
+const normIn = si => setCards(si).filter(c => copies(c.id).some(x => !x.v)).length;
+const varPackOk = si => ascLevel() >= varAsc(si) && normIn(si) >= setCards(si).length;
+const packOk = k => unlocked(PACKS[k].set) && (!PACKS[k].var || varPackOk(PACKS[k].set));
 // The free pack comes from the first unlocked set you haven't completed; Genesis if every one is complete.
 const freeSet = () => {
   if (ONLINE() && S.freeSet != null) return S.freeSet;

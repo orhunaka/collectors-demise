@@ -13,6 +13,8 @@ create table if not exists game.cards (
 create table if not exists game.packs (
   key text primary key, set_idx int not null, tier text not null, price int not null,
   k int not null, odds float8[] not null, gem float8 not null, guar int);
+-- v6.1 Holo and Alt Art packs: var is the version every card in the pack comes as (1 Holo, 2 Alt Art)
+alter table game.packs add column if not exists var int;
 -- v6.0 Fusion cards have a second element
 alter table game.cards add column if not exists el2 text;
 
@@ -84,6 +86,19 @@ insert into game.packs values
   ('zen_elite',  3,'elite',   9375, 3, '{0,0,60,28,20,6}',         0.14, null)
 on conflict (key) do update set set_idx=excluded.set_idx, tier=excluded.tier, price=excluded.price,
   k=excluded.k, odds=excluded.odds, gem=excluded.gem, guar=excluded.guar;
+-- v6.1 Holo and Alt Art packs: 3 cards, all Epic or better, every one a Holo (or an Alt Art).
+-- Price follows the set (x2.5 each set, x2 for Zenith); a set's pair opens once game.var_pack_ok says so.
+insert into game.packs (key, set_idx, tier, price, k, odds, gem, guar, var) values
+  ('holo',     0,'holo', 2500, 3, '{0,0,0,75,20,5}',  0.10, null, 1),
+  ('alt',      0,'alt',  3750, 3, '{0,0,0,75,20,5}',  0.10, null, 2),
+  ('ecl_holo', 1,'holo', 6250, 3, '{0,0,0,75,20,5}',  0.10, null, 1),
+  ('ecl_alt',  1,'alt',  9375, 3, '{0,0,0,75,20,5}',  0.10, null, 2),
+  ('req_holo', 2,'holo',15625, 3, '{0,0,0,75,20,5}',  0.10, null, 1),
+  ('req_alt',  2,'alt', 23438, 3, '{0,0,0,75,20,5}',  0.10, null, 2),
+  ('zen_holo', 3,'holo',31250, 3, '{0,0,0,65,25,10}', 0.10, null, 1),
+  ('zen_alt',  3,'alt', 46875, 3, '{0,0,0,65,25,10}', 0.10, null, 2)
+on conflict (key) do update set set_idx=excluded.set_idx, tier=excluded.tier, price=excluded.price,
+  k=excluded.k, odds=excluded.odds, gem=excluded.gem, guar=excluded.guar, var=excluded.var;
 
 
 -- ---------- helpers (not callable by players) ----------
@@ -171,6 +186,23 @@ create or replace function game.uniq_in(u uuid, s int) returns int language sql 
 
 create or replace function game.unlocked(u uuid, s int) returns boolean language sql stable set search_path = '' as $$
   select s = 0 or game.uniq_in(u, s - 1) >= 15 $$;
+
+-- v6.1 A set's Holo and Alt Art packs: its variants are unlocked by Ascension (set s at Ascension s + 1)
+-- and the player owns a normal copy of every one of its cards.
+create or replace function game.var_pack_ok(u uuid, s int) returns boolean language plpgsql stable set search_path = '' as $$
+begin
+  return (select asc_level from game.players where user_id = u) >= s + 1
+     and not exists (select 1 from game.cards c where c.set_idx = s
+                      and not exists (select 1 from game.copies x where x.user_id = u and x.card_id = c.id and x.v = 0));
+end $$;
+-- the checks every way of buying or opening a pack goes through
+create or replace function game.pack_check(u uuid, pk game.packs) returns void language plpgsql stable set search_path = '' as $$
+begin
+  if not game.unlocked(u, pk.set_idx) then raise exception 'That set is still locked.'; end if;
+  if pk.var is not null and not game.var_pack_ok(u, pk.set_idx) then
+    raise exception 'Collect every normal % card and reach Ascension % to open these packs.', game.set_name(pk.set_idx), pk.set_idx + 1;
+  end if;
+end $$;
 
 -- The free pack comes from the first set the player has not completed (Genesis, then Eclipse, then Requiem),
 -- among the sets they have unlocked. With every unlocked set complete, it is a Genesis pack.
@@ -801,7 +833,7 @@ begin
   pl := game.lock_player(u);
   select * into pk from game.packs where key = p_pack;
   if not found then raise exception 'That pack does not exist.'; end if;
-  if not game.unlocked(u, pk.set_idx) then raise exception 'That set is still locked.'; end if;
+  perform game.pack_check(u, pk);
   if pl.coins < pk.price then raise exception 'Not enough coins.'; end if;
   update game.players set coins = coins - pk.price,
     packs = jsonb_set(packs, array[p_pack], to_jsonb(coalesce((packs ->> p_pack)::int, 0) + 1))
@@ -839,7 +871,7 @@ begin
   pl := game.lock_player(u);
   select * into pk from game.packs where key = p_pack;
   if not found then raise exception 'That pack does not exist.'; end if;
-  if not game.unlocked(u, pk.set_idx) then raise exception 'That set is still locked.'; end if;
+  perform game.pack_check(u, pk);
   if coalesce((pl.packs ->> p_pack)::int, 0) < 1 then raise exception 'You don''t have that pack.'; end if;
   update game.players set packs = jsonb_set(packs, array[p_pack], to_jsonb((packs ->> p_pack)::int - 1))
   where user_id = u;
@@ -853,7 +885,7 @@ begin
     if g < 100 then g := least(99, g + 2 * game.perk(u, 'grain')); end if;
     select max(grade) into v_prev from game.copies where user_id = u and card_id = v_card;
     v_new := v_prev is null; v_up := v_prev is not null and g > v_prev;
-    v_v := game.roll_variant(u, r, pk.set_idx);
+    v_v := coalesce(pk.var, game.roll_variant(u, r, pk.set_idx));
     insert into game.copies (user_id, card_id, grade, v) values (u, v_card, g, v_v);
     v_pulls := v_pulls || jsonb_build_object('id', v_card, 'g', g, 'isNew', v_new, 'up', v_up, 'v', v_v);
     perform game.qev(u, 'pull', jsonb_build_object('r', r, 'g', g, 'el', v_el, 'isNew', v_new, 'set', pk.set_idx));
@@ -898,7 +930,7 @@ begin
   if p_n is null or p_n < 1 or p_n > 10 then raise exception 'Buy between 1 and 10 packs at once.'; end if;
   select * into pk from game.packs where key = p_pack;
   if not found then raise exception 'That pack does not exist.'; end if;
-  if not game.unlocked(u, pk.set_idx) then raise exception 'That set is still locked.'; end if;
+  perform game.pack_check(u, pk);
   if pl.coins < pk.price * p_n then raise exception 'Not enough coins: % packs cost % coins.', p_n, pk.price * p_n; end if;
   update game.players set coins = coins - pk.price * p_n,
     packs = jsonb_set(packs, array[p_pack], to_jsonb(coalesce((packs ->> p_pack)::int, 0) + p_n))

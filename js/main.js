@@ -25,7 +25,7 @@ const A = {
   buyopen: v => buyOpen(v),
   buy: async (v, b) => {
     const P = PACKS[v];
-    if (S.coins < P.price) return;
+    if (S.coins < P.price || !packOk(v)) return;
     if (ONLINE()) {
       if (await act('cd_buy_pack', { p_pack: v })) {
         render();

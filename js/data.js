@@ -397,6 +397,28 @@ SETS.forEach((st, si) =>
     };
   }),
 );
+// v6.1 Holo and Alt Art packs, one pair per set: 3 cards, all Epic or better, every card that version.
+// A set's pair opens once its variants are unlocked by Ascension and you own every one of its normal cards.
+const VTIERS = ['holo', 'alt'];
+const VDEF = {
+  holo: { d: '3 cards, all Epic or better. Every card is a Holo.', price: 2500, k: 3, var: 1 },
+  alt: { d: '3 cards, all Epic or better. Every card is an Alt Art.', price: 3750, k: 3, var: 2 },
+};
+SETS.forEach((st, si) =>
+  VTIERS.forEach(t => {
+    PACKS[PK(si, t)] = {
+      ...VDEF[t],
+      key: PK(si, t),
+      set: si,
+      tier: t,
+      n: `${st.n} ${t === 'holo' ? 'Holo' : 'Alt Art'} Pack`,
+      price: Math.round(VDEF[t].price * st.mult),
+      odds: st.id === 'zen' ? [0, 0, 0, 65, 25, 10] : [0, 0, 0, 75, 20, 5],
+      gem: 0.1,
+      el: st.pel[2],
+    };
+  }),
+);
 const FREE_MS = 10 * 60 * 1000;
 const MS = [
   { n: 5, rw: { c: 50 } },
@@ -444,6 +466,22 @@ const RANKS = [
 
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
+  {
+    v: '6.1',
+    date: '2026-12-25',
+    title: 'Holo & Alt Art packs',
+    intro: 'Every set now has its own Holo Pack and Alt Art Pack.',
+    groups: [
+      [
+        'New packs',
+        [
+          'A Holo Pack and an Alt Art Pack for every set: 3 cards, all Epic or better, and every single card comes as a Holo (or an Alt Art).',
+          'They open for a set once its Holo and Alt Art are unlocked by Ascension (Ascension 1 Genesis, 2 Eclipse, 3 Requiem, 4 Zenith) and you own every normal card of that set.',
+          'Find them in the Pack Shop under each set, below its regular packs. A locked pair shows exactly what is still missing.',
+        ],
+      ],
+    ],
+  },
   {
     v: '6.0',
     date: '2026-12-24',

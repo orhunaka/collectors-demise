@@ -45,6 +45,7 @@ function helpTopics() {
       'Open packs to find cards.',
       [
         'Each set has three packs. Pricier packs have better odds, and every pack lists its exact odds.',
+        "Each set also has a <b>Holo Pack</b> and an <b>Alt Art Pack</b>: 3 cards, all Epic or better, every one that version. They open once Ascension has unlocked that set's Holo and Alt Art and you own every normal card of the set.",
         'Tap <b>Open</b> to swipe through the cards one by one, or open up to 10 at once.',
         'A <b>free pack</b> is ready every 10 minutes at the top of the page.',
         'A card marked <b>New</b> is one you did not have; <b>Upgrade</b> means it beat your best grade.',
