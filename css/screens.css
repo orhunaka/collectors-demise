@@ -945,8 +945,46 @@
 }
 .frgrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  grid-template-columns: 1fr;
   gap: 14px;
+}
+.frpager {
+  margin: 0 0 12px;
+}
+.frgrid + .frpager {
+  margin: 14px 0 0;
+}
+/* wide screens: each friend is one row — who they are | best pull and stats | set progress */
+@media (min-width: 900px) {
+  .frgrid > .frcard {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.25fr) minmax(0, 0.95fr);
+    grid-template-areas:
+      'top body sets'
+      'badges body sets'
+      'foot foot foot';
+    grid-template-rows: auto 1fr auto;
+    column-gap: 26px;
+    row-gap: 12px;
+  }
+  .frgrid > .frcard > .frtop {
+    grid-area: top;
+  }
+  .frgrid > .frcard > .frbadges {
+    grid-area: badges;
+    align-self: start;
+  }
+  .frgrid > .frcard > .frbody {
+    grid-area: body;
+    align-self: center;
+  }
+  .frgrid > .frcard > .frsets {
+    grid-area: sets;
+    align-self: center;
+  }
+  .frgrid > .frcard > .frfoot {
+    grid-area: foot;
+  }
 }
 .frcard {
   display: flex;

@@ -68,6 +68,11 @@ const A = {
       setTimeout(go, 300);
     } else go();
   },
+  frpg: v => {
+    FR.pg = +v;
+    render();
+    $('.frpager')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  },
   mkpg: v => {
     MK.pg = +v;
     render();

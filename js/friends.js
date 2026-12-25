@@ -165,8 +165,18 @@ function vFriends() {
         )
         .join('')}</div>`
     : '';
+  // one friend per row, 5 to a page
+  const per = 5,
+    pages = Math.max(1, Math.ceil(n / per));
+  FR.pg = Math.min(FR.pg || 0, pages - 1);
+  const from = FR.pg * per,
+    to = Math.min(n, from + per),
+    pager =
+      pages > 1
+        ? `<div class="pager frpager"><button data-a="frpg" data-v="${FR.pg - 1}" ${FR.pg ? '' : 'disabled'}>‹ Prev</button><span class="mute">Page ${FR.pg + 1} of ${pages} · ${from + 1}–${to} of ${n}</span><button data-a="frpg" data-v="${FR.pg + 1}" ${FR.pg < pages - 1 ? '' : 'disabled'}>Next ›</button></div>`
+        : '';
   const list = n
-    ? `<h3 class="frh">Your friends (${n})</h3><div class="frgrid">${d.friends.map(friendCardHTML).join('')}</div>`
+    ? `<h3 class="frh">Your friends (${n})</h3>${pager}<div class="frgrid">${d.friends.slice(from, to).map(friendCardHTML).join('')}</div>${pager}`
     : `<div class="panel lock" style="padding:28px 18px">${FRIEND_ICON.replace('stroke="currentColor"', 'stroke="#3fe0c0" stroke-width="1.6"')}<h3>No friends yet</h3><p class="mute" style="max-width:30em;margin:0 auto">Share your code or invite link. Once a friend accepts, you both earn +${FRIENDS.pct}% coins an hour, and you can trade cards.</p></div>`;
   const trades = d.trades || [],
     tin = trades.filter(o => !o.mine),
