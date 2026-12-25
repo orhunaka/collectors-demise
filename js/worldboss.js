@@ -250,7 +250,7 @@ function wbWaitHTML(v) {
       <li><b>3 strike charges,</b> one back every 20 seconds, so stay the whole hour. Element skills help the whole raid.</li>
       <li><b>Cataclysms</b> exhaust one of your cards every 5 minutes, unless someone has warded the raid with Stone's Bulwark.</li>
       <li><b>Rewards by damage:</b> coins and Elite packs from your chest, the Boss Slayer and Final Blow badges, and the Raider's Crest profile frame for the top 10.</li>
-      <li><b>Boss loot:</b> every raider who deals damage also wins one random animated crest or profile picture. If you already own it, you get nothing for that item.</li>
+      <li><b>Boss loot:</b> one random animated crest or profile picture for every raider if the boss falls, or for the top 3 by damage if it survives. If you already own it, you get nothing for that item.</li>
     </ul></div>
     ${wbResultHTML(v)}
     </div>`;

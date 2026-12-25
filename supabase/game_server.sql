@@ -2851,7 +2851,8 @@ create or replace function game.wb_cos_pool() returns text[] language sql immuta
 revoke all on function game.wb_cos_pool() from public;
 
 -- Pay out a daily boss once it is over: coins and packs by chest, badges, the Raider's Crest frame for the top 10,
--- and one random World Boss crest or picture for everyone who dealt damage (nothing if they already own it)
+-- and one random World Boss crest or picture (nothing if they already own it): for every raider if the boss falls,
+-- for the top 3 by damage if it survives
 create or replace function game.wb_finish(p_id bigint) returns void language plpgsql set search_path = '' as $$
 declare b game.wb; p record; r jsonb; v_key text; v_now jsonb := to_jsonb((extract(epoch from now()) * 1000)::bigint);
   v_pool text[] := game.wb_cos_pool(); v_cos text; v_dup boolean;
@@ -2869,10 +2870,13 @@ begin
                            || case when b.final_by = p.user_id and not badges ? 'wb1' then jsonb_build_object('wb1', v_now) else '{}' end,
            cos_own = case when (r ->> 'frame')::boolean and not 'fr3' = any(cos_own) then array_append(cos_own, 'fr3') else cos_own end
      where user_id = p.user_id;
-    v_cos := v_pool[1 + floor(random() * array_length(v_pool, 1))::int];
-    select v_cos = any(cos_own) into v_dup from game.players where user_id = p.user_id;
-    if not v_dup then update game.players set cos_own = array_append(cos_own, v_cos) where user_id = p.user_id; end if;
-    update game.wb_players set cos = v_cos, cos_dup = v_dup where wb_id = p_id and user_id = p.user_id;
+    -- boss loot: every raider when the boss falls, only the top 3 by damage when it survives
+    if b.status = 'won' or (r ->> 'rank')::int <= 3 then
+      v_cos := v_pool[1 + floor(random() * array_length(v_pool, 1))::int];
+      select v_cos = any(cos_own) into v_dup from game.players where user_id = p.user_id;
+      if not v_dup then update game.players set cos_own = array_append(cos_own, v_cos) where user_id = p.user_id; end if;
+      update game.wb_players set cos = v_cos, cos_dup = v_dup where wb_id = p_id and user_id = p.user_id;
+    end if;
     perform game.stat_add(p.user_id, 'wbr', 1);
   end loop;
 end $$;

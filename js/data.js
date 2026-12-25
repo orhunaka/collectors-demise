@@ -501,7 +501,7 @@ const UPDATES = [
       [
         'World Boss',
         [
-          'Every raider who deals damage wins one random cosmetic, whether the boss falls or not. If you already own it, you get nothing for that item.',
+          'If the boss falls, every raider wins one random cosmetic. If it survives, only the top 3 by damage do. If you already own it, you get nothing for that item.',
           "9 new animated crests: Ember, Tide, Grove, Storm, Stone and Void Crests, Titan's Halo, Cataclysm Ring and Prismatic Crest.",
           "5 new animated profile pictures: Titan's Eye, Ember Titan, Storm Herald, Void Leviathan and Fallen Raider.",
           'The ones you have not won yet are shown locked in Edit profile.',

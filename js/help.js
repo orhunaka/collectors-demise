@@ -74,7 +74,7 @@ function helpTopics() {
         'Join with any 3 cards. The element that beats the boss deals 1.5× damage. At 75%, 50% and 25% health the boss changes element and hardens its armour for 45 seconds.',
         'You hold 3 strike charges and get one back every 20 seconds. Each card can use its element skill once a minute, and skills help the whole raid: Thornbind makes everyone hit harder, Bulwark blocks the next Cataclysm, Mending Wave wakes exhausted cards, Rift pierces armour.',
         'Every 5 minutes a Cataclysm exhausts one card of every raider for 2 minutes.',
-        "When the hour ends, everyone who dealt damage earns a chest by damage: coins and Elite packs (fewer if the boss survives). Helping slay it earns the Boss Slayer badge, the killing blow earns Final Blow, and the top 10 unlock the Raider's Crest profile frame. Every raider also wins one random animated crest or profile picture (nothing if it's a duplicate).",
+        "When the hour ends, everyone who dealt damage earns a chest by damage: coins and Elite packs (fewer if the boss survives). Helping slay it earns the Boss Slayer badge, the killing blow earns Final Blow, and the top 10 unlock the Raider's Crest profile frame. If the boss falls, every raider also wins one random animated crest or profile picture; if it survives, only the top 3 by damage do (nothing if it's a duplicate).",
       ],
     ],
     [
