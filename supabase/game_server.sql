@@ -1846,17 +1846,12 @@ begin
 end $$;
 
 -- The every-3-hours "follow us" message in the public room (run by a pg_cron job, set up outside this file).
--- It skips a turn when nobody has written since the last one, and replaces the previous one, so the room
--- never fills up with announcements. Posted under the first admin's account, shown as "Collector's Demise".
+-- It posts at every scheduled time and replaces the previous one, so the room never fills up with announcements. Posted under the first admin's account, shown as "Collector's Demise".
 create or replace function game.chat_promo() returns boolean language plpgsql security definer set search_path = '' as $$
-declare a uuid; v_last bigint;
+declare a uuid;
 begin
   select user_id into a from game.admins order by user_id limit 1;
   if a is null or not exists (select 1 from game.players where user_id = a) then return false; end if;
-  select max(id) into v_last from game.chat where room = 'global' and sys = 'promo';
-  if v_last is not null and not exists (select 1 from game.chat where room = 'global' and sys is null and id > v_last) then
-    return false;
-  end if;
   delete from game.chat where room = 'global' and sys = 'promo';
   insert into game.chat (room, user_id, body, sys) values ('global', a,
     'Enjoying the game? Join our Discord and follow us for sneak peeks of new cards, update news and giveaways! discord.gg/H4VERdRb4Y · instagram.com/collectorsdemise · youtube.com/@CollectorsDemise',
