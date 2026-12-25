@@ -208,8 +208,7 @@ function vCol() {
     c => (F.el === 'all' || els(c).includes(F.el)) && (F.r === 'all' || c.r === F.r),
   );
   if (F.sort === 'rar') list.sort((a, b) => b.ri - a.ri || a.id - b.id);
-  if (F.sort === 'grade') list.sort((a, b) => (best(b.id) ?? -1) - (best(a.id) ?? -1));
-  if (F.sort === 'count') list.sort((a, b) => copies(b.id).length - copies(a.id).length);
+  // best grade and copies are sorted per slot further down: Holo and Alt Art slots carry their own grades
   const opt = (id, cur, arr) =>
     `<select data-f="${id}" aria-label="${id}">${arr.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   return `<div class="vh"><h2>${st.n} Collection</h2></div>
@@ -253,13 +252,24 @@ function vCol() {
   <div class="grid">${
     list
       .flatMap(c => (vs && c.ri >= 3 ? [0, 1, 2] : [vs ? 0 : null]).map(v => ({ c, v })))
-      .filter(({ c, v }) => {
-        const has = v == null ? copies(c.id).length : copies(c.id).some(x => (x.v || 0) === v);
-        return F.own === 'all' || (F.own === 'own') === !!has;
-      })
-      .map(({ c, v }, i) => {
-        const cs = v == null ? sorted(c.id) : sorted(c.id).filter(x => (x.v || 0) === v),
-          n = cs.length,
+      .map(({ c, v }) => ({
+        c,
+        v,
+        cs: v == null ? sorted(c.id) : sorted(c.id).filter(x => (x.v || 0) === v),
+      }))
+      .filter(({ cs }) => F.own === 'all' || (F.own === 'own') === !!cs.length)
+      // each slot by its own copies: the grade shown on it, or how many of that version you have
+      .sort((a, b) =>
+        F.sort === 'grade'
+          ? (b.cs.length ? b.cs[0].g : -1) - (a.cs.length ? a.cs[0].g : -1) ||
+            b.c.ri - a.c.ri ||
+            a.c.id - b.c.id
+          : F.sort === 'count'
+            ? b.cs.length - a.cs.length || a.c.id - b.c.id
+            : 0,
+      )
+      .map(({ c, v, cs }, i) => {
+        const n = cs.length,
           st = `style="--i:${Math.min(i, 40)}"`;
         if (n)
           return `<button class="slot" ${st} data-a="card" data-v="${c.id}${v == null ? '' : ':' + v}" aria-label="${v ? VAR[v] + ' ' : ''}${c.name}">${n > 1 ? `<span class="cnt">×${n}</span>` : ''}${cardHTML(c, cs[0].g, v == null ? showCopy(c.id).v : v)}</button>`;
