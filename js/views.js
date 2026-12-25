@@ -158,10 +158,25 @@ function header() {
 }
 
 // Phones get a dropdown in place of a row of tabs (opts: [value, label])
-const mobileSelect = (opts, cur, act, label) =>
-  `<label class="msel"><span class="sr">${label}</span><select data-sel="${act}" aria-label="${label}">${opts
-    .map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${l}</option>`)
-    .join('')}</select></label>`;
+// A game-styled dropdown (not the phone's own picker): a button showing the current choice, and a list that
+// opens under it. Each choice is an ordinary data-a button, so picking one runs the same action as the tabs.
+const mobileSelect = (opts, cur, act, label) => {
+  const now = opts.find(([v]) => String(v) === String(cur)) || opts[0];
+  return `<div class="msel mdd"><button class="mddb" data-a="ddtoggle" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}"><span>${now[1]}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="mddl" role="listbox" aria-label="${label}">${opts
+    .map(
+      ([v, l]) =>
+        `<button role="option" class="${String(v) === String(cur) ? 'on' : ''}" aria-selected="${String(v) === String(cur)}" data-a="${act}" data-v="${v}">${l}</button>`,
+    )
+    .join('')}</div></div>`;
+};
+// open / close a dropdown; any other click or Escape closes it
+function ddClose(except) {
+  $$('.mdd.open').forEach(d => {
+    if (d === except) return;
+    d.classList.remove('open');
+    d.querySelector('.mddb')?.setAttribute('aria-expanded', 'false');
+  });
+}
 const setTabs = (cur, act, mobile) => {
   const label = si => `${unlocked(si) ? '' : '🔒 '}${SETS[si].n} · ${binderN(si).join('/')}`;
   return `<div class="tabs ${mobile ? 'mhide' : ''}">${SETS.map((st, si) => `<button class="${si === cur ? 'on' : ''}" data-a="${act}" data-v="${si}">${label(si)}</button>`).join('')}</div>${
@@ -182,7 +197,7 @@ function vCol() {
   const si = F.set,
     st = SETS[si];
   if (!unlocked(si))
-    return `<div class="vh"><h2>${st.n} Collection</h2></div>${setTabs(si, 'cset')}${lockHTML(si)}`;
+    return `<div class="vh"><h2>${st.n} Collection</h2></div>${setTabs(si, 'cset', true)}${lockHTML(si)}`;
   const u = uniqIn(si),
     [bn, bt] = binderN(si),
     vs = vOn(si),
@@ -197,7 +212,7 @@ function vCol() {
   const opt = (id, cur, arr) =>
     `<select data-f="${id}" aria-label="${id}">${arr.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   return `<div class="vh"><h2>${st.n} Collection</h2></div>
-  ${setTabs(si, 'cset')}
+  ${setTabs(si, 'cset', true)}
   <div class="hero"><div class="panel"><div class="big"><span class="cu" data-to="${bn}">${bn}</span><small> / ${bt} ${vs ? 'collected' : 'discovered'}</small></div><div class="bar" style="margin-top:12px"><i style="width:${(bn / bt) * 100}%"></i></div>${vs ? `<small class="mute bsub">${u} / ${setCards(si).length} cards discovered for set completion. Holo and Alt Art slots are extra.</small>` : ''}
    <div class="ms">${msFor(si)
      .map(m => {

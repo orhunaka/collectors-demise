@@ -324,6 +324,14 @@ const A = {
     sfx.swipe();
     setTimeout(() => sfx.chime(4), 250);
   },
+  ddtoggle: (v, b) => {
+    const d = b.closest('.mdd'),
+      open = !d.classList.contains('open');
+    ddClose(d);
+    d.classList.toggle('open', open);
+    b.setAttribute('aria-expanded', String(open));
+    if (open) d.querySelector('.mddl .on')?.scrollIntoView({ block: 'nearest' });
+  },
   mgtab: v => {
     SW.tab = v;
     render(true);
@@ -470,6 +478,7 @@ const A = {
 };
 
 document.addEventListener('click', e => {
+  if (!e.target.closest('.mdd .mddb')) ddClose();
   const b = e.target.closest('[data-a]');
   if (!b || b.disabled) return;
   const a = b.dataset.a;
@@ -501,6 +510,7 @@ document.addEventListener('change', e => {
   if (sel && A[sel]) A[sel](e.target.value, e.target);
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('.mdd.open')) return ddClose();
   if (e.key === 'Enter' && e.target.id === 'frcode') {
     e.preventDefault();
     return addFriend();
