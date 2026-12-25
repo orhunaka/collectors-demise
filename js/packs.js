@@ -396,10 +396,11 @@ function packSummary() {
   RV = null;
   const P = packDef(k),
     nw = pulls.filter(p => p.isNew).length,
+    up = pulls.filter(p => p.up).length,
     dup = pulls.filter(p => !p.isNew && !p.up).length;
   $('#mbox').classList.remove('revealing', 'bulkbox');
   $('#mbox').innerHTML =
-    `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal"><h2>${P.n}</h2><p class="mute" style="text-align:center;margin:6px 0 0">Collection score +${fmt(gain)} · ${nw} new · ${dup} duplicate${dup === 1 ? '' : 's'}</p>
+    `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal"><h2>${P.n}</h2><p class="mute" style="text-align:center;margin:6px 0 0">Collection score +${fmt(gain)} · ${nw} new · ${up} upgrade${up === 1 ? '' : 's'} · ${dup} duplicate${dup === 1 ? '' : 's'}</p>
   <div class="sumg">${pulls.map((p, i) => `<div class="sumc" style="--i:${i}">${cardHTML(p.c, p.g, p.v)}${tagHTML(p)}</div>`).join('')}</div>
   <div class="ract">${S.packs[k] > 0 ? `<button data-a="open" data-v="${k}">Open another (${S.packs[k]})</button>` : ''}<button class="pri" data-a="close">Done</button></div></div>`;
   const tb = pulls[pulls.length - 1].c.ri,
