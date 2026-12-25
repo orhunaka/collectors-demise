@@ -1556,3 +1556,323 @@ button.arf {
   color: #ffe08a !important;
   text-shadow: 0 0 8px #ffd76a88;
 }
+
+/* ---------- World Boss v6.5: attacks, shields, stagger, enrage, final blow ---------- */
+.wbstage {
+  position: relative;
+  transition: box-shadow 0.3s;
+}
+.wbatk {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 22px;
+  border-radius: 18px;
+  background: rgba(20, 4, 8, 0.88);
+  border: 2px solid #ff4d4d;
+  box-shadow: 0 0 40px rgba(255, 40, 40, 0.55);
+  text-align: center;
+  min-width: 220px;
+}
+.wbatk[hidden] {
+  display: none;
+}
+.wbatkname {
+  font:
+    900 22px/1.1 Cinzel,
+    serif;
+  color: #ff6b6b;
+  letter-spacing: 0.04em;
+}
+.wbatkt {
+  font:
+    800 28px/1 'Nunito Sans',
+    sans-serif;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.wbbrace {
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  padding: 12px 30px !important;
+  border-radius: 14px !important;
+  background: linear-gradient(180deg, #ffd84a, #f0a020) !important;
+  color: #2a1500 !important;
+  border: 0 !important;
+  box-shadow: 0 0 24px rgba(255, 200, 60, 0.7);
+  animation: wbBracePulse 0.6s ease-in-out infinite alternate;
+  pointer-events: auto;
+}
+.wbbraced {
+  font-weight: 800;
+  color: #9fe6b0;
+}
+@keyframes wbBracePulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+.wbstage.windup {
+  box-shadow:
+    inset 0 0 0 2px #ff4d4d,
+    inset 0 0 60px rgba(255, 40, 40, 0.35);
+  animation: wbWind 0.5s ease-in-out infinite alternate;
+}
+.wbstage.windup .wbbeast {
+  animation: wbCharge 0.5s ease-in-out infinite alternate;
+}
+@keyframes wbWind {
+  from {
+    box-shadow:
+      inset 0 0 0 2px #ff4d4d,
+      inset 0 0 30px rgba(255, 40, 40, 0.2);
+  }
+  to {
+    box-shadow:
+      inset 0 0 0 2px #ff4d4d,
+      inset 0 0 80px rgba(255, 40, 40, 0.5);
+  }
+}
+@keyframes wbCharge {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+    filter: brightness(1.4);
+  }
+}
+.wbstage.slam {
+  animation: wbSlam 0.6s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.wbstage.slam::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at 50% 40%,
+    rgba(255, 255, 255, 0.85),
+    rgba(255, 50, 50, 0.4) 40%,
+    transparent 75%
+  );
+  animation: wbFlash 0.6s ease-out forwards;
+  pointer-events: none;
+  z-index: 7;
+}
+@keyframes wbSlam {
+  0% {
+    transform: translate(0, 0);
+  }
+  15% {
+    transform: translate(-10px, 6px);
+  }
+  30% {
+    transform: translate(9px, -6px);
+  }
+  45% {
+    transform: translate(-7px, 4px);
+  }
+  60% {
+    transform: translate(5px, -3px);
+  }
+  80% {
+    transform: translate(-2px, 1px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes wbFlash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.wbshield {
+  position: relative;
+  height: 22px;
+  margin: -2px 0 8px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid #6d8cff;
+  overflow: hidden;
+}
+.wbshield i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #2b4fd8, #6d9bff 60%, #bcd4ff);
+  box-shadow: 0 0 14px rgba(110, 150, 255, 0.7);
+  transition: width 0.5s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.wbshield span {
+  position: relative;
+  display: block;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 20px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px #000;
+}
+.wbhp em.rage {
+  background: #ff4d4d;
+  width: 3px;
+}
+.wbchip.stagger {
+  border-color: #ffcf4a;
+  color: #ffe08a;
+}
+.wbchip.rage {
+  border-color: #ff4d4d;
+  color: #ff9a9a;
+}
+.wbrage {
+  color: #ff4d4d;
+  animation: wxGlow 1s ease-in-out infinite;
+}
+.wbrip {
+  display: block;
+  margin-top: 4px;
+  font-weight: 800;
+  color: #9fe6b0;
+}
+.wbstage.enraged {
+  background:
+    radial-gradient(60% 55% at 50% 42%, rgba(255, 50, 40, 0.3), transparent 70%),
+    radial-gradient(120% 80% at 50% 120%, rgba(120, 10, 10, 0.75), transparent 70%), #1e0608;
+  animation: wbRage 1.4s ease-in-out infinite;
+}
+.wbstage.enraged .wbbeast {
+  animation: wbCharge 0.7s ease-in-out infinite alternate;
+}
+@keyframes wbRage {
+  0%,
+  100% {
+    box-shadow: inset 0 0 30px rgba(255, 40, 40, 0.25);
+  }
+  50% {
+    box-shadow: inset 0 0 70px rgba(255, 40, 40, 0.55);
+  }
+}
+.wbbanner {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 22px;
+  border-radius: 14px;
+  background: rgba(10, 5, 18, 0.85);
+  border: 1px solid var(--bc);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--bc) 50%, transparent);
+  pointer-events: none;
+  text-align: center;
+  white-space: nowrap;
+  animation: wbBan 2.4s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+.wbbanner b {
+  font:
+    900 24px/1.1 Cinzel,
+    serif;
+  color: var(--bc);
+  letter-spacing: 0.04em;
+}
+.wbbanner span {
+  font-size: 13px;
+  color: #eee;
+}
+@keyframes wbBan {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+  20% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -70%) scale(1);
+  }
+}
+.wbfinal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 45%, #3a2a0c, #08040e 70%);
+  pointer-events: none;
+  animation: wbFinIn 0.5s ease-out;
+  transition: opacity 0.7s;
+}
+.wbfinal.out {
+  opacity: 0;
+}
+.wbfinal > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  animation: wbFinPop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.wbfinal small {
+  font:
+    800 16px/1 'Nunito Sans',
+    sans-serif;
+  letter-spacing: 0.4em;
+  color: #ffcf4a;
+}
+.wbfinal b {
+  font:
+    900 clamp(38px, calc(10vw / var(--z, 1)), 76px) / 1.05 Cinzel,
+    serif;
+  color: #fff;
+  text-shadow: 0 0 30px rgba(255, 207, 74, 0.8);
+}
+.wbfinal span {
+  font-size: 16px;
+  color: #e6dccb;
+}
+@keyframes wbFinIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wbFinPop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wbstage.windup,
+  .wbstage.slam,
+  .wbstage.enraged,
+  .wbbrace,
+  .wbstage .wbbeast {
+    animation: none !important;
+  }
+}

@@ -2811,6 +2811,12 @@ create table if not exists game.wb (
 -- the daily boss (21:00-22:00 Türkiye time = 18:00-19:00 UTC); test bosses have no day
 alter table game.wb add column if not exists day date;
 alter table game.wb add column if not exists rewarded boolean not null default false;
+-- v6.5: phase shields (only the element the boss is weak to cracks them fast), a stagger when one breaks,
+-- and enrage below 10% health
+alter table game.wb add column if not exists shield int not null default 0;
+alter table game.wb add column if not exists shield_mx int not null default 0;
+alter table game.wb add column if not exists stagger_until timestamptz;
+alter table game.wb add column if not exists enraged boolean not null default false;
 create unique index if not exists wb_day on game.wb (day) where not test;
 create table if not exists game.wb_players (
   wb_id bigint not null references game.wb (id) on delete cascade,
@@ -2825,6 +2831,9 @@ create table if not exists game.wb_players (
 -- v6.4: every raider of a daily boss gets one random World Boss crest or picture ('fr4', 'av7'...);
 -- cos_dup = they already had it, so nothing was given
 alter table game.wb_players add column if not exists cos text;
+-- v6.5: the boss attack this raider braced for, and a 1.5x Riposte strike earned by bracing
+alter table game.wb_players add column if not exists brace_at timestamptz;
+alter table game.wb_players add column if not exists riposte boolean not null default false;
 alter table game.wb_players add column if not exists cos_dup boolean;
 create table if not exists game.wb_feed (
   id bigserial primary key,
@@ -2869,7 +2878,7 @@ begin
   -- starts at 50,000 and grows by 50,000 with every raider who joins (cd_wb_join)
   v_hp := 50000;
   insert into game.wb (test, day, name, el, hp, mx, started_at, ends_at, next_cata, cata_every)
-  values (false, d, game.wb_boss_name(v_el), v_el, v_hp, v_hp, v_st, v_st + interval '1 hour', now() + interval '5 minutes', 300);
+  values (false, d, game.wb_boss_name(v_el), v_el, v_hp, v_hp, v_st, v_st + interval '1 hour', now() + interval '60 seconds', 60);
   insert into game.wb_feed (wb_id, kind, info) select id, 'start', name || ' rises! Every collector, to arms!' from game.wb where not test and day = d;
 end $$;
 
@@ -2918,27 +2927,53 @@ begin
 end $$;
 
 -- Catch up on time: the end of the hour and any Cataclysms that are due
+-- v6.5 boss attacks: announced a few seconds ahead; raiders who tap Brace in time take nothing and earn a 1.5x
+-- Riposte strike, the rest have a card stunned. Every 45-75 seconds, or every 25-35 seconds once enraged.
+create or replace function game.wb_atk_name(p_el text) returns text language sql immutable set search_path = '' as $$
+  select case p_el when 'ember' then 'Firestorm' when 'tide' then 'Tidal Crash' when 'grove' then 'Root Snare'
+                   when 'storm' then 'Thunderclap' when 'stone' then 'Earthshatter' else 'Void Pulse' end $$;
+create or replace function game.wb_brace_win(p_enraged boolean) returns int language sql immutable set search_path = '' as $$
+  select case when p_enraged then 4 else 6 end $$;
+revoke all on function game.wb_atk_name(text) from public;
+revoke all on function game.wb_brace_win(boolean) from public;
+
 create or replace function game.wb_tick(p_id bigint) returns void language plpgsql set search_path = '' as $$
-declare b game.wb; p record; v_slot int;
+declare b game.wb; p record; v_slot int; v_br int; v_hit int; v_n int; i int;
 begin
   select * into b from game.wb where id = p_id for update;
   if b.status <> 'live' then return; end if;
-  while b.next_cata <= now() and b.next_cata < b.ends_at loop
+  -- an attack lands once its moment has passed (a second of grace for a Brace sent just in time)
+  while b.next_cata + interval '1 second' <= now() and b.next_cata < b.ends_at loop
+    v_br := 0; v_hit := 0;
+    for p in select * from game.wb_players where wb_id = p_id and last_at > b.next_cata - interval '2 minutes' loop
+      if p.brace_at = b.next_cata then
+        v_br := v_br + 1;
+        update game.wb_players set riposte = true where wb_id = p_id and user_id = p.user_id;
+      elsif not b.ward then
+        v_hit := v_hit + 1;
+        -- one card stunned for a minute; two for 90 seconds when the boss is enraged
+        v_n := case when b.enraged then 2 else 1 end;
+        for i in 1 .. v_n loop
+          select k - 1 into v_slot from generate_subscripts(p.exh, 1) k
+           where p.exh[k] is null or p.exh[k] <= b.next_cata order by random() limit 1;
+          exit when v_slot is null;
+          p.exh[v_slot + 1] := b.next_cata + case when b.enraged then interval '90 seconds' else interval '60 seconds' end;
+        end loop;
+        update game.wb_players set exh = p.exh where wb_id = p_id and user_id = p.user_id;
+      end if;
+    end loop;
     if b.ward then
       update game.wb set ward = false where id = p_id;
-      insert into game.wb_feed (wb_id, at, kind, info) values (p_id, b.next_cata, 'warded', 'The Stone ward holds: the Cataclysm is blocked!');
       b.ward := false;
+      insert into game.wb_feed (wb_id, at, kind, info) values (p_id, b.next_cata, 'warded',
+        format('%s! The Stone ward holds: nobody is stunned.%s', game.wb_atk_name(b.el),
+               case when v_br > 0 then format(' %s braced for a Riposte.', v_br) else '' end));
     else
-      for p in select * from game.wb_players where wb_id = p_id and last_at > b.next_cata - interval '5 minutes' loop
-        select i - 1 into v_slot from generate_subscripts(p.exh, 1) i
-         where p.exh[i] is null or p.exh[i] <= b.next_cata order by random() limit 1;
-        if v_slot is not null then
-          update game.wb_players set exh[v_slot + 1] = b.next_cata + interval '2 minutes' where wb_id = p_id and user_id = p.user_id;
-        end if;
-      end loop;
-      insert into game.wb_feed (wb_id, at, kind, info) values (p_id, b.next_cata, 'cata', 'Cataclysm! Every raider loses a card for 2 minutes.');
+      insert into game.wb_feed (wb_id, at, kind, info) values (p_id, b.next_cata, 'cata',
+        format('%s! %s braced and earned a Riposte, %s %s stunned.', game.wb_atk_name(b.el), v_br, v_hit,
+               case when v_hit = 1 then 'was' else 'were' end));
     end if;
-    b.next_cata := b.next_cata + make_interval(secs => b.cata_every);
+    b.next_cata := b.next_cata + make_interval(secs => case when b.enraged then 25 + floor(random() * 11) else 45 + floor(random() * 31) end);
     update game.wb set next_cata = b.next_cata where id = p_id;
   end loop;
   if now() >= b.ends_at then
@@ -2984,9 +3019,13 @@ begin
       'ends', (extract(epoch from b.ends_at) * ms)::bigint, 'started', (extract(epoch from b.started_at) * ms)::bigint,
       'armor', (extract(epoch from b.armor_until) * ms)::bigint, 'weak', (extract(epoch from b.weak_until) * ms)::bigint,
       'ward', b.ward, 'cata', (extract(epoch from b.next_cata) * ms)::bigint, 'cataEvery', b.cata_every,
+      'atk', game.wb_atk_name(b.el), 'braceWin', game.wb_brace_win(b.enraged),
+      'shield', b.shield, 'shieldMx', b.shield_mx, 'stagger', (extract(epoch from b.stagger_until) * ms)::bigint,
+      'enraged', b.enraged,
       'finalBy', (select name from game.players where user_id = b.final_by)),
     'me', case when p.user_id is null then null else jsonb_build_object('squad', p.squad, 'charges', v_n,
       'next', (extract(epoch from v_next) * ms)::bigint, 'dmg', p.dmg, 'strikes', p.strikes,
+      'braced', p.brace_at is not null and p.brace_at = b.next_cata, 'riposte', p.riposte,
       'rank', (select count(*) + 1 from game.wb_players x where x.wb_id = b.id and x.dmg > p.dmg),
       'exh', (select jsonb_agg(case when e > now() then (extract(epoch from e) * ms)::bigint end order by i)
                 from unnest(p.exh) with ordinality t(e, i)),
@@ -3071,6 +3110,7 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); b game.wb; p game.wb_players; c jsonb; v_n int; v_el text; v_pow int;
   v_adv numeric := 1; v_arm boolean; v_mult numeric; v_d1 int; v_d2 int := 0; v_total int; v_ph int; v_new_el text;
   v_info text; v_name text; v_woke int := 0; v_hit jsonb; v_id bigint;
+  v_weak boolean := false; v_sh int := 0; v_shatter boolean := false; v_enr boolean := false; v_rip boolean;
 begin
   p_skill := coalesce(p_skill, false);
   v_id := game.wb_pick(u);
@@ -3095,7 +3135,12 @@ begin
   v_arm := b.armor_until is not null and b.armor_until > now() and not (p_skill and v_el = 'void');
   v_mult := v_adv * (case when v_arm then 0.5 else 1 end) * (case when b.weak_until > now() then 1.1 else 1 end)
             -- a Zenith Mythic's skill is 50% stronger
-            * (case when p_skill and coalesce((c ->> 'my')::boolean, false) then 1.5 else 1 end);
+            * (case when p_skill and coalesce((c ->> 'my')::boolean, false) then 1.5 else 1 end)
+            -- v6.5: staggered (shield just broke) 1.5x, enraged 1.25x, a Riposte earned by bracing 1.5x
+            * (case when b.stagger_until > now() then 1.5 else 1 end)
+            * (case when b.enraged then 1.25 else 1 end)
+            * (case when p.riposte then 1.5 else 1 end);
+  v_rip := p.riposte;
   -- damage is the card's power ×10, so a strike lands in the hundreds
   if not p_skill then
     v_d1 := round(v_pow * 10 * v_mult * (0.85 + random() * 0.3));
@@ -3136,19 +3181,46 @@ begin
                         when 'storm' then 'Skyfall' when 'stone' then 'Bastion' else 'Event Horizon' end;
   end if;
   v_total := v_d1 + v_d2;
-  update game.wb set hp = greatest(0, hp - v_total) where id = b.id returning * into b;
-  -- phases at 75%, 50% and 25%: a new element and 45 seconds of armour
-  v_ph := case when b.hp <= b.mx * 0.25 then 3 when b.hp <= b.mx * 0.5 then 2 when b.hp <= b.mx * 0.75 then 1 else 0 end;
-  if v_ph > b.phase and b.hp > 0 then
-    select e into v_new_el from unnest(array['ember','tide','grove','storm','stone','void']) e where e <> b.el order by random() limit 1;
-    update game.wb set phase = v_ph, el = v_new_el, armor_until = now() + interval '45 seconds' where id = b.id;
-    insert into game.wb_feed (wb_id, kind, el, info) values (b.id, 'phase', v_new_el,
-      format('Phase %s! The boss takes on a new aspect and hardens its armour for 45 seconds.', v_ph + 1));
+  if b.shield > 0 then
+    -- a phase shield: the element the boss is weak to cracks it at 2x (and so does Void's Rift), anything else at 1/4.
+    -- Shield damage counts as the raider's damage, but the health bar waits until the shield is gone.
+    v_weak := game.hits(v_el, c ->> 'el2', b.el, null) or (p_skill and v_el = 'void');
+    v_sh := greatest(1, least(b.shield, round(v_total * case when v_weak then 2 else 0.25 end)::int));
+    update game.wb set shield = shield - v_sh where id = b.id returning * into b;
+    if b.shield = 0 then
+      v_shatter := true;
+      update game.wb set stagger_until = now() + interval '15 seconds' where id = b.id returning * into b;
+      insert into game.wb_feed (wb_id, user_id, name, kind, el, info) values (b.id, u, v_name, 'shatter', v_el,
+        format('%s shatters the shield! The boss is staggered: +50%% damage for 15 seconds.', v_name));
+    end if;
+    v_total := v_sh;
+    v_ph := b.phase;
+  else
+    update game.wb set hp = greatest(0, hp - v_total) where id = b.id returning * into b;
+    -- phases at 75%, 50% and 25%: a new element and a shield worth 6% of the boss's health
+    v_ph := case when b.hp <= b.mx * 0.25 then 3 when b.hp <= b.mx * 0.5 then 2 when b.hp <= b.mx * 0.75 then 1 else 0 end;
+    if v_ph > b.phase and b.hp > 0 then
+      select e into v_new_el from unnest(array['ember','tide','grove','storm','stone','void']) e where e <> b.el order by random() limit 1;
+      update game.wb set phase = v_ph, el = v_new_el, shield = round(mx * 0.06)::int, shield_mx = round(mx * 0.06)::int,
+             armor_until = null where id = b.id;
+      insert into game.wb_feed (wb_id, kind, el, info) values (b.id, 'phase', v_new_el,
+        format('Phase %s! The boss turns %s and raises a shield. Break it with the element it is weak to.', v_ph + 1,
+               initcap(v_new_el)));
+    end if;
+    -- below 10%: enraged for the rest of the fight, and the next attack comes sooner
+    if b.hp > 0 and b.hp <= b.mx * 0.1 and not b.enraged then
+      v_enr := true;
+      update game.wb set enraged = true,
+             next_cata = greatest(now() + interval '8 seconds', least(next_cata, now() + interval '25 seconds')) where id = b.id;
+      insert into game.wb_feed (wb_id, kind, info) values (b.id, 'enrage',
+        'The boss is ENRAGED! It attacks faster and harder, but takes 25% more damage.');
+    end if;
   end if;
   update game.wb_players set dmg = dmg + v_total, strikes = strikes + 1, last_at = now(),
          charges = v_n - 1,
          charge_at = case when v_n >= 3 then now() else charge_at + make_interval(secs => 20 * (v_n - charges)) end,
-         sk_at[p_slot + 1] = case when p_skill then now() + interval '60 seconds' else sk_at[p_slot + 1] end
+         sk_at[p_slot + 1] = case when p_skill then now() + interval '60 seconds' else sk_at[p_slot + 1] end,
+         riposte = false
    where wb_id = b.id and user_id = u;
   insert into game.wb_feed (wb_id, user_id, name, card_id, el, kind, dmg, info)
   values (b.id, u, v_name, (c ->> 'id')::int, v_el, case when p_skill then 'skill' else 'hit' end, v_total, v_info);
@@ -3158,8 +3230,31 @@ begin
     perform game.wb_finish(b.id);
   end if;
   v_hit := jsonb_build_object('slot', p_slot, 'skill', p_skill, 'el', v_el, 'd1', v_d1, 'd2', v_d2, 'adv', v_adv,
-                              'armor', v_arm, 'woke', v_woke, 'phase', v_ph > b.phase and b.hp > 0, 'won', b.hp = 0);
+                              'armor', v_arm, 'woke', v_woke, 'phase', v_ph > b.phase and b.hp > 0, 'won', b.hp = 0,
+                              'shield', v_sh > 0, 'weakHit', v_weak, 'shatter', v_shatter, 'enrage', v_enr, 'riposte', v_rip);
   return game.wb_view(u) || jsonb_build_object('hit', v_hit);
+end $$;
+
+-- Brace for the boss attack that is coming (allowed in the last few seconds before it lands)
+create or replace function public.cd_wb_brace() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); b game.wb; v_id bigint;
+begin
+  v_id := game.wb_pick(u);
+  if v_id is null then raise exception 'There is no boss to fight right now.'; end if;
+  perform game.wb_tick(v_id);
+  select * into b from game.wb where id = v_id;
+  if b.status <> 'live' then raise exception 'The fight is over.'; end if;
+  if not exists (select 1 from game.wb_players where wb_id = b.id and user_id = u) then raise exception 'Join the raid with a squad first.'; end if;
+  if now() < b.next_cata - make_interval(secs => game.wb_brace_win(b.enraged)) then raise exception 'Too early! Brace when the boss winds up.'; end if;
+  update game.wb_players set brace_at = b.next_cata, last_at = now() where wb_id = b.id and user_id = u;
+  return game.wb_view(u);
+end $$;
+revoke all on function public.cd_wb_brace() from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_wb_brace() from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_wb_brace() to authenticated; end if;
 end $$;
 
 create or replace function public.cd_wb_state() returns jsonb

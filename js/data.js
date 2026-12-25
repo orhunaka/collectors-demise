@@ -493,6 +493,23 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '6.5',
+    date: '2026-12-25',
+    title: 'The Boss Strikes Back',
+    intro: 'The World Boss is a real fight now: it attacks, it shields itself, and it rages at the end.',
+    groups: [
+      [
+        'World Boss',
+        [
+          'The boss winds up an attack every minute or so. Tap Brace before the countdown ends to take nothing and earn a 1.5× Riposte strike. Too slow, and one of your cards is stunned.',
+          'At 75%, 50% and 25% health it changes element and raises a shield. Only its weak element breaks the shield quickly; shatter it to stagger the boss for 15 seconds of +50% damage.',
+          'Below 10% health it becomes enraged: faster, harder attacks, but it takes 25% more damage.',
+          'The final blow now gets its moment, with the name of the raider who landed it.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '6.4',
     date: '2026-12-25',
     title: 'Boss Loot',

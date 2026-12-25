@@ -5,10 +5,10 @@
 const WB_SK = {
   ember: 'Inferno: a huge burning hit',
   tide: 'Mending Wave: wakes exhausted cards for you and two other raiders',
-  stone: 'Bulwark: wards the raid against the next Cataclysm',
+  stone: 'Bulwark: wards the raid against the next boss attack',
   storm: 'Chain Lightning: strikes twice',
   grove: 'Thornbind: the boss takes +10% damage from everyone for a minute',
-  void: 'Rift: pierces the boss armour',
+  void: 'Rift: cracks a phase shield as if it were the weak element',
 };
 let WB = {
   toastDay: '',
@@ -20,7 +20,11 @@ let WB = {
   off: 0,
   key: '',
   lastFeed: 0,
+  slam: 0, // the boss attack whose landing was already shown
+  final: null, // a final blow to celebrate once your own strike animation is over
 };
+// the elements that beat the boss's current element (they crack its shield at 2x)
+const wbWeakEls = el => ELK.filter(k => hits(k, el));
 
 const wbNow = () => Date.now() + WB.off;
 const wbLeft = ms => Math.max(0, Math.ceil((ms - wbNow()) / 1000));
@@ -85,8 +89,33 @@ function wbApply(v, mine) {
   // other raiders' hits float up from the boss
   const fresh = (v.feed || []).filter(f => f.id > WB.lastFeed).reverse();
   if (p && $('.wbstage') && !mine) fresh.forEach((f, i) => setTimeout(() => wbOther(f), i * 350));
+  // big moments from other raiders: phase shields, shattered shields, enrage
+  if (p && $('.wbstage') && !mine)
+    fresh.forEach(f => {
+      if (f.kind === 'phase')
+        wbBanner(`Phase ${v.boss ? v.boss.phase + 1 : ''}`, 'Shield up!', EL[f.el] ? EL[f.el].c1 : '#9fb4ff');
+      else if (f.kind === 'shatter')
+        wbBanner('Shield shattered!', `${f.name} broke it · staggered`, '#ffcf4a');
+      else if (f.kind === 'enrage')
+        wbBanner('ENRAGED', 'It attacks faster, but takes more damage', '#ff4d4d');
+    });
   if (v.feed && v.feed.length) WB.lastFeed = v.feed[0].id;
-  const key = v.boss ? `${v.boss.id}|${v.boss.status}|${!!v.me}|${v.boss.phase}|${v.boss.paid}` : 'none';
+  // the boss just fell: the final blow gets its moment (after your own strike animation, if it was yours)
+  if (
+    p &&
+    p.boss &&
+    v.boss &&
+    p.boss.id === v.boss.id &&
+    p.boss.status === 'live' &&
+    v.boss.status === 'won'
+  ) {
+    const f = { name: v.boss.finalBy, boss: v.boss.name, me: mine };
+    if (mine) WB.final = f;
+    else wbFinal(f);
+  }
+  const key = v.boss
+    ? `${v.boss.id}|${v.boss.status}|${!!v.me}|${v.boss.phase}|${v.boss.paid}|${v.boss.enraged}`
+    : 'none';
   // a finished daily boss pays out on the server: bring the coins and packs in
   if (
     v.boss &&
@@ -98,7 +127,8 @@ function wbApply(v, mine) {
   if (!wbOn()) return;
   if (key !== WB.key || !$('.wbwrap')) {
     WB.key = key;
-    if (!WB.anim) render();
+    // your own killing blow: let its strike play on the stage first (wbStrike renders after the final-blow screen)
+    if (!WB.anim && !(mine && WB.final)) render();
   } else wbPaint();
 }
 
@@ -147,8 +177,9 @@ const WB_BEAST = el => {
 };
 function wbStageHTML(v) {
   const b = v.boss;
-  return `<div class="wbstage arboard" style="--c1:${EL[b.el].c1};--c2:${EL[b.el].c2}">
-    <div class="wbhead"><div><h2>${esc(b.name)}</h2><span class="wbaspect" style="--c1:${EL[b.el].c1}">${EL[b.el].n} aspect · phase ${b.phase + 1} of 4</span></div>
+  return `<div class="wbstage arboard ${b.enraged ? 'enraged' : ''}" style="--c1:${EL[b.el].c1};--c2:${EL[b.el].c2}">
+    <div class="wbatk" id="wbatk" hidden></div>
+    <div class="wbhead"><div><h2>${esc(b.name)}</h2><span class="wbaspect" style="--c1:${EL[b.el].c1}">${EL[b.el].n} aspect · phase ${b.phase + 1} of 4${b.enraged ? ' · <b class="wbrage">ENRAGED</b>' : ''}</span></div>
       <div class="wbclock"><span class="mute">Time left</span><b data-until="${b.ends}">${wbClock(wbLeft(b.ends))}</b><small class="mute" id="wbraid">${v.raiders} raider${v.raiders === 1 ? '' : 's'} here</small></div></div>
     <div class="arf wbboss" data-seat="b"><div class="arcard">${WB_BEAST(b.el)}</div></div>
     <div id="wbhp">${wbHpHTML(b)}</div>
@@ -156,18 +187,26 @@ function wbStageHTML(v) {
   </div>`;
 }
 const wbHpHTML = b =>
-  `<div class="wbhp"><i style="width:${(b.hp / b.mx) * 100}%"></i>${[75, 50, 25].map(m => `<em style="left:${m}%"></em>`).join('')}<span>${fmt(b.hp)} / ${fmt(b.mx)}</span></div>`;
+  `<div class="wbhp"><i style="width:${(b.hp / b.mx) * 100}%"></i>${[75, 50, 25, 10].map(m => `<em style="left:${m}%" class="${m === 10 ? 'rage' : ''}"></em>`).join('')}<span>${fmt(b.hp)} / ${fmt(b.mx)}</span></div>${
+    b.shield > 0
+      ? `<div class="wbshield"><i style="width:${(b.shield / Math.max(1, b.shieldMx)) * 100}%"></i><span>🛡 Shield ${fmt(b.shield)} · break it with ${wbWeakEls(
+          b.el,
+        )
+          .map(k => `<b style="color:${EL[k].c1}">${EL[k].n}</b>`)
+          .join(' or ')}</span></div>`
+      : ''
+  }`;
 function wbChipsHTML(b) {
   const n = wbNow();
   return [
-    b.armor > n
-      ? `<span class="wbchip armor">🛡 Armoured · half damage <b data-until="${b.armor}">${wbLeft(b.armor)}s</b> (Rift pierces it)</span>`
+    b.stagger > n
+      ? `<span class="wbchip stagger">💥 Staggered · +50% damage <b data-until="${b.stagger}">${wbLeft(b.stagger)}s</b></span>`
       : '',
+    b.enraged ? `<span class="wbchip rage">🔥 Enraged · takes +25% damage, attacks faster</span>` : '',
     b.weak > n
       ? `<span class="wbchip weak">🌿 Weakened · +10% damage <b data-until="${b.weak}">${wbLeft(b.weak)}s</b></span>`
       : '',
-    b.ward ? `<span class="wbchip ward">⬡ Warded · the next Cataclysm is blocked</span>` : '',
-    `<span class="wbchip cata">☄ Next Cataclysm in <b data-until="${b.cata}">${wbClock(wbLeft(b.cata))}</b></span>`,
+    b.ward ? `<span class="wbchip ward">⬡ Warded · the next boss attack is blocked</span>` : '',
     `<span class="wbchip">${EL[b.el].n} is weak to ${EL[ELK.find(k => BEATS[k] === b.el) || b.el].n}</span>`,
   ].join('');
 }
@@ -181,15 +220,15 @@ function wbSquadHTML(v) {
         sk = me.sk[i] && me.sk[i] > n,
         adv = hits(card, v.boss.el) ? 'strong' : hits(v.boss.el, card) ? 'weak' : '';
       return `<div class="arf wbcard ${ex ? 'out' : ''}" data-seat="${i}"><div class="arcard">${cardHTML(card, c.g)}${ex ? `<div class="wbexh">Exhausted<b data-until="${me.exh[i]}">${wbClock(wbLeft(me.exh[i]))}</b></div>` : ''}</div>
-        <small class="mute">⚔ ${fmt(c.pow * 10)}${adv === 'strong' ? ' · <b class="good">1.5× vs boss</b>' : adv === 'weak' ? ' · <b class="bad">0.75× vs boss</b>' : ''}</small>
+        <small class="mute">⚔ ${fmt(c.pow * 10)}${adv === 'strong' ? ' · <b class="good">1.5× vs boss</b>' : adv === 'weak' ? ' · <b class="bad">0.75× vs boss</b>' : ''}${v.boss.shield > 0 ? (hits(card, v.boss.el) ? ' · <b class="good">💥 2× vs shield</b>' : ' · <b class="bad">¼ vs shield</b>') : ''}</small>
         <div class="wbbtns"><button data-a="wbhit" data-v="${i}" ${ex || !me.charges ? 'disabled' : ''}>⚔ Strike</button>
         <button class="arskbtn" style="--c1:${EL[c.el].c1};--c2:${EL[c.el].c2}" data-a="wbsk" data-v="${i}" ${ex || sk || !me.charges ? 'disabled' : ''} title="${esc(WB_SK[c.el])}${isMyth(card) ? ' Mythic: 50% stronger.' : ''}">✦ ${isMyth(card) ? MYTH_SK[c.el] : AR_SK[c.el][0]}${sk ? ` <b data-until="${me.sk[i]}">${wbLeft(me.sk[i])}s</b>` : ''}</button></div></div>`;
     })
     .join('');
-  return `<div class="panel wbme"><div class="wbmehead"><div><h3>Your raid squad</h3><span class="mute">Damage <b>${fmt(me.dmg)}</b> · ${me.strikes} strike${me.strikes === 1 ? '' : 's'} · rank #${me.rank}</span></div>
+  return `<div class="panel wbme"><div class="wbmehead"><div><h3>Your raid squad</h3><span class="mute">Damage <b>${fmt(me.dmg)}</b> · ${me.strikes} strike${me.strikes === 1 ? '' : 's'} · rank #${me.rank}</span>${me.riposte ? '<span class="wbrip">⚔ Riposte ready: your next strike deals 1.5×</span>' : ''}</div>
     <div class="wbcharges" id="wbcharges">${wbChargesHTML(me)}</div></div>
     <div class="wbsquad" id="wbsquad">${cards}</div>
-    <p class="mute" style="font-size:13px;margin:10px 0 0">Each strike uses a charge; a charge comes back every 20 seconds. A skill can be used once a minute per card. Hover or long-press a skill to see what it does for the raid.</p></div>`;
+    <p class="mute" style="font-size:13px;margin:10px 0 0">Each strike uses a charge; a charge comes back every 20 seconds. A skill can be used once a minute per card. When the boss winds up an attack, tap <b>Brace</b> in time: you take nothing and your next strike is a 1.5× Riposte.</p></div>`;
 }
 const wbChargesHTML = me =>
   `<span class="mute">Strikes</span>${[0, 1, 2].map(i => `<i class="${i < me.charges ? 'on' : ''}"></i>`).join('')}${me.next ? `<small class="mute">+1 in <b data-until="${me.next}">${wbLeft(me.next)}s</b></small>` : '<small class="mute">full</small>'}`;
@@ -242,7 +281,8 @@ function wbWaitHTML(v) {
       <li><b>One boss, everyone together.</b> All collectors share one giant health bar, and it grows with every raider who joins. Slay it within the hour.</li>
       <li><b>Bring 3 cards,</b> any you like. The element that beats the boss deals 1.5× damage, and the boss changes element at 75%, 50% and 25%.</li>
       <li><b>3 strike charges,</b> one back every 20 seconds, so stay the whole hour. Element skills help the whole raid.</li>
-      <li><b>Cataclysms</b> exhaust one of your cards every 5 minutes, unless someone has warded the raid with Stone's Bulwark.</li>
+      <li><b>The boss strikes back.</b> When it winds up an attack, tap Brace before it lands: you take nothing and your next strike is a 1.5× Riposte. Too slow, and a card is stunned.</li>
+      <li><b>Shields and rage.</b> At 75%, 50% and 25% it changes element and raises a shield that only its weak element breaks quickly; shatter it for 15 seconds of +50% damage. Below 10% it becomes enraged.</li>
       <li><b>Rewards by damage:</b> coins and Elite packs from your chest, the Boss Slayer and Final Blow badges, and the Raider's Crest profile frame for the top 10.</li>
       <li><b>Boss loot:</b> one random animated crest or profile picture for every raider if the boss falls, or for the top 3 by damage if it survives. If you already own it, you get nothing for that item.</li>
     </ul></div>
@@ -291,8 +331,9 @@ setInterval(() => {
   if (!wbOn()) return;
   $$('[data-until]').forEach(el => {
     const s = wbLeft(+el.dataset.until);
-    el.textContent = el.closest('.wbclock, .wbexh, .wbchip.cata, .wbclockbig') ? wbClock(s) : `${s}s`;
+    el.textContent = el.closest('.wbclock, .wbexh, .wbclockbig') ? wbClock(s) : `${s}s`;
   });
+  wbAtkTick();
 }, 250);
 
 // ---------- actions ----------
@@ -319,8 +360,116 @@ async function wbStrike(slot, skill) {
     console.warn(e);
   }
   WB.anim = false;
+  if (r.hit.shatter) wbBanner('Shield shattered!', 'Staggered: +50% damage for 15 s', '#ffcf4a');
+  else if (r.hit.enrage) wbBanner('ENRAGED', 'It attacks faster, but takes more damage', '#ff4d4d');
+  else if (r.hit.phase && WB.v && WB.v.boss)
+    wbBanner(
+      `Phase ${WB.v.boss.phase + 1}`,
+      `Shield up! Weak to ${wbWeakEls(WB.v.boss.el)
+        .map(k => EL[k].n)
+        .join(' or ')}`,
+      EL[WB.v.boss.el].c1,
+    );
+  if (WB.final) {
+    wbFinal(WB.final);
+    WB.final = null;
+  }
   if (r.hit.won || r.hit.phase) render();
   else wbPaint();
+}
+// ---------- v6.5: the boss attacks (wind-up, Brace, the slam), banners and the final blow ----------
+async function wbBrace() {
+  const r = await wbCall('cd_wb_brace');
+  if (r) {
+    if (navigator.vibrate) navigator.vibrate(30);
+    wbAtkTick(true);
+  }
+}
+// runs four times a second while the page is open
+function wbAtkTick(force) {
+  const v = WB.v,
+    b = v && v.boss,
+    box = document.getElementById('wbatk');
+  if (!box || !b || b.status !== 'live') return;
+  const left = b.cata - wbNow(),
+    win = (b.braceWin || 6) * 1000;
+  const stage = $('.wbstage');
+  if (left <= win && left > 0) {
+    const braced = v.me && v.me.braced,
+      html = `<b class="wbatkname">⚠ ${esc(b.atk)}!</b><span class="wbatkt">${(left / 1000).toFixed(1)}s</span>${
+        !v.me
+          ? '<small>Join the raid to brace</small>'
+          : braced
+            ? '<span class="wbbraced">🛡 Braced! Riposte ready</span>'
+            : '<button class="wbbrace" data-a="wbbrace">🛡 BRACE!</button>'
+      }`;
+    // keep the button in place between ticks so taps always land
+    if (box.hidden || force || box.dataset.st !== String(!!braced)) {
+      box.innerHTML = html;
+      box.dataset.st = String(!!braced);
+    } else {
+      const t = box.querySelector('.wbatkt');
+      if (t) t.textContent = `${(left / 1000).toFixed(1)}s`;
+    }
+    box.hidden = false;
+    if (stage) stage.classList.add('windup');
+  } else {
+    box.hidden = true;
+    if (stage) stage.classList.remove('windup');
+  }
+  // the attack lands: once per attack
+  if (left <= 0 && left > -3000 && WB.slam !== b.cata) {
+    WB.slam = b.cata;
+    wbSlam(b, v.me);
+  }
+}
+function wbSlam(b, me) {
+  const stage = $('.wbstage');
+  if (!stage) return;
+  stage.classList.remove('slam');
+  void stage.offsetWidth;
+  stage.classList.add('slam');
+  setTimeout(() => stage.classList.remove('slam'), 700);
+  if (navigator.vibrate) navigator.vibrate(me && !me.braced && !b.ward ? [60, 40, 90] : 20);
+  try {
+    sfx.tear();
+  } catch (e) {}
+  wbBanner(
+    `${b.atk}!`,
+    b.ward
+      ? 'The Stone ward holds'
+      : !me
+        ? ''
+        : me.braced
+          ? 'Braced! Your next strike is a Riposte'
+          : 'You were hit: a card is stunned',
+    b.ward || (me && me.braced) ? '#9fe6b0' : '#ff6b6b',
+  );
+  // the server lands it a moment later: fetch the result
+  setTimeout(() => !WB.busy && wbCall('cd_wb_state'), 1400);
+}
+function wbBanner(title, sub, col) {
+  const stage = $('.wbstage');
+  if (!stage) return;
+  const d = document.createElement('div');
+  d.className = 'wbbanner';
+  d.style.setProperty('--bc', col || '#fff');
+  d.innerHTML = `<b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`;
+  stage.appendChild(d);
+  setTimeout(() => d.remove(), 2400);
+}
+function wbFinal(f) {
+  if (!f || !f.name) return;
+  const d = document.createElement('div');
+  d.className = 'wbfinal';
+  d.innerHTML = `<div><small>FINAL BLOW</small><b>${esc(f.me ? 'You' : f.name)}</b><span>${esc(f.boss)} has fallen</span></div>`;
+  document.body.appendChild(d);
+  if (navigator.vibrate) navigator.vibrate([80, 60, 160]);
+  try {
+    sfx.chime();
+  } catch (e) {}
+  setTimeout(() => d.classList.add('out'), 3000);
+  setTimeout(() => d.remove(), 3700);
 }
 const wbHold = () => WB.anim && wbOn() && !!$('.wbstage');
 
@@ -335,9 +484,15 @@ class WbFx extends ArFx {
   }
   setHp() {}
   async land(e, d, h, cls) {
-    if (e.armor) this.tag(d, 'Armoured: half damage', '#b9aed2');
-    this.num(d, `−${fmt(h.dmg)}`, cls + (h.adv > 1 ? ' strong' : h.adv < 1 ? ' weak' : ''));
-    if (h.adv > 1) this.tag(d, 'Super effective', '#ffcf4a');
+    if (e.riposte) this.tag(d, 'Riposte 1.5×', '#9fe6b0');
+    if (e.shield)
+      this.tag(d, e.weakHit ? 'Shield cracked!' : 'Shield absorbs it', e.weakHit ? '#ffcf4a' : '#9fb4ff');
+    this.num(
+      d,
+      `${e.shield ? '🛡 ' : ''}−${fmt(h.dmg)}`,
+      cls + (h.adv > 1 ? ' strong' : h.adv < 1 ? ' weak' : ''),
+    );
+    if (h.adv > 1 && !e.shield) this.tag(d, 'Super effective', '#ffcf4a');
     this.flashCard(d, '#ffffff', 300);
     await this.shake(d, h.dmg > 600 ? 1.4 : 0.8);
   }
@@ -355,8 +510,22 @@ class WbFx extends ArFx {
         ko: false,
         slot: 0,
         hp: 1,
+        shield: h.shield,
+        weakHit: h.weakHit,
+        riposte: h.riposte,
       };
-    if (h.d2) e.h2 = { dmg: h.d2, adv: h.adv, grd: false, abs: 0, ko: false, slot: 0, hp: 1 };
+    if (h.d2)
+      e.h2 = {
+        dmg: h.d2,
+        adv: h.adv,
+        grd: false,
+        abs: 0,
+        ko: false,
+        slot: 0,
+        hp: 1,
+        shield: h.shield,
+        weakHit: h.weakHit,
+      };
     if (!h.skill) return this.basic(e);
     if (h.el === 'tide') {
       await this.tide({ ...e, d: a, v: h.woke ? `${h.woke} woken` : '0 woken' });

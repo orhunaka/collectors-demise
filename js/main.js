@@ -342,6 +342,7 @@ const A = {
     render();
   },
   wbhit: v => wbStrike(v, false),
+  wbbrace: () => wbBrace(),
   wbsk: v => wbStrike(v, true),
   artgt: v => arTarget(v),
   arpg: v => {
