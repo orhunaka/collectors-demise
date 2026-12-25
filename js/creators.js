@@ -106,6 +106,8 @@ async function crSubmit() {
       () => 'Your card is in this week’s gallery!',
     );
     if (res) ((CR.file = CR.preview = null), (CR.name = ''));
+    // the server said no (e.g. one design a week): take the uploaded image back out of storage
+    else crRemoveImage(path);
   } catch (e) {
     toast(authErrText(e));
   }
@@ -129,7 +131,17 @@ function crDelete(id) {
     return render();
   }
   CR.del = null;
-  crAct('cd_creator_delete', { p_id: +id }, () => 'Design deleted');
+  const d = ((CR.data && CR.data.designs) || []).find(x => x.id === +id);
+  crAct('cd_creator_delete', { p_id: +id }, () => 'Design deleted').then(res => {
+    // your own image goes too (storage only lets players delete files in their own folder)
+    if (res && d && d.mine && d.path) crRemoveImage(d.path);
+  });
+}
+function crRemoveImage(path) {
+  CLOUD.sb.storage
+    .from('creations')
+    .remove([path])
+    .catch(() => {});
 }
 function crRestore(id) {
   crAct('cd_creator_restore', { p_id: +id }, () => 'Design restored');

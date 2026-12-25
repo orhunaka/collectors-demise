@@ -1175,19 +1175,6 @@ button.arf {
   display: grid;
   gap: 14px;
 }
-.wbtest {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 14px;
-  border-color: rgba(255, 207, 74, 0.45);
-}
-.wbtest button {
-  margin-left: auto;
-  min-height: 34px;
-  font-size: 13px;
-}
 .wbstage {
   padding: 16px;
   background:
@@ -1441,26 +1428,6 @@ button.arf {
   color: var(--acc);
   font-weight: 800;
 }
-.wbform {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.wbform label {
-  display: grid;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--mute);
-}
-.wbform select {
-  min-height: 42px;
-  border-radius: 12px;
-  background: var(--pan2);
-  color: inherit;
-  border: 1px solid var(--line);
-  padding: 0 10px;
-  font: inherit;
-}
 .arnum.other {
   font-size: 15px;
   color: #ffd0d6;
@@ -1552,9 +1519,6 @@ button.arf {
 .wbhow li::marker {
   color: var(--gold);
 }
-.wbadmin summary {
-  cursor: pointer;
-}
 .wbwait {
   text-align: center;
   background: radial-gradient(70% 90% at 50% 0%, rgba(255, 92, 92, 0.16), transparent 70%), var(--pan);
@@ -1585,10 +1549,6 @@ button.arf {
 .wbhow li::marker {
   color: var(--gold);
 }
-.wbadmin summary {
-  cursor: pointer;
-}
-
 /* Zenith Mythic skills (v6.0): a golden name in captions and the log */
 .skn.myth {
   color: #ffe08a !important;

@@ -1681,15 +1681,6 @@ button.trmini::after {
   font-size: 17px;
   margin-bottom: 10px;
 }
-.crdupes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
-  gap: 8px;
-  max-height: 230px;
-  overflow: auto;
-  margin: 6px 0 12px;
-  padding: 4px;
-}
 .crgrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));

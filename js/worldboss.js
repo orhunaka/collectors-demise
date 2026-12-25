@@ -2,8 +2,6 @@
 // Admins can also summon test bosses at any time, which only they see and which pay nothing.
 'use strict';
 
-const WB_HP = [10000, 25000, 60000, 150000, 500000];
-const WB_MINS = [5, 10, 15, 30, 60];
 const WB_SK = {
   ember: 'Inferno: a huge burning hit',
   tide: 'Mending Wave: wakes exhausted cards for you and two other raiders',
@@ -22,10 +20,8 @@ let WB = {
   off: 0,
   key: '',
   lastFeed: 0,
-  form: { mins: 10, hp: 25000, el: '' },
 };
 
-const BEATS_F = el => BEATS[el];
 const wbNow = () => Date.now() + WB.off;
 const wbLeft = ms => Math.max(0, Math.ceil((ms - wbNow()) / 1000));
 const wbClock = s =>
@@ -50,7 +46,6 @@ function wbBadge() {
   const m = Math.ceil((wbNext() - Date.now()) / 60000);
   return m <= 60 ? `${m}m` : `${Math.round(m / 60)}h`;
 }
-const wbLive = () => WB.v && WB.v.boss && WB.v.boss.status === 'live';
 
 async function wbCall(fn, args) {
   if (WB.busy) return null;
@@ -124,7 +119,6 @@ function wbHTML() {
   return `<div class="wbwrap">
     ${wbStageHTML(v)}
     ${v.me ? wbSquadHTML(v) : wbJoinHTML()}
-    ${b.test ? `<div class="panel wbtest"><span><b>Test boss:</b> only you can see this one. No rewards are given; the end screen shows what raiders would earn.</span><button data-a="wbend">End boss</button></div>` : ''}
     <div class="wbcols"><div class="panel"><h3>Live feed</h3><ul class="wbfeed" id="wbfeed">${wbFeedHTML(v)}</ul></div>
     <div class="panel"><h3>Top damage</h3><ol class="wbtop" id="wbtop">${wbTopHTML(v)}</ol></div></div>
     <div class="arfx" aria-hidden="true"></div>
@@ -272,23 +266,6 @@ function wbResultHTML(v) {
     ${r ? `<div class="kv" style="max-width:340px;margin:10px auto"><span>Your damage</span><span>${fmt(v.me.dmg)} (${r.share}%)</span><span>Rank</span><span>#${r.rank}</span><span>Chest</span><span>${r.tier}</span><span>${b.test ? 'Would earn' : 'You earned'}</span><span>${fmt(r.coins)} coins${r.packs ? ` · ${r.packs} Elite pack${r.packs === 1 ? '' : 's'}` : ''}${r.frame ? " · Raider's Crest frame" : ''}</span></div>${r.cos ? wbCosHTML(r) : ''}<p class="mute" style="font-size:13px">${b.test ? 'Test boss: nothing was given.' : b.paid ? 'Your rewards are in your account.' : ''}</p>` : ''}
     <ol class="wbtop" style="max-width:340px;margin:8px auto 0;text-align:left">${wbTopHTML(v)}</ol></div>`;
 }
-function wbSummonHTML() {
-  const f = WB.form;
-  const opt = (arr, cur, fmtf) =>
-    arr
-      .map(x => `<option value="${x}" ${String(x) === String(cur) ? 'selected' : ''}>${fmtf(x)}</option>`)
-      .join('');
-  return `<details class="panel wbadmin"><summary><b>Admin:</b> summon a test boss</summary><p class="mute" style="margin:10px 0 12px">Only you can see test bosses, and they pay nothing. Pick how long the fight lasts and how much health the boss has. Cataclysms come every 2 minutes in fights of 15 minutes or less, every 5 minutes in longer ones.</p>
-    <div class="wbform"><label>Length<select data-wbf="mins">${opt(WB_MINS, f.mins, x => `${x} minutes`)}</select></label>
-    <label>Health<select data-wbf="hp">${opt(WB_HP, f.hp, x => fmt(x))}</select></label>
-    <label>Element<select data-wbf="el"><option value="">Random</option>${ELK.map(k => `<option value="${k}" ${f.el === k ? 'selected' : ''}>${EL[k].n}</option>`).join('')}</select></label></div>
-    <button class="gold" data-a="wbstart" style="margin-top:12px">☠ Summon a test boss</button></details>`;
-}
-document.addEventListener('change', e => {
-  const k = e.target.dataset && e.target.dataset.wbf;
-  if (!k) return;
-  WB.form[k] = k === 'el' ? e.target.value : +e.target.value;
-});
 
 // update the live parts without redrawing the boss
 function wbPaint() {
