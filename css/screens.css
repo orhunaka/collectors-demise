@@ -91,6 +91,13 @@
 .slot:hover .card {
   filter: brightness(1.12);
 }
+/* v6.1.1 the Binder only draws (and animates) the cards near the screen; the 5:7 shape keeps each one's size,
+   so the page doesn't jump. On the card, not the slot, so the copy badge in the corner isn't clipped. */
+.grid > .slot > .card,
+.grid > .slot > .miss {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 112px auto 157px;
+}
 .cnt {
   position: absolute;
   top: -7px;

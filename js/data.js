@@ -467,6 +467,21 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '6.1.1',
+    date: '2026-12-25',
+    title: 'Smoother Binder',
+    intro: 'A performance fix.',
+    groups: [
+      [
+        'Fixes',
+        [
+          'Scrolling the Binder is much smoother, especially on Zenith: its golden card glow is now far quicker to draw, and looks the same.',
+          'Cards off screen in the Binder are no longer drawn and animated until you scroll to them.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '6.1',
     date: '2026-12-25',
     title: 'Holo & Alt Art packs',
