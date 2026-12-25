@@ -154,6 +154,14 @@ header .brand {
   padding: 0 8px;
   line-height: 20px;
 }
+/* Chat: a second badge, in blue, for private messages from friends (red stays the public room) */
+.mi .bd + .bd {
+  margin-left: 6px;
+}
+.mi .bd.pm,
+.croom .crbd.pm {
+  background: #4f8dff;
+}
 .dsep {
   height: 1px;
   background: var(--line);

@@ -17,6 +17,9 @@ let CHAT = {
 };
 const chatKey = () => CHAT.room || 'global';
 const chatUnread = () => Object.values((S && S.chatUnread) || {}).reduce((a, b) => a + b, 0);
+// the menu shows two Chat badges: public room messages (red) and private messages from friends (blue)
+const chatPub = () => ((S && S.chatUnread) || {}).global || 0;
+const chatPriv = () => chatUnread() - chatPub();
 
 function chatJoin() {
   if (!CLOUD.sb || !CLOUD.user || CHAT.ch) return;
@@ -140,7 +143,7 @@ function chatRoomsHTML() {
   return `<button class="croom ${CHAT.room ? '' : 'on'}" data-a="chatroom" data-v=""><span class="crdot glob"></span>Everyone${un.global ? `<span class="crbd">${un.global}</span>` : ''}</button>${fr
     .map(
       f =>
-        `<button class="croom ${CHAT.room === f.code ? 'on' : ''}" data-a="chatroom" data-v="${f.code}"><span class="crdot"></span>${esc(clean(f.name))}${un[f.code] ? `<span class="crbd">${un[f.code]}</span>` : ''}</button>`,
+        `<button class="croom ${CHAT.room === f.code ? 'on' : ''}" data-a="chatroom" data-v="${f.code}"><span class="crdot"></span>${esc(clean(f.name))}${un[f.code] ? `<span class="crbd pm">${un[f.code]}</span>` : ''}</button>`,
     )
     .join('')}${fr.length ? '' : '<span class="mute crhint">Add friends to chat privately.</span>'}`;
 }

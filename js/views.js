@@ -82,7 +82,7 @@ function menuHTML(b) {
     `<div class="dhead"><b>Collector's Demise</b><button class="dx" data-a="menuclose" aria-label="Close menu">✕</button></div>` +
     MENU.map(
       ([v, l, ic], i) =>
-        `<button class="mi ${v === view ? 'on' : ''}" style="--i:${i}" data-a="nav" data-v="${v}">${ic}<span>${l}</span>${b[v] ? `<span class="bd">${b[v]}</span>` : ''}</button>`,
+        `<button class="mi ${v === view ? 'on' : ''}" style="--i:${i}" data-a="nav" data-v="${v}">${ic}<span>${l}</span>${b[v] ? `<span class="bd">${b[v]}</span>` : ''}${v === 'chat' && b.chatpm ? `<span class="bd pm" title="Private messages">${b.chatpm}</span>` : ''}</button>`,
     ).join('') +
     `<div class="dsep"></div><button class="mi ${view === 'help' ? 'on' : ''}" style="--i:${MENU.length}" data-a="nav" data-v="help">${HELP_ICON}<span>How to Play</span></button>` +
     `<button class="mi ${view === 'settings' ? 'on' : ''}" style="--i:${MENU.length + 1}" data-a="nav" data-v="settings">${GEAR_ICON}<span>Settings</span></button>` +
@@ -143,7 +143,8 @@ function header() {
     packs: Object.values(S.packs).reduce((a, b) => a + b, 0) + freeReady(),
     friends: ONLINE() ? (S.friendReqs || 0) + (S.tradeReqs || 0) : 0,
     asc: ascReady() && ascOffer().length ? '✦' : 0,
-    chat: ONLINE() ? chatUnread() : 0,
+    chat: ONLINE() ? chatPub() : 0,
+    chatpm: ONLINE() ? chatPriv() : 0,
     wb: ONLINE() ? wbBadge() : 0,
   };
   // only redraw the menu when it changed, so its slide-in animation doesn't replay every minute
