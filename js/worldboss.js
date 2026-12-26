@@ -234,7 +234,7 @@ function wbAtkHTML(v) {
     n = wbNow(),
     up = me.squad.filter((c, i) => !(me.exh[i] && me.exh[i] > n)),
     wait = me.atk && me.atk > n;
-  return `<button class="gold wbatk" data-a="wbhit" data-v="0" ${!up.length || wait ? 'disabled' : ''} ${wait && up.length ? `data-ready="${me.atk}"` : ''}>⚔ Attack <small>${up.length ? `⚔ ${fmt(up.reduce((s, c) => s + c.pow * 10, 0))}` : 'All stunned'}</small>${wait ? ` <b data-until="${me.atk}">${wbLeft(me.atk)}s</b>` : ''}</button>`;
+  return `<button class="gold wbgo" data-a="wbhit" data-v="0" ${!up.length || wait ? 'disabled' : ''} ${wait && up.length ? `data-ready="${me.atk}"` : ''}>⚔ Attack <small>${up.length ? `⚔ ${fmt(up.reduce((s, c) => s + c.pow * 10, 0))}` : 'All stunned'}</small>${wait ? ` <b data-until="${me.atk}">${wbLeft(me.atk)}s</b>` : ''}</button>`;
 }
 function wbJoinHTML() {
   const pool = arPool();
@@ -259,8 +259,10 @@ function wbFeedHTML(v) {
     .slice(0, 20)
     .map(f => {
       const t = new Date(f.at).toTimeString().slice(0, 5);
+      if (f.kind === 'hit' && f.info === 'squad')
+        return `<li class="${f.me ? 'me' : ''}"><span class="mute">${t}</span> ${f.me ? '<b>Your</b>' : `<b>${esc(f.name)}</b>'s`} squad attacks for <b class="dm">${fmt(f.dmg)}</b></li>`;
       if (f.kind === 'hit' || f.kind === 'skill')
-        return `<li class="${f.me ? 'me' : ''}"><span class="mute">${t}</span> <b>${esc(f.me ? 'You' : f.name)}</b>'s <b style="color:${EL[f.el].c1}">${esc(CARDS[f.card - 1].name)}</b> ${f.kind === 'skill' ? `casts <b style="color:${EL[f.el].c1}">${esc(f.info)}</b>` : f.info === 'squad' ? 'leads a squad attack' : 'strikes'} for <b class="dm">${fmt(f.dmg)}</b></li>`;
+        return `<li class="${f.me ? 'me' : ''}"><span class="mute">${t}</span> ${f.me ? '<b>Your</b>' : `<b>${esc(f.name)}</b>'s`} <b style="color:${EL[f.el].c1}">${esc(CARDS[f.card - 1].name)}</b> ${f.kind === 'skill' ? `casts <b style="color:${EL[f.el].c1}">${esc(f.info)}</b>` : 'strikes'} for <b class="dm">${fmt(f.dmg)}</b></li>`;
       if (f.kind === 'won')
         return `<li class="big"><span class="mute">${t}</span> 🏆 <b>${esc(f.name)}</b> ${esc(f.info)}</li>`;
       return `<li class="ev ${f.kind}"><span class="mute">${t}</span> ${esc(f.info)}</li>`;
