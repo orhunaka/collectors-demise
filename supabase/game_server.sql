@@ -994,10 +994,13 @@ revoke all on function game.open_one(uuid, text) from public;
 
 create or replace function public.cd_open_pack(p_pack text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players;
+declare u uuid := game.me(); pl game.players; r jsonb;
 begin
   pl := game.lock_player(u);
-  return game.open_one(u, p_pack) || jsonb_build_object('state', game.state(u));
+  -- open first, then read the state in its own statement: game.state is stable, so within the same statement
+  -- it would still see the account from before the pack was opened
+  r := game.open_one(u, p_pack);
+  return r || jsonb_build_object('state', game.state(u));
 end $$;
 
 -- Open up to 10 packs of one kind at once. Each pack is opened by cd_open_pack itself,
