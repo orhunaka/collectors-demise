@@ -44,7 +44,6 @@ const LORE = [
   },
 ];
 
-
 function vLore() {
   const chapters = LORE.map((ch, si) => {
     const st = SETS[si];

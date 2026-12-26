@@ -426,6 +426,7 @@ const A = {
     S = null;
     showStart();
   },
+  lang: v => setLang(v),
   logout: async () => {
     try {
       presenceLeave();

@@ -109,7 +109,7 @@ function rank(sc) {
 const PN = k => PACKS[k].n;
 function rwTxt(rw) {
   const a = [];
-  if (rw.c) a.push(fmt(rw.c) + ' coins');
+  if (rw.c) a.push(fmt(rw.c) + (LANG === 'tr' ? ' altın' : ' coins'));
   for (const k in PACKS) if (rw[k]) a.push(`${rw[k]}× ${PN(k)}`);
   return a.join(' + ');
 }

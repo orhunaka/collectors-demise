@@ -42,7 +42,7 @@ const wbNext = () => {
   return Date.now() < t + 3600e3 ? t : t + 86400e3;
 };
 const wbHourLive = () => Date.now() >= wbStartToday() && Date.now() < wbStartToday() + 3600e3;
-const wbLocalTime = ms => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const wbLocalTime = ms => new Date(ms).toLocaleTimeString(LOCALE(), { hour: '2-digit', minute: '2-digit' });
 // the menu shows LIVE during the hour, otherwise how long until it starts
 function wbBadge() {
   const b = WB.v && WB.v.boss;
@@ -95,7 +95,7 @@ function wbApply(v, mine) {
       if (f.kind === 'phase')
         wbBanner(`Phase ${v.boss ? v.boss.phase + 1 : ''}`, 'Shield up!', EL[f.el] ? EL[f.el].c1 : '#9fb4ff');
       else if (f.kind === 'shatter')
-        wbBanner('Shield shattered!', `${f.name} broke it · staggered`, '#ffcf4a');
+        wbBanner('Shield shattered!', tf('{@} broke it · staggered', f.name), '#ffcf4a');
       else if (f.kind === 'enrage')
         wbBanner('ENRAGED', 'It attacks faster, but takes more damage', '#ff4d4d');
     });
@@ -227,8 +227,7 @@ function wbSquadHTML(v) {
     .join('');
   return `<div class="panel wbme"><div class="wbmehead"><div><h3>Your raid squad</h3><span class="mute">Damage <b>${fmt(me.dmg)}</b> · ${me.strikes} strike${me.strikes === 1 ? '' : 's'} · rank #${me.rank}</span>${me.riposte ? '<span class="wbrip">⚔ Riposte ready: your next strike deals 1.5×</span>' : ''}</div>
     <div class="wbcharges" id="wbcharges">${wbChargesHTML(me)}</div></div>
-    <div class="wbsquad" id="wbsquad">${cards}</div>
-    <p class="mute" style="font-size:13px;margin:10px 0 0">Each strike uses a charge; a charge comes back every 20 seconds. A skill can be used once a minute per card. When the boss winds up an attack, tap <b>Brace</b> in time: you take nothing and your next strike is a 1.5× Riposte.</p></div>`;
+    <div class="wbsquad" id="wbsquad">${cards}</div></div>`;
 }
 const wbChargesHTML = me =>
   `<span class="mute">Strikes</span>${[0, 1, 2].map(i => `<i class="${i < me.charges ? 'on' : ''}"></i>`).join('')}${me.next ? `<small class="mute">+1 in <b data-until="${me.next}">${wbLeft(me.next)}s</b></small>` : '<small class="mute">full</small>'}`;
@@ -246,7 +245,7 @@ function wbJoinHTML() {
       return `<button class="dgc ${on ? 'on' : ''} ${!on && WB.pick.length >= 3 ? 'no' : ''}" data-a="wbpick" data-v="${x.id}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${fmt(arPow(x) * 10)} · ${isMyth(c) ? MYTH_SK[c.el] : AR_SK[c.el][0]}</small></button>`;
     })
     .join('');
-  return `<div class="panel"><h3>Join the raid</h3><p class="mute" style="margin:0 0 10px">Pick any 3 cards, no point limit. Bring the element that beats the boss for 1.5× damage. The boss changes element at each phase, so a mixed squad helps.</p>
+  return `<div class="panel"><h3>Join the raid</h3>
     <div class="dgenter"><button data-a="wbauto">Auto-pick strongest</button><button class="gold" data-a="wbjoin" ${WB.pick.length === 3 && !WB.busy ? '' : 'disabled'}>⚔ Join with ${WB.pick.length}/3</button></div>
     <div class="dglist" style="margin-top:12px">${list}</div>${pages > 1 ? `<div class="pager"><button data-a="wbpg" data-v="${WB.pg - 1}" ${WB.pg ? '' : 'disabled'}>‹ Prev</button><span class="mute">Page ${WB.pg + 1} of ${pages}</span><button data-a="wbpg" data-v="${WB.pg + 1}" ${WB.pg < pages - 1 ? '' : 'disabled'}>Next ›</button></div>` : ''}</div>`;
 }
@@ -302,7 +301,7 @@ function wbResultHTML(v) {
   const won = b.status === 'won',
     r = v.me && v.me.reward;
   return `<div class="arres ${won ? 'win' : 'loss'}"><div class="arrestitle">${won ? 'Boss slain' : b.status === 'lost' ? 'The boss survived' : 'Boss ended'}</div>
-    <p class="mute">${b.test ? 'Test boss · ' : ''}${esc(b.name)}${won && b.finalBy ? ` · final blow by <b>${esc(b.finalBy)}</b>` : ''} · ${v.total} raider${v.total === 1 ? '' : 's'}</p>
+    <p class="mute">${b.test ? 'Test boss · ' : ''}${esc(b.name)}${won && b.finalBy ? tf(' · final blow by <b>{@}</b>', esc(b.finalBy)) : ''} · ${tf(v.total === 1 ? '{#} raider' : '{#} raiders', v.total)}</p>
     ${r ? `<div class="kv" style="max-width:340px;margin:10px auto"><span>Your damage</span><span>${fmt(v.me.dmg)} (${r.share}%)</span><span>Rank</span><span>#${r.rank}</span><span>Chest</span><span>${r.tier}</span><span>${b.test ? 'Would earn' : 'You earned'}</span><span>${fmt(r.coins)} coins${r.packs ? ` · ${r.packs} Elite pack${r.packs === 1 ? '' : 's'}` : ''}${r.frame ? " · Raider's Crest frame" : ''}</span></div>${r.cos ? wbCosHTML(r) : ''}<p class="mute" style="font-size:13px">${b.test ? 'Test boss: nothing was given.' : b.paid ? 'Your rewards are in your account.' : ''}</p>` : ''}
     <ol class="wbtop" style="max-width:340px;margin:8px auto 0;text-align:left">${wbTopHTML(v)}</ol></div>`;
 }

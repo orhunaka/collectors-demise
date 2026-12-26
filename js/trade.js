@@ -96,11 +96,11 @@ async function sendTrade() {
   FR.tr = null;
   render(true);
   scrollTo(0, 0);
-  toast(`Trade offer sent to ${res.name}`);
+  toast(tf('Trade offer sent to {@}', res.name));
 }
 function acceptTrade(id) {
   friendAct('cd_trade_accept', { p_id: +id }, r =>
-    r.closed ? r.closed : `Trade with ${r.name} done. The cards are in your binder.`,
+    r.closed ? r.closed : tf('Trade with {@} done. The cards are in your binder.', r.name),
   );
 }
 
@@ -120,7 +120,7 @@ function offerHTML(o, i) {
   const row = (label, xs, coins) =>
     `<div class="trrow"><div class="mute">${label}</div><div class="trminis">${xs.map(x => miniCard(x, !o.mine && label.startsWith('You get') && !copies(x.id).length ? 'New' : '')).join('')}${coinChip(coins)}${!xs.length && !coins ? '<span class="mute">Nothing</span>' : ''}</div></div>`;
   return `<article class="panel troffer" style="--i:${i}">
-    <div class="trohead"><b>${o.mine ? `Offer to ${esc(o.name)}` : `${esc(o.name)} offers you a trade`}</b><span class="mute">${new Date(o.at).toLocaleDateString()}</span></div>
+    <div class="trohead"><b>${o.mine ? `Offer to ${esc(o.name)}` : `${esc(o.name)} offers you a trade`}</b><span class="mute">${new Date(o.at).toLocaleDateString(LOCALE())}</span></div>
     ${row('You get', theirs, theyPay)}${row('You give', mine, iPay)}
     <div class="prow">${o.mine ? `<button data-a="trno" data-v="${o.id}">Cancel offer</button>` : `<button class="pri" data-a="trok" data-v="${o.id}">Accept trade</button><button data-a="trno" data-v="${o.id}">Decline</button>`}</div>
   </article>`;
@@ -128,7 +128,7 @@ function offerHTML(o, i) {
 
 function tradeHTML() {
   const t = FR.tr;
-  const head = `<div class="vh"><h2>Trade with ${esc(t.name)}</h2><span class="mute"><button data-a="trback">Back to friends</button></span></div>`;
+  const head = `<div class="vh"><h2>${tf('Trade with {@}', esc(t.name))}</h2><span class="mute"><button data-a="trback">Back to friends</button></span></div>`;
   if (!t.cards)
     return head + `<div class="panel lock"><p class="mute">Loading ${esc(t.name)}'s cards…</p></div>`;
   const mine = myCopies(),
@@ -143,7 +143,7 @@ function tradeHTML() {
     ${sumSide('You give', 'give', give, 'cg', t.cg)}
     <div class="trarrow" aria-hidden="true">⇄</div>
     ${sumSide(`${esc(t.name)} gives`, 'want', want, 'cw', t.cw)}
-    <div class="trsend"><p class="mute">${esc(t.name)} has to accept. Nothing moves until then, and you can cancel any time.</p><button class="pri" data-a="trsend" ${give.length + want.length ? '' : 'disabled'}>Send offer</button></div>
+    <div class="trsend"><p class="mute">${tf('{@} has to accept. Nothing moves until then, and you can cancel any time.', esc(t.name))}</p><button class="pri" data-a="trsend" ${give.length + want.length ? '' : 'disabled'}>Send offer</button></div>
   </div>`;
   // picker
   const isGive = t.side === 'give';
@@ -163,6 +163,6 @@ function tradeHTML() {
           return `<button class="swc trpick ${picked.has(String(x.u)) ? 'on' : ''}" data-a="trpick" data-v="${x.u}" aria-label="${esc(c.name)}, grade ${x.g}">${cardHTML(c, x.g, x.v)}${tag ? `<span class="trtag ${tag === 'New' ? 'new' : ''}">${tag}</span>` : ''}</button>`;
         })
         .join('')}</div>`
-    : `<p class="mute" style="text-align:center;padding:20px 0">${t.only ? (isGive ? `No duplicates in ${SETS[t.set].n}. Untick "Duplicates only" to trade any card.` : `${esc(t.name)} has no ${SETS[t.set].n} cards you're missing.`) : `No ${SETS[t.set].n} cards.`}</p>`;
+    : `<p class="mute" style="text-align:center;padding:20px 0">${t.only ? (isGive ? `No duplicates in ${SETS[t.set].n}. Untick "Duplicates only" to trade any card.` : tf("{@} has no {@} cards you're missing.", esc(t.name), SETS[t.set].n)) : `No ${SETS[t.set].n} cards.`}</p>`;
   return head + summary + `<div class="panel trpicker">${tabs}${sets}${grid}</div>`;
 }

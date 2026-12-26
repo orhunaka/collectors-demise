@@ -521,7 +521,12 @@ const UPDATES = [
           'Big openings show a progress bar, and the summary groups repeated cards with a ×count, so even hundreds of packs open smoothly.',
         ],
       ],
-      ['Look and feel', ['Every dropdown and text box now uses the game’s own style, including the Binder filters and the Zoom setting.']],
+      [
+        'Look and feel',
+        [
+          'Every dropdown and text box now uses the game’s own style, including the Binder filters and the Zoom setting.',
+        ],
+      ],
     ],
   },
   {

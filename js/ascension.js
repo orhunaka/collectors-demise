@@ -207,17 +207,17 @@ function vAscend() {
   return `<div class="vh"><h2>Ascension</h2>${lv ? `<span class="mute">Ascended ${lv} time${lv === 1 ? '' : 's'}</span>` : ''}</div>
   <div class="ascpg">
   ${done ? `<div class="panel ascdone"><div class="ascsigil">${perkIcon(done.k)}</div><div><h3>Ascension ${lv} complete</h3><p class="mute">${PERK[done.k][1]} is now level ${perkLv(done.k)}. Your binder is empty again; the hunt starts over.</p></div></div>` : ''}
-  <div class="panel aschead"><div class="ascbig">✦ ${lv}</div><div><b>Ascension level</b><p class="mute">Each Ascension asks for one more complete set: Genesis for the first, then Genesis and Eclipse, then Requiem and Zenith too. Sets whose Holo and Alt Art you have unlocked count those as well. Collecting the other sets first still pays, since every card adds to your score. You start again with an empty binder, and pick a perk that stays with you forever. Each Ascension level adds 10% to your collection score, and every time you ascend, 20% of your score is banked forever as Legacy.${ready ? ` Ascending now banks <b>★ ${fmt(Math.round(0.2 * (score() - legacy())))}</b>.` : ''}</p></div></div>
-  <div class="panel"><h3 style="margin:0 0 12px;font-size:18px">${ready ? 'Ready to ascend' : 'Condition'}</h3>${prog}<p class="mute ascvar">Every Ascension also unlocks Holo and Alt Art for one more set: Genesis at Ascension 1, then Eclipse, Requiem and Zenith.${
+  <div class="panel aschead"><div class="ascbig">✦ ${lv}</div><div><b>Ascension level</b><p class="mute">${ready ? `Ascending now banks <b>★ ${fmt(Math.round(0.2 * (score() - legacy())))}</b>.` : ''}</p></div></div>
+  <div class="panel"><h3 style="margin:0 0 12px;font-size:18px">${ready ? 'Ready to ascend' : 'Condition'}</h3>${prog}<p class="mute ascvar">${
     lv
-      ? ` Unlocked so far: ${SETS.filter((_, i) => lv >= varAsc(i))
+      ? `Holo and Alt Art unlocked: ${SETS.filter((_, i) => lv >= varAsc(i))
           .map(x => x.n)
           .join(', ')}.`
       : ''
   }</p></div>
   ${
     ready && offer.length
-      ? `<div class="panel ascoffer"><h3 style="margin:0 0 4px;font-size:18px">Choose your perk</h3><p class="mute" style="margin:0 0 14px;font-size:14px">Three perks are on offer for this Ascension. Don't like them? A Perk Reroll gives you three new ones. It costs 15% more each time, and the price resets when you ascend.</p>
+      ? `<div class="panel ascoffer"><h3 style="margin:0 0 4px;font-size:18px">Choose your perk</h3>
     <div class="perks">${offer.map(k => perkCard(k, { offer: true, on: ASC.pick === k })).join('')}</div>
     ${ascRrOk() ? `<div class="ascrr"><button class="${ASC.rrArm ? 'armed' : ''}" data-a="ascrr" ${ASC.busy || S.coins < ascRrPrice() ? 'disabled' : ''}>🎲 ${ASC.rrArm ? 'Tap again to reroll' : 'Perk Reroll'} · ${fmt(ascRrPrice())} coins</button>${ascRr() ? `<small class="mute">Rerolled ${ascRr()}× this Ascension</small>` : ''}</div>` : ''}
     ${

@@ -118,7 +118,7 @@ function chatOpen(code) {
 
 const chatTime = at => {
   const d = new Date(at),
-    t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    t = d.toLocaleTimeString(LOCALE(), { hour: '2-digit', minute: '2-digit' });
   return d.toDateString() === new Date().toDateString()
     ? t
     : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${t}`;
@@ -194,7 +194,7 @@ function vChat() {
     chatPaint.seen = chatKey();
   }, 0);
   const fr = CHAT.room && FR.data && FR.data.friends.find(f => f.code === CHAT.room);
-  return `<div class="vh"><h2>Chat</h2>${CHAT.room ? `<span class="mute">Private chat with ${esc(fr ? fr.name : 'a friend')}</span>` : ''}</div>
+  return `<div class="vh"><h2>Chat</h2>${CHAT.room ? `<span class="mute">${tf('Private chat with {@}', esc(fr ? fr.name : t('a friend')))}</span>` : ''}</div>
   <div class="chatwrap">
     <div class="chatrooms" id="chatrooms">${chatRoomsHTML()}</div>
     <div class="panel chatbox">

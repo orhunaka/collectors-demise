@@ -46,12 +46,6 @@
 .arstats small {
   font-size: 12px;
 }
-.arskills {
-  display: grid;
-  gap: 6px;
-  font-size: 14px;
-}
-.arskills span b,
 .arsk {
   color: var(--c1);
 }

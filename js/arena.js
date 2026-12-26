@@ -178,13 +178,10 @@ function arLobbyHTML(v) {
     .join('');
   const wr = v.played ? Math.round((v.wins / v.played) * 100) : 0;
   return `<div class="dgwrap">
-  <div class="panel arhero"><div class="arlogo">${AR_EMBLEM}</div><div><h3>Demise Arena</h3><p class="mute" style="margin:2px 0 0">3 against 3. Bring a squad of 3 cards and fight other collectors. Empty seats are filled by bots.</p></div>
+  <div class="panel arhero"><div class="arlogo">${AR_EMBLEM}</div><div><h3>Demise Arena</h3><p class="mute" style="margin:2px 0 0">3 against 3.</p></div>
    <div class="arstats"><div><span class="mute">Rating</span><b>⚔ ${fmt(v.rating)}</b></div><div><span class="mute">Record</span><b>${fmt(v.wins)}W · ${fmt(v.played - v.wins)}L</b><small class="mute">${v.played ? `${wr}% wins` : 'No matches yet'}</small></div><div><span class="mute">Rewards today</span><b>${v.left} / 10</b><small class="mute">Win 300 · draw 150 · loss 100 coins</small></div></div></div>
-  <div class="panel how"><div><h3>How a match works</h3><p style="margin:0">One card from each squad fights at a time; when it's knocked out, the next steps in. Each round you have 10 seconds to choose: <b>Attack</b> an enemy, <b>Guard</b> an ally (they take half damage) or use your card's <b>element skill</b> (every 3rd round). Everyone's moves play out at once. Knock out all 9 enemy cards, or have more standing after 10 rounds.</p></div>
-  <div><h3>Element skills</h3><div class="arskills">${ELK.map(k => `<span style="--c1:${EL[k].c1}"><b>${AR_SK[k][0]}</b> ${AR_SK[k][1]}.</span>`).join('')}</div><p class="mute" style="font-size:13px;margin:8px 0 0">Elements beat each other as in the Dungeon: a strong matchup deals 1.5× damage, a weak one 0.75×.</p></div></div>
   <h3 class="frh">Your squad <span class="mute" style="font-size:14px;font-family:inherit">${AR.pick.length}/3</span></h3>
   <div class="dgbudget ${used > AR_BUDGET ? 'over' : ''}"><div class="bar"><i style="width:${Math.min(100, (used / AR_BUDGET) * 100)}%"></i></div><span>Budget <b>${used}</b> / ${AR_BUDGET} points</span></div>
-  <p class="mute" style="font-size:13px;margin:4px 0 10px">Each card costs points by rarity: Common 1 · Uncommon 2 · Rare 3 · Epic 4 · Legendary 5 · Mythic 6. Power is rarity + grade ÷ 10; health is 30 + power.</p>
   <div class="dgparty arparty">${slots}</div>
   <div class="dgenter"><button data-a="arauto" ${pool.length >= 3 ? '' : 'disabled'}>Auto-pick strongest</button><button class="gold" data-a="arjoin" ${AR.pick.length === 3 && !AR.busy ? '' : 'disabled'}>⚔ Find a match</button></div>
   ${pool.length < 3 ? `<div class="panel">You need 3 different cards to form a squad. You have ${pool.length}. Open some packs first.</div>` : `<p class="mute" style="font-size:14px;margin:14px 0 8px">Your best copy of each card, strongest first. Tap to add or remove.</p><div class="dglist">${list}</div>${pages > 1 ? `<div class="pager"><button data-a="arpg" data-v="${AR.pg - 1}" ${AR.pg ? '' : 'disabled'}>‹ Prev</button><span class="mute">Page ${AR.pg + 1} of ${pages}</span><button data-a="arpg" data-v="${AR.pg + 1}" ${AR.pg < pages - 1 ? '' : 'disabled'}>Next ›</button></div>` : ''}`}
@@ -197,7 +194,6 @@ function arQueueHTML(v) {
   return `<div class="panel arqueue"><div class="arseek">${AR_EMBLEM}<i></i><i></i><i></i></div>
   <h3>Searching for collectors…</h3>
   <p class="mute" id="arwait">${n > 1 ? `${n} collectors waiting` : 'Waiting for other collectors'} · <span data-ws="${Date.now() - w * 1000}">${w}s</span></p>
-  <p class="mute" style="font-size:14px;margin:0 0 16px">The match starts when 6 collectors are ready, or after 15 seconds. Bots fill any empty seats.</p>
   <button data-a="arcancel">Cancel</button></div>`;
 }
 
@@ -229,7 +225,7 @@ function arSeatHTML(m, s, me) {
     <div class="arpips">${pips}</div>`;
   const cls = `arf ${alive ? '' : 'out'} ${mine ? 'me' : ''} ${tgt ? 'tgt' : ''} ${chosen ? 'chosen' : ''}`;
   return tgt
-    ? `<button class="${cls}" data-seat="${s.seat}" data-a="artgt" data-v="${s.seat}" aria-label="Target ${esc(s.name)}">${inner}</button>`
+    ? `<button class="${cls}" data-seat="${s.seat}" data-a="artgt" data-v="${s.seat}" aria-label="${tf('Target {@}', esc(s.name))}">${inner}</button>`
     : `<div class="${cls}" data-seat="${s.seat}">${inner}</div>`;
 }
 function arMatchHTML(v) {
@@ -734,8 +730,60 @@ class ArFx {
   sk(el, my) {
     return `<b class="skn ${my ? 'myth' : ''}" style="--c1:${EL[el].c1}">${my ? MYTH_SK[el] : AR_SK[el][0]}</b>`;
   }
+  // Turkish: "Orko'nun" (the ending follows the name's last vowel) and "Senin" for your own cards
+  whoseTR(i) {
+    if (i === this.st.me) return 'Senin';
+    const n = this.st.seats[i].name,
+      low = n.toLocaleLowerCase('tr-TR'),
+      v = [...low].reverse().find(c => 'aeıioöuü'.includes(c)) || 'e',
+      endV = 'aeıioöuü'.includes(low.at(-1)),
+      i4 = 'aı'.includes(v) ? 'ı' : 'ou'.includes(v) ? 'u' : 'öü'.includes(v) ? 'ü' : 'i';
+    return `${esc(n)}'${endV ? 'n' : ''}${i4}n`;
+  }
+  whoTR(i) {
+    return i === this.st.me ? 'Sen' : esc(this.st.seats[i].name);
+  }
+  // the same sentences in Turkish
+  narrateTR(e) {
+    const A = e.a != null ? `${this.whoseTR(e.a)} ${this.cardName(e.a)}` : '',
+      D = `${this.whoseTR(e.d)} ${this.cardName(e.d, e.slot)}`;
+    const dmg = h =>
+      `<b class="dm">${h.dmg} hasar</b>${h.adv > 1 ? ' (çok etkili!)' : h.adv < 1 ? ' (pek etkili değil)' : ''}${h.grd ? ', koruma yarıya indirdi' : ''}${h.abs ? `, ${h.abs} hasarı kalkan emdi` : ''}`;
+    const ko = h => {
+      if (!h.ko) return '';
+      const nx =
+        h.nx != null
+          ? ` Sıradaki: ${this.cardName(e.d, h.nx)}.`
+          : ` ${e.d === this.st.me ? 'Kartın kalmadı!' : `${this.whoseTR(e.d)} kartı kalmadı!`}`;
+      return ` <b class="ko">Nakavt!</b>${nx}`;
+    };
+    switch (e.t) {
+      case 'grd':
+        return e.a === e.d
+          ? `${this.whoTR(e.a)}: darbeye hazır, bu tur yarı hasar alır.`
+          : `${this.whoTR(e.a)} koruyor: ${this.whoseTR(e.d)} kartı bu tur yarı hasar alır.`;
+      case 'shield':
+        return `${A}, ${this.sk('stone', e.my)} kullandı: ${this.whoseTR(e.d)} kartı bu tur <b>${e.v} hasarı</b> engelleyen bir kalkan aldı.`;
+      case 'heal':
+        return `${A}, ${this.sk('tide', e.my)} kullandı ve ${e.a === e.d ? 'kendini' : this.whoseTR(e.d) + ' ' + this.cardName(e.d) + ' kartını'} <b class="hl">${e.v}</b> iyileştirdi.`;
+      case 'dot':
+        return `${D} ${e.both ? 'yanıyor ve zehirleniyor' : e.el === 'ember' ? 'yanıyor' : 'zehirleniyor'}: <b class="dm">${e.dmg} hasar</b>.${ko(e)}`;
+      case 'atk':
+        return `${A} saldırdı → ${D}: ${dmg(e)}.${ko(e)}`;
+      default: {
+        const lead = `${A}, ${this.sk(e.el, e.my)} kullandı → ${D}: `;
+        if (e.el === 'storm')
+          return `${lead}iki şimşek, ${dmg(e)}${e.h2 ? ` ve <b class="dm">${e.h2.dmg} hasar</b>` : ''}.${ko(e.h2 && e.h2.ko ? e.h2 : e)}`;
+        if (e.el === 'void') return `${lead}${dmg(e)}, korumayı ve kalkanları delip geçti.${ko(e)}`;
+        if (e.el === 'ember') return `${lead}${dmg(e)}.${e.ko ? ko(e) : ' 2 tur boyunca yanacak.'}`;
+        if (e.el === 'grove') return `${lead}${dmg(e)}.${e.ko ? ko(e) : ' 3 tur boyunca zehirli.'}`;
+        return `${lead}${dmg(e)}.${ko(e)}`;
+      }
+    }
+  }
   // the sentence that explains a move
   narrate(e) {
+    if (LANG === 'tr') return this.narrateTR(e);
     const A = e.a != null ? `${this.whose(e.a, true)} ${this.cardName(e.a)}` : '',
       D = `${this.whose(e.d)} ${this.cardName(e.d, e.slot)}`;
     const dmg = h =>

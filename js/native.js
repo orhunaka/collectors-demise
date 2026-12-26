@@ -72,7 +72,7 @@ if (navigator.onLine === false) addEventListener('DOMContentLoaded', () => showO
 // ---- delete account ----
 function deleteAccountModal() {
   modal(`<div class="delacc"><h2>Delete your account</h2>
-  <p>This permanently deletes your account <b>${esc((CLOUD.user && CLOUD.user.email) || '')}</b> and everything in it:</p>
+  <p>${tf('This permanently deletes your account <b>{@}</b> and everything in it:', esc((CLOUD.user && CLOUD.user.email) || ''))}</p>
   <ul class="mute"><li>your login</li><li>every card, coin, pack, badge and perk</li><li>your friends, trades and chat messages</li><li>your Creator's Dashboard designs and images</li></ul>
   <p><b>This cannot be undone.</b> Type <b>DELETE</b> to confirm.</p>
   <input id="delconf" type="text" autocomplete="off" autocapitalize="characters" placeholder="DELETE" aria-label="Type DELETE to confirm">
@@ -211,7 +211,7 @@ function chatMenu(id) {
   const m = (CHAT.msgs[chatKey()] || []).find(x => x.id === +id);
   if (!m) return;
   modal(`<div class="delacc"><h2>${esc(clean(m.name))}</h2><p class="mute" style="margin-top:0">"${esc(clean(m.body)).slice(0, 140)}"</p>
-  <div class="cmenu"><button data-a="chatreport" data-v="${m.id}">Report message</button><button class="danger" data-a="chatblock" data-v="${m.id}">Block ${esc(clean(m.name))}</button><button data-a="close">Cancel</button></div>
+  <div class="cmenu"><button data-a="chatreport" data-v="${m.id}">Report message</button><button class="danger" data-a="chatblock" data-v="${m.id}">${tf('Block {@}', esc(clean(m.name)))}</button><button data-a="close">Cancel</button></div>
   <p class="mute" style="font-size:13px;margin:12px 0 0">Reported messages disappear for you right away and are reviewed. Blocking hides all of this player's messages and designs from you, and stops private messages between you.</p></div>`);
 }
 function chatReset() {

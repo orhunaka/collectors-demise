@@ -20,7 +20,7 @@ function helpTopics() {
         `There are four sets: <b>Genesis</b>, <b>Eclipse</b>, <b>Requiem</b> and <b>Zenith</b>. Each new set opens once you have found ${UNLOCK_AT} different cards from the one before it.`,
         'Every card has an <b>element</b>: Ember, Tide, Grove, Storm, Stone or Void. Each one beats the next: Ember beats Grove, Grove beats Stone, Stone beats Storm, Storm beats Tide, Tide beats Void and Void beats Ember.',
         'Zenith has three <b>Fusion</b> cards (marked ⟡) with two elements. They count as both: strong against what either element beats, and weak to what beats either one.',
-        `Every card has a <b>rarity</b>: ${RAR.map(r => `<span class="hrar" style="--rc:${r.col}">${r.n}</span>`).join(' ')}.`,
+        `<span>Every card has a <b>rarity</b>:</span> ${RAR.map(r => `<span class="hrar" style="--rc:${r.col}">${r.n}</span>`).join(' ')}`,
         'Every copy you pull also gets a <b>grade</b> from 1 to 100: 80 and up is Near Mint, 90 Mint, 95 Gem Mint, and a perfect 100 is Pristine, the rarest thing in the game.',
         'Your <b>collection score</b> (★ at the top) counts the best copy of every card you own by rarity and grade, plus bonuses for finishing sets and element groups. Your score sets your rank, from Novice upward.',
         'Coins (● at the top) buy packs and power everything else. Your binder earns coins every hour, even while you are away.',

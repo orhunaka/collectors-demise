@@ -87,6 +87,7 @@ function menuHTML(b) {
     `<div class="dsep"></div><button class="mi ${view === 'help' ? 'on' : ''}" style="--i:${MENU.length}" data-a="nav" data-v="help">${HELP_ICON}<span>How to Play</span></button>` +
     `<button class="mi ${view === 'lore' ? 'on' : ''}" style="--i:${MENU.length + 1}" data-a="nav" data-v="lore">${LORE_ICON}<span>Lore</span></button>` +
     `<button class="mi ${view === 'settings' ? 'on' : ''}" style="--i:${MENU.length + 2}" data-a="nav" data-v="settings">${GEAR_ICON}<span>Settings</span></button>` +
+    langHTML() +
     `<div class="dfoot">Collector's Demise <button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></div>`
   );
 }
@@ -235,8 +236,7 @@ function vCol() {
      ascLevel() >= varAsc(si)
        ? `<div class="vcount"><span><b class="vtag">Holo</b> ${varIn(si, 1)[0]} / ${varIn(si, 1)[1]}</span><span><b class="vtag alt">Alt Art</b> ${varIn(si, 2)[0]} / ${varIn(si, 2)[1]}</span><small class="mute">Epic, Legendary and Mythic cards</small></div>`
        : `<div class="vcount vlock" aria-label="Holo and Alt Art cards are locked until Ascension ${varAsc(si)}"><span><b class="vtag">Holo</b> <span class="vx" aria-hidden="true">✕</span></span><span><b class="vtag alt">Alt Art</b> <span class="vx" aria-hidden="true">✕</span></span><small class="mute">Unlock at Ascension ${varAsc(si)}</small></div>`
-   }
-   <p class="mute" style="margin:12px 0 0;font-size:14px">Score counts every card you own, weighted by rarity and the grade of your best copy. Full element sets and pristine 100s add bonuses.${si ? ` ${SETS[si].n} cards count ${SETS[si].pts}× as much as Genesis cards.` : ''}</p></div>
+   }</div>
   <div class="panel els">${ELK.map(k => {
     const all = setCards(si).filter(c => c.el === k),
       h = all.filter(c => copies(c.id).length).length,
@@ -359,7 +359,7 @@ function vPacks() {
   return `<div class="vh"><h2>Pack Shop</h2></div>
   ${weekHTML('packs')}
   <div class="panel free" id="free">${freeHTML()}</div>
-  <p class="inote"><span class="coin"></span>Your binder earns <b>${fmt(incomeInfo().rate)} coins an hour</b>, even while you're away (up to ${hrs(+incomeInfo().capH)} hours). <button class="lnk" data-a="nav" data-v="profile">How it works</button></p>
+  <p class="inote"><span class="coin"></span>Your binder earns <b>${fmt(incomeInfo().rate)} coins an hour</b>. <button class="lnk" data-a="nav" data-v="profile">How it works</button></p>
   ${setTabs(si, 'pset', true)}
   ${
     !unlocked(si)
@@ -395,13 +395,6 @@ function vMarket() {
   <div class="panel sum"><div class="big">${d.length}<small> duplicates · ${fmt(tot)} coins</small></div>
   <div class="sumb"><button data-a="sellcu" ${low.length ? '' : 'disabled'}>Sell Common & Uncommon (${fmt(lt)})</button><button class="gold" data-a="sellall" ${bulk.length ? '' : 'disabled'}>Sell all duplicates</button>
   <button class="var" data-a="sellvar" ${vd.length ? '' : 'disabled'}>Sell Holo & Alt Art duplicates (${fmt(vt)})</button></div></div>
-  <p class="mute" style="font-size:14px;margin:0 0 12px">Price = rarity base × grade × set. Mint 90+ is worth 2.5×, Gem Mint 95+ 4×, a Pristine 100 12×. ${SETS.slice(
-    1,
-  )
-    .map(st => `${st.n} cards sell for ${st.mult}×`)
-    .join(
-      ', ',
-    )}. If you pull a better copy, your old best becomes a duplicate. Holo copies sell for 2× and Alt Art for 3×; only their own button sells them, and your best Holo and best Alt Art of each card are always kept.</p>
   ${pg.html}<div class="rows">${
     d
       .slice(pg.from, pg.to)
@@ -431,8 +424,7 @@ function incomeHTML() {
   const inc = incomeInfo();
   return `<div class="panel income"><h3>Coin income</h3>
    <div class="irate"><span class="coin"></span><b>${fmt(inc.rate)}</b><span class="mute">coins an hour</span></div>
-   <div class="kv"><span>Every collector</span><span>+${fmt(inc.base)}</span><span>Cards found (${inc.cards}), ${INCOME.perCard} each</span><span>+${fmt(inc.fromCards ?? INCOME.perCard * inc.cards)}</span><span>Collection score (${fmt(inc.score)}), ${INCOME.perScore === 1 ? '1 per point' : `1 per ${INCOME.perScore}`}</span><span>+${fmt(inc.fromScore)}</span>${inc.bmPct ? `<span>Bindermaker level ${inc.bmLevel}</span><span>+${inc.bmPct}%</span>` : ''}${inc.friendPct ? `<span>Friends (${inc.friends}), ${FRIENDS.pct}% each up to ${FRIENDS.max}</span><span>+${inc.friendPct}%</span>` : ''}${inc.ascPct ? `<span>Golden Touch (Ascension perk)</span><span>+${inc.ascPct}%</span>` : ''}<span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div>
-   <p class="mute" style="margin:12px 0 0;font-size:14px">Coins arrive every minute while the game is open. While you're away they keep building for up to ${hrs(+inc.capH)} hours. Find more cards and raise your grades to earn faster.</p></div>`;
+   <div class="kv"><span>Every collector</span><span>+${fmt(inc.base)}</span><span>Cards found (${inc.cards}), ${INCOME.perCard} each</span><span>+${fmt(inc.fromCards ?? INCOME.perCard * inc.cards)}</span><span>Collection score (${fmt(inc.score)}), ${INCOME.perScore === 1 ? '1 per point' : `1 per ${INCOME.perScore}`}</span><span>+${fmt(inc.fromScore)}</span>${inc.bmPct ? `<span>Bindermaker level ${inc.bmLevel}</span><span>+${inc.bmPct}%</span>` : ''}${inc.friendPct ? `<span>Friends (${inc.friends}), ${FRIENDS.pct}% each up to ${FRIENDS.max}</span><span>+${inc.friendPct}%</span>` : ''}${inc.ascPct ? `<span>Golden Touch (Ascension perk)</span><span>+${inc.ascPct}%</span>` : ''}<span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div></div>`;
 }
 
 function vProfile() {
@@ -596,8 +588,7 @@ function vLb() {
   return (
     head +
     weekHTML('lb') +
-    `<div class="lbgrid">${[...LBK, ['week', `${EL[weekEl()].n} Week challenge`]].map(board).join('')}</div>` +
-    `<p class="mute" style="font-size:13px;margin-top:16px">The top 3 collectors are shown on each board, by name only. The Ascension Legacy board ranks by the score banked forever through Ascension. Collection score counts every card you own by rarity and the grade of your best copy, plus set bonuses. Each Ascension level adds 10% to it, and every Ascension banks 20% of your score forever as Legacy.</p>`
+    `<div class="lbgrid">${[...LBK, ['week', `${EL[weekEl()].n} Week challenge`]].map(board).join('')}</div>`
   );
 }
 
@@ -605,13 +596,14 @@ function vLb() {
 function vUpdates() {
   return (
     `<div class="vh"><h2>Updates</h2></div>` +
+    (LANG === 'tr' ? '<p class="mute" data-nt>Güncelleme notları İngilizce yazılmıştır.</p>' : '') +
     UPDATES.map(
       (u, i, all) =>
         (u.v.split('.')[0] !== (all[i - 1] || { v: '' }).v.split('.')[0]
           ? `<div class="uera v${u.v.split('.')[0]}"><span>Version ${u.v.split('.')[0]}</span></div>`
           : '') +
-        `<article class="panel upd v${u.v.split('.')[0]}" style="--i:${i}">
-        <div class="uhead"><span class="uver">v${u.v}</span><h3>${u.title}</h3><time datetime="${u.date}">${new Date(u.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</time></div>
+        `<article class="panel upd v${u.v.split('.')[0]}" style="--i:${i}" data-nt>
+        <div class="uhead"><span class="uver">v${u.v}</span><h3>${u.title}</h3><time datetime="${u.date}">${new Date(u.date).toLocaleDateString(LANG === 'tr' ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</time></div>
         <p class="mute">${u.intro}</p>
         ${u.groups.map(([h, items]) => `<h4>${h}</h4><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}
       </article>`,

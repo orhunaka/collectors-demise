@@ -541,7 +541,7 @@ function lobbyHTML(G) {
     over = used > budget;
   const boss = G.boss,
     canEnter = DGU.pick.length === 5 && !over && (G.free || G.keys > 0);
-  const nextFree = new Date(new Date().setUTCHours(24, 0, 0, 0)).toLocaleTimeString([], {
+  const nextFree = new Date(new Date().setUTCHours(24, 0, 0, 0)).toLocaleTimeString(LOCALE(), {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -570,8 +570,6 @@ function lobbyHTML(G) {
   <div class="panel dghero"><div class="dgkeys"><div><span class="mute">Keys</span><b>🗝 ${G.keys + (G.free ? 1 : 0)}</b><small class="mute">${G.free ? 'Your free key for today is ready.' : `Next free key at ${nextFree}.`}</small></div>
    <div class="dgkbtns"><button data-a="dgbuy" ${S.coins >= DG_KEY ? '' : 'disabled'}>Buy a key · ${fmt(DG_KEY)}</button>${ONLINE() && canAd() ? '<button class="adbtn" data-a="dgad">▶ Watch an ad for a key</button>' : ''}</div></div>
    <div class="dgboss" style="--c1:${EL[boss.el].c1};--c2:${EL[boss.el].c2}">${foeArt(boss.el, true)}<div><span class="mute">Boss of the week</span><b>${BOSS_N[boss.el]}</b><small>${EL[boss.el].n} · ${DG_RULE[boss.rule](boss.el)}</small><small class="mute">A new boss every Monday.</small></div></div></div>
-  <div class="panel how"><div><h3>How the Dungeon works</h3><p style="margin:0">Take a party of 5 cards down 10 floors. On each floor, choose your path: fight monsters, grab treasure, pray at a shrine or risk an event. In a fight, tap a card to attack the first monster. Power is rarity + grade ÷ 10, +8 with element advantage, plus a d20 roll. A natural 20 is a Critical (an automatic win for 2 damage), a natural 1 a Fumble (an automatic loss). Win the clash to hurt the monster; lose and your card takes the hit. Beat the boss on floor 10 to clear the tier.</p></div>
-  <div><h3>Rules</h3><p class="mute" style="margin:0;font-size:14px">Cards have 2–4 HP by rarity and are never lost, even if they fall. Coins and packs you find are yours the moment you get them. Each run needs a key: one is free every day. Every tier has a party budget, so you'll need to build your party, not just bring your rarest cards.</p></div></div>
   <h3 class="frh">Tier</h3><div class="dgtiers">${DG_TIERS.map((n, t) => {
     const on = t === 2 ? T >= 2 : T === t,
       v = t === 2 && T >= 2 ? T : t;
@@ -581,7 +579,6 @@ function lobbyHTML(G) {
   ${T >= 2 ? '<p class="mute" style="font-size:14px;margin:8px 0 0">The Abyss never ends: every clear opens a deeper level.</p>' : ''}
   <h3 class="frh">Your party <span class="mute" style="font-size:14px;font-family:inherit">${DGU.pick.length}/5</span></h3>
   <div class="dgbudget ${over ? 'over' : ''}"><div class="bar"><i style="width:${Math.min(100, (used / budget) * 100)}%"></i></div><span>Budget <b>${used}</b> / ${budget} points${T < 2 ? ` · up to ${RAR[maxR].n}` : ''}</span></div>
-  <p class="mute" style="font-size:13px;margin:4px 0 10px">Each card costs points by rarity: Common 1 · Uncommon 2 · Rare 3 · Epic 4 · Legendary 5 · Mythic 6.</p>
   <div class="dgparty">${slots}</div>
   <div class="dgenter"><button data-a="dgauto" ${pool.length >= 5 ? '' : 'disabled'}>Auto-pick strongest</button><button class="gold" data-a="dgstart" ${canEnter ? '' : 'disabled'}>Enter ${tierName(T)} · ${G.free ? 'free key' : '1 key'}</button></div>${over ? `<p class="dgwarn">Your party is over the budget. Swap a card for a cheaper one.</p>` : ''}
   ${pool.length < 5 ? `<div class="panel">You need 5 different cards to form a party. You have ${pool.length}. Open some packs first.</div>` : `<p class="mute" style="font-size:14px;margin:14px 0 8px">Your best copy of each card, strongest first. Tap to add or remove.</p><div class="dglist">${list}</div>${pages > 1 ? `<div class="pager"><button data-a="dgpg" data-v="${DGU.pg - 1}" ${DGU.pg ? '' : 'disabled'}>‹ Prev</button><span class="mute">Page ${DGU.pg + 1} of ${pages}</span><button data-a="dgpg" data-v="${DGU.pg + 1}" ${DGU.pg < pages - 1 ? '' : 'disabled'}>Next ›</button></div>` : ''}`}
@@ -638,7 +635,7 @@ function runHTML(G, r) {
           `<div class="foe ${i === 0 ? 'front' : ''} ${f.boss ? 'boss' : ''}" style="--c1:${EL[f.el].c1};--c2:${EL[f.el].c2}">${foeArt(f.el, f.boss)}<b>${foeName(f)}</b><small>${EL[f.el].n} · ⚔ ${f.p}+</small>${hpPips(f.hp, f.mx)}${f.boss ? `<small class="rule">${DG_RULE[f.rule](f.el)}</small>` : ''}${i === 0 ? '<span class="fr">Next</span>' : ''}</div>`,
       )
       .join('')}</div>`;
-    body = `<div class="panel">${r.floor === 10 ? `<h3 style="margin:0 0 10px;font-size:18px">${BOSS_N[boss.el]}</h3>` : r.info && r.info.ambush ? `<h3 class="dgamb">Ambush! ${{ s: 'The shrine is guarded.', e: 'Something blocks the way.' }[r.info.after] || 'The treasure is guarded.'}</h3>` : r.map[r.floor - 1].length === 1 ? '<h3 class="dgamb guard">Guard floor: there is no way around them.</h3>' : ''}${foes}${c ? clashHTML(r, c) : `<p class="mute dghint">Tap a card in your party to attack ${foeName(r.foes[0])}. ▲ element advantage · ▼ it has the advantage over you.</p>`}</div>`;
+    body = `<div class="panel">${r.floor === 10 ? `<h3 style="margin:0 0 10px;font-size:18px">${BOSS_N[boss.el]}</h3>` : r.info && r.info.ambush ? `<h3 class="dgamb">Ambush! ${{ s: 'The shrine is guarded.', e: 'Something blocks the way.' }[r.info.after] || 'The treasure is guarded.'}</h3>` : r.map[r.floor - 1].length === 1 ? '<h3 class="dgamb guard">Guard floor: there is no way around them.</h3>' : ''}${foes}${c ? clashHTML(r, c) : `<p class="mute dghint">${tf('Tap a card in your party to attack {@}. ▲ element advantage · ▼ it has the advantage over you.', foeName(r.foes[0]))}</p>`}</div>`;
   } else if (r.phase === 'event') {
     const i = r.info,
       txt = {
@@ -658,13 +655,13 @@ function runHTML(G, r) {
           `Pay ${fmt(i.cost)}`,
         ],
       }[i.kind];
-    body = `<div class="panel dgev"><span class="pi">❓</span>${i.grw ? `<p class="dggrw">You beat the guards and earned ${rwTxt(i.grw)}.</p>` : ''}<h3>${txt[0]}</h3><p class="mute">${txt[1]}</p><div class="ract"><button class="gold" data-a="dgev" data-v="1" ${i.kind === 'merchant' && S.coins < i.cost ? 'disabled' : ''}>${txt[2]}</button><button data-a="dgev" data-v="0">Walk away</button></div></div>`;
+    body = `<div class="panel dgev"><span class="pi">❓</span>${i.grw ? `<p class="dggrw">${tf('You beat the guards and earned {@}.', rwTxt(i.grw))}</p>` : ''}<h3>${txt[0]}</h3><p class="mute">${txt[1]}</p><div class="ract"><button class="gold" data-a="dgev" data-v="1" ${i.kind === 'merchant' && S.coins < i.cost ? 'disabled' : ''}>${txt[2]}</button><button data-a="dgev" data-v="0">Walk away</button></div></div>`;
   } else if (r.phase === 'rest') {
-    body = `<div class="panel dgres">${restTxt(r)}<div class="ract"><button class="pri" data-a="dgnext">${r.floor >= 9 ? `Face ${BOSS_N[boss.el]}` : `Descend to floor ${r.floor + 1}`}</button></div></div>`;
+    body = `<div class="panel dgres">${restTxt(r)}<div class="ract"><button class="pri" data-a="dgnext">${r.floor >= 9 ? tf('Face {@}', BOSS_N[boss.el]) : `Descend to floor ${r.floor + 1}`}</button></div></div>`;
   } else {
     const win = r.out === 'clear',
       unlocked = win && G.tier === r.tier + 1;
-    body = `<div class="panel dgend ${win ? 'win' : 'fall'}"><h2>${win ? 'Dungeon cleared' : 'Your party has fallen'}</h2><p>${win ? `You defeated ${BOSS_N[boss.el]}.` : `You reached floor ${r.floor} of ${T}.`} ${r.kills} monster${r.kills === 1 ? '' : 's'} defeated.</p><p><b>Loot: ${lootTxt(r.loot)}</b></p>${unlocked ? `<p class="dgunl">${tierName(r.tier + 1)} is now unlocked.</p>` : ''}${DGU.clash ? clashHTML(r, DGU.clash, true) : ''}<div class="ract"><button class="pri" data-a="dgleave">Back to the Dungeon</button></div></div>`;
+    body = `<div class="panel dgend ${win ? 'win' : 'fall'}"><h2>${win ? 'Dungeon cleared' : 'Your party has fallen'}</h2><p>${win ? tf('You defeated {@}.', BOSS_N[boss.el]) : tf('You reached floor {#} of {@}.', r.floor, T)} ${tf(r.kills === 1 ? '{#} monster defeated.' : '{#} monsters defeated.', r.kills)}</p><p><b>${tf('Loot: {@}', t(lootTxt(r.loot)))}</b></p>${unlocked ? `<p class="dgunl">${tierName(r.tier + 1)} is now unlocked.</p>` : ''}${DGU.clash ? clashHTML(r, DGU.clash, true) : ''}<div class="ract"><button class="pri" data-a="dgleave">Back to the Dungeon</button></div></div>`;
   }
   return `<div class="dgwrap run">${head}${body}<h3 class="frh">Your party</h3>${partyHTML(r, r.phase === 'fight')}</div>`;
 }
@@ -697,14 +694,14 @@ function restTxt(r) {
   const i = r.info || {};
   if (i.node === 'm')
     return i.ambush
-      ? `<h3>💰 Guards defeated</h3><p>The treasure is yours: ${rwTxt(i.rw || {})}.</p>`
-      : `<h3>⚔️ Monsters defeated</h3><p>You earned ${rwTxt(i.rw || {})}.</p>`;
-  if (i.node === 't') return `<h3>💰 Treasure</h3><p>You found ${rwTxt(i.rw || {})}.</p>`;
+      ? `<h3>💰 Guards defeated</h3><p>${tf('The treasure is yours: {@}.', rwTxt(i.rw || {}))}</p>`
+      : `<h3>⚔️ Monsters defeated</h3><p>${tf('You earned {@}.', rwTxt(i.rw || {}))}</p>`;
+  if (i.node === 't') return `<h3>💰 Treasure</h3><p>${tf('You found {@}.', rwTxt(i.rw || {}))}</p>`;
   if (i.node === 's')
-    return `<h3>✨ Shrine</h3>${i.guarded ? `<p>You beat the guards and earned ${rwTxt(i.rw || {})}.</p>` : ''}<p>${i.kind === 'heal' ? 'Your living cards are healed to full.' : i.kind === 'might' ? 'Every card gains +3 power for this run.' : `${EL[i.el].n} cards gain +5 power for this run.`}</p>`;
+    return `<h3>✨ Shrine</h3>${i.guarded ? `<p>${tf('You beat the guards and earned {@}.', rwTxt(i.rw || {}))}</p>` : ''}<p>${i.kind === 'heal' ? 'Your living cards are healed to full.' : i.kind === 'might' ? 'Every card gains +3 power for this run.' : `${EL[i.el].n} cards gain +5 power for this run.`}</p>`;
   const res = {
     left: 'You walked away.',
-    gold: `The chest was full of gold: ${rwTxt(i.rw || {})}.`,
+    gold: tf('The chest was full of gold: {@}.', rwTxt(i.rw || {})),
     trap: 'A trap! One of your cards lost 1 HP.',
     pact: 'The altar took 1 HP from your strongest card. Every card gains +4 power.',
     healed: 'Your whole party is healed to full.',

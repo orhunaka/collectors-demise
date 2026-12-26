@@ -187,8 +187,7 @@ function vCreate() {
       `<div class="panel lock"><p class="mute">${CR.err ? esc(CR.err) : 'Loading this week’s designs…'}</p></div>`
     );
   }
-  const how = `<div class="panel crhow"><div><b>${d.sunday ? 'Sunday: results day' : 'This week'}</b><span class="mute">${d.sunday ? `New week starts in ${crCountdown(d.endsAt)}` : `Voting closes in ${crCountdown(d.endsAt)}`}</span></div>
-    <p class="mute">Upload an image and name it, and it becomes a card. Monday to Saturday, everyone can give thumbs up to the designs they like. On Sunday the design with the most thumbs up wins: its creator gets the <b>Weekly Creator</b> badge. One design per player each week.</p></div>`;
+  const how = `<div class="panel crhow"><div><b>${d.sunday ? 'Sunday: results day' : 'This week'}</b><span class="mute">${d.sunday ? `New week starts in ${crCountdown(d.endsAt)}` : `Voting closes in ${crCountdown(d.endsAt)}`}</span></div></div>`;
   let top = '';
   if (d.sunday) {
     const w = d.winner;
@@ -206,7 +205,7 @@ function vCreate() {
       <label class="crfile"><input type="file" accept="image/png,image/jpeg" data-crfile hidden><span class="pri">${CR.preview ? 'Change image' : 'Choose image'}</span><span class="mute">JPG or PNG. It's cropped to a square to fit the card.</span></label>
       <label class="swlab" for="crname"><span>Card name</span><span class="mute" style="font-size:13px">up to ${CR_MAX} characters</span></label>
       <input id="crname" data-cr="name" maxlength="${CR_MAX}" placeholder="Name your card" value="${esc(CR.name)}" autocomplete="off">
-      <p class="mute" style="font-size:13px">Rarity and grade show as ~ on creator cards. Only upload art you made or have the right to use; designs reported by 3 players are hidden.</p>
+      <p class="mute" style="font-size:13px">Only upload art you made or have the right to use; designs reported by 3 players are hidden.</p>
       <button class="gold cfgo" data-a="crsubmit" ${CR.busy ? 'disabled' : ''}>${CR.busy ? 'Uploading…' : 'Submit design'}</button></div></div>`;
   }
   const mine = d.designs.find(x => x.mine);
@@ -219,7 +218,7 @@ function vCreate() {
     ? `<h3 class="frh">Your creator cards</h3><div class="crgrid">${d.owned.map((x, i) => designHTML(x, i, { static: true })).join('')}</div>`
     : '';
   const hall = d.hall.length
-    ? `<h3 class="frh">Hall of fame</h3><div class="crgrid crhall">${d.hall.map((x, i) => designHTML(x, i, { static: true }).replace('<div class="crby">', `<div class="crweek">Week of ${new Date(x.week).toLocaleDateString()}</div><div class="crby">`)).join('')}</div>`
+    ? `<h3 class="frh">Hall of fame</h3><div class="crgrid crhall">${d.hall.map((x, i) => designHTML(x, i, { static: true }).replace('<div class="crby">', `<div class="crweek">Week of ${new Date(x.week).toLocaleDateString(LOCALE())}</div><div class="crby">`)).join('')}</div>`
     : '';
   const review =
     d.admin && d.review && d.review.length

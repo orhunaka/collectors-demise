@@ -62,14 +62,14 @@ function addFriend() {
   friendAct('cd_friend_add', { p_code: code }, r => {
     FR.code = '';
     return r.result === 'accepted'
-      ? `You and ${r.name} are now friends. +${FRIENDS.pct}% coins an hour`
-      : `Friend request sent to ${r.name}`;
+      ? tf('You and {@} are now friends. +{#}% coins an hour', r.name, FRIENDS.pct)
+      : tf('Friend request sent to {@}', r.name);
   });
 }
 function acceptFriend(id) {
   const who = FR.data && FR.data.incoming.find(x => x.id === +id);
   friendAct('cd_friend_accept', { p_id: +id }, () =>
-    who ? `You and ${who.name} are now friends` : 'Friend added',
+    who ? tf('You and {@} are now friends', who.name) : 'Friend added',
   );
 }
 function removeFriend(id, what) {
@@ -88,16 +88,16 @@ async function copyFriend(kind) {
     if (kind === 'link' && navigator.share) {
       await navigator.share({
         title: "Collector's Demise",
-        text: `Add me as a friend in Collector's Demise. My friend code is ${code}.`,
+        text: tf("Add me as a friend in Collector's Demise. My friend code is {@}.", code),
         url: txt,
       });
       return;
     }
     await navigator.clipboard.writeText(txt);
-    toast(kind === 'link' ? 'Invite link copied' : `Friend code ${code} copied`);
+    toast(kind === 'link' ? 'Invite link copied' : tf('Friend code {@} copied', code));
   } catch (e) {
     if (e && e.name === 'AbortError') return;
-    toast(`Your friend code is ${code}`);
+    toast(tf('Your friend code is {@}', code));
   }
 }
 
@@ -113,13 +113,13 @@ function friendCardHTML(f, i) {
       `<div class="frset"><span>${s.n}</span><div class="bar"><i style="width:${((f.sets[si] || 0) / setCards(si).length) * 100}%"></i></div><b>${f.sets[si] || 0}/${setCards(si).length}</b></div>`,
   ).join('');
   return `<article class="panel frcard" style="--i:${i}">
-    <div class="frtop">${avatarHTML(f.avatar || 0, f.frame || 0, 60, f.name + "'s profile picture")}<div><b class="frname">${esc(f.name)}${f.asc ? ` <span class="ascmk">✦${f.asc}</span>` : ''}</b><div class="mute">${rk.n} · <span class="frc">${f.code}</span></div>${f.bio ? `<p class="frbio">${esc(clean(f.bio))}</p>` : ''}</div><div class="frsc">★ ${fmt(f.score)}</div></div>${f.badges && Object.keys(f.badges).length ? `<div class="frbadges">${badgeRow(f.badges)}</div>` : ''}
+    <div class="frtop">${avatarHTML(f.avatar || 0, f.frame || 0, 60, tf("{@}'s profile picture", f.name))}<div><b class="frname">${esc(f.name)}${f.asc ? ` <span class="ascmk">✦${f.asc}</span>` : ''}</b><div class="mute">${rk.n} · <span class="frc">${f.code}</span></div>${f.bio ? `<p class="frbio">${esc(clean(f.bio))}</p>` : ''}</div><div class="frsc">★ ${fmt(f.score)}</div></div>${f.badges && Object.keys(f.badges).length ? `<div class="frbadges">${badgeRow(f.badges)}</div>` : ''}
     <div class="frbody">${best ? `<div class="frbest">${cardHTML(best, f.best.g)}</div>` : ''}<div class="frinfo">
       ${best ? `<div class="mute" style="font-size:13px">Most valuable pull</div><div class="frbn">${best.name}</div>` : ''}
       <div class="kv"><span>Coins an hour</span><span>${fmt(f.rate)}</span><span>Bindermaker level</span><span>${f.bm}</span><span>Packs opened</span><span>${fmt(f.packs)}</span><span>Dungeon best</span><span>${dgDepth(f.dgb)}</span><span>Dungeon clears</span><span>${fmt(f.dgc || 0)}</span></div>
     </div></div>
     <div class="frsets">${sets}</div>
-    <div class="frfoot"><span class="mute">Friends since ${new Date(f.at).toLocaleDateString()}</span><span class="prow"><button class="pri frtr" data-a="trade" data-v="${f.code}">Trade</button><button class="frrm ${arm ? 'arm' : ''}" data-a="frrm" data-v="${f.id}">${arm ? 'Tap again to remove' : 'Remove'}</button></span></div>
+    <div class="frfoot"><span class="mute">Friends since ${new Date(f.at).toLocaleDateString(LOCALE())}</span><span class="prow"><button class="pri frtr" data-a="trade" data-v="${f.code}">Trade</button><button class="frrm ${arm ? 'arm' : ''}" data-a="frrm" data-v="${f.id}">${arm ? 'Tap again to remove' : 'Remove'}</button></span></div>
   </article>`;
 }
 

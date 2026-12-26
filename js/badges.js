@@ -131,7 +131,7 @@ function badgesHTML() {
         !(/^(holo|alt)\d$/.test(b[0]) && ascLevel() < varAsc(+b[0].slice(-1))) &&
         (ONLINE() || LOCAL_BADGES.includes(b[0])),
     );
-  const when = id => new Date(got[id]).toLocaleDateString();
+  const when = id => new Date(got[id]).toLocaleDateString(LOCALE());
   const perfNote = () => 'Gives a big boost to your collection score. One of the rarest badges in the game.';
   // the extra line the special badges carry, shown when you hover or long-press their tile
   const note = id =>
