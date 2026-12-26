@@ -46,7 +46,7 @@ function helpTopics() {
       [
         'Each set has three packs. Pricier packs have better odds, and every pack lists its exact odds.',
         "Each set also has a <b>Holo Pack</b> and an <b>Alt Art Pack</b>: 3 cards, all Epic or better, every one that version. They open once Ascension has unlocked that set's Holo and Alt Art and you own every normal card of the set.",
-        'Tap <b>Open</b> to swipe through the cards one by one, or open up to 10 at once.',
+        'Tap <b>Open</b> to swipe through the cards one by one. Pick a number with − and + (or <b>Max</b>) to buy many packs at once, <b>Buy &amp; Open</b> them straight away, or tap <b>Open all</b> to open every pack of that kind you own.',
         'Free packs wait at the top of the page: a basic pack every 10 minutes, a Premium every 2 hours and an Elite every 8 hours. Each one waits until you open it, and its cards come from every set you have unlocked.',
         'A card marked <b>New</b> is one you did not have; <b>Upgrade</b> means it beat your best grade.',
       ],

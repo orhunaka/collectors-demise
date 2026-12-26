@@ -869,17 +869,21 @@ begin
   return jsonb_build_object('state', game.state(u));
 end $$;
 
-create or replace function public.cd_buy_pack(p_pack text) returns jsonb
+-- v6.7.1: buy any number of one pack (up to 1,000 at once)
+drop function if exists public.cd_buy_pack(text);
+create or replace function public.cd_buy_pack(p_pack text, p_n int default 1) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; pk game.packs;
 begin
   pl := game.lock_player(u);
+  p_n := coalesce(p_n, 1);
+  if p_n < 1 or p_n > 1000 then raise exception 'Buy between 1 and 1,000 packs at once.'; end if;
   select * into pk from game.packs where key = p_pack;
   if not found then raise exception 'That pack does not exist.'; end if;
   perform game.pack_check(u, pk);
-  if pl.coins < pk.price then raise exception 'Not enough coins.'; end if;
-  update game.players set coins = coins - pk.price,
-    packs = jsonb_set(packs, array[p_pack], to_jsonb(coalesce((packs ->> p_pack)::int, 0) + 1))
+  if pl.coins < pk.price::bigint * p_n then raise exception 'Not enough coins: % packs cost % coins.', p_n, pk.price::bigint * p_n; end if;
+  update game.players set coins = coins - pk.price * p_n,
+    packs = jsonb_set(packs, array[p_pack], to_jsonb(coalesce((packs ->> p_pack)::int, 0) + p_n))
   where user_id = u;
   return jsonb_build_object('state', game.state(u));
 end $$;
@@ -943,12 +947,13 @@ create or replace function game.roll_variant(u uuid, r int, s int) returns int l
   select case when r < 3 or (select asc_level from game.players where user_id = u) < s + 1 then 0
               else (select case when x < 0.04 then 2 when x < 0.14 then 1 else 0 end from (select random() x) y) end $$;
 
-create or replace function public.cd_open_pack(p_pack text) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; pk game.packs; i int; r int; v_card int; v_el text; g int;
+-- v6.7.1: one pack opened, for the player already locked by the caller; returns its pulls (no state, so that
+-- opening many packs in one request builds the player's state once, at the end)
+create or replace function game.open_one(u uuid, p_pack text) returns jsonb language plpgsql set search_path = '' as $$
+declare pl game.players; pk game.packs; i int; r int; v_card int; v_el text; g int;
   v_prev int; v_new boolean; v_up boolean; v_pulls jsonb := '[]'; v_guar boolean := false; v_best jsonb; v_unl jsonb; v_v int;
 begin
-  pl := game.lock_player(u);
+  select * into pl from game.players where user_id = u;
   select * into pk from game.packs where key = p_pack;
   if not found then raise exception 'That pack does not exist.'; end if;
   perform game.pack_check(u, pk);
@@ -983,7 +988,16 @@ begin
   perform game.stat_add(u, 'packs', 1);
   perform game.qev(u, 'open', jsonb_build_object('tier', pk.tier));
   v_unl := game.check_unlocks(u);
-  return jsonb_build_object('state', game.state(u), 'pulls', v_pulls, 'unlocked', v_unl);
+  return jsonb_build_object('pulls', v_pulls, 'unlocked', v_unl);
+end $$;
+revoke all on function game.open_one(uuid, text) from public;
+
+create or replace function public.cd_open_pack(p_pack text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players;
+begin
+  pl := game.lock_player(u);
+  return game.open_one(u, p_pack) || jsonb_build_object('state', game.state(u));
 end $$;
 
 -- Open up to 10 packs of one kind at once. Each pack is opened by cd_open_pack itself,
@@ -993,11 +1007,12 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; v_n int; i int; r jsonb; v_pulls jsonb := '[]'; v_unl jsonb := '[]';
 begin
   pl := game.lock_player(u);
-  if p_n is null or p_n < 1 or p_n > 10 then raise exception 'Open between 1 and 10 packs at once.'; end if;
+  -- up to 50 packs a request (the game sends a big "Open all" in batches of 50)
+  if p_n is null or p_n < 1 or p_n > 50 then raise exception 'Open between 1 and 50 packs at once.'; end if;
   v_n := least(p_n, coalesce((pl.packs ->> p_pack)::int, 0));
   if v_n < 1 then raise exception 'You don''t have that pack.'; end if;
   for i in 1 .. v_n loop
-    r := public.cd_open_pack(p_pack);
+    r := game.open_one(u, p_pack);
     v_pulls := v_pulls || (select coalesce(jsonb_agg(x || jsonb_build_object('pack', i)), '[]') from jsonb_array_elements(r -> 'pulls') x);
     v_unl := v_unl || coalesce(r -> 'unlocked', '[]');
   end loop;
@@ -1010,7 +1025,7 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; pk game.packs;
 begin
   pl := game.lock_player(u);
-  if p_n is null or p_n < 1 or p_n > 10 then raise exception 'Buy between 1 and 10 packs at once.'; end if;
+  if p_n is null or p_n < 1 or p_n > 50 then raise exception 'Buy between 1 and 50 packs at once.'; end if;
   select * into pk from game.packs where key = p_pack;
   if not found then raise exception 'That pack does not exist.'; end if;
   perform game.pack_check(u, pk);

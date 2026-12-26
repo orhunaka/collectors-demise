@@ -171,44 +171,101 @@ function openFreeLocal(t) {
   return pulls;
 }
 
-// Buy 10 & Open: buys 10 packs of one kind, opens them all at once and shows every card on one screen.
-const BULK = 10;
-async function buyOpen(k) {
+// v6.7.1 bulk packs: buy any number, Buy & Open any number, or Open all you own. Big runs go to the server in
+// batches of 50 (one request each) with a progress bar, and the summary groups repeats, so hundreds of packs stay smooth.
+const BULK_CHUNK = 50,
+  BULK_MAX = 500, // most packs one Buy & Open or Open all handles in one go
+  BUY_MAX = 1000;
+// the quantity chosen on each pack's stepper
+const PQ = {};
+const pqOf = k => Math.max(1, Math.min(BUY_MAX, PQ[k] || 1));
+const pqAfford = k => Math.max(0, Math.min(BUY_MAX, Math.floor(S.coins / PACKS[k].price)));
+function pqSet(k, n) {
+  PQ[k] = Math.max(1, Math.min(BUY_MAX, Math.floor(+n) || 1));
+  const box = document.querySelector(`.pack[data-pk="${k}"]`);
+  if (box) box.outerHTML = packPanel(k);
+}
+async function buyMany(k) {
   const P = PACKS[k],
-    n = BULK;
-  if (!P || (ONLINE() && BUSY)) return;
-  if (!ONLINE() && !packOk(k)) return toast('These packs are still locked');
-  if (S.coins < P.price * n) return toast(`You need ${fmt(P.price * n)} coins for 10 packs`);
-  const before = score();
-  let pulls = [];
-  sfx.tear();
-  modal(`<div class="stage">${pbox(k)}<p class="mute">Tearing open ${n} packs…</p></div>`);
-  const t0 = performance.now();
+    n = pqOf(k);
+  if (!P || !packOk(k) || (ONLINE() && BUSY)) return;
+  if (S.coins < P.price * n) return toast(`You need ${fmt(P.price * n)} coins for ${n} packs`);
   if (ONLINE()) {
-    const res = await act('cd_buy_open', { p_pack: k, p_n: n });
-    if (!res) {
-      $('#modal').classList.add('hide');
-      render();
-      return;
-    }
-    pulls = res.pulls.map(p => ({ c: CARDS[p.id - 1], g: p.g, isNew: p.isNew, up: p.up, v: p.v || 0 }));
-    const unl = [...new Set(res.unlocked || [])];
-    if (unl.length)
-      setTimeout(() => toast(`${unl.join(' and ')} unlocked! Check the Pack Shop for your free pack.`), 1600);
+    if (!(await act('cd_buy_pack', { p_pack: k, p_n: n }))) return;
   } else {
     S.coins -= P.price * n;
     S.packs[k] = (S.packs[k] || 0) + n;
-    for (let i = 0; i < n; i++) pulls.push(...openLocal(k));
     save();
   }
+  render();
+  toast(`${n === 1 ? P.n : `${fmt(n)} × ${P.n}`} added`);
+}
+const bulkStage = (k, done, n, verb) =>
+  `<div class="stage">${pbox(k)}<p class="mute">${verb} ${fmt(n)} pack${n === 1 ? '' : 's'}…</p>${
+    n > BULK_CHUNK
+      ? `<div class="bar bulkbar"><i style="width:${(done / n) * 100}%"></i></div><small class="mute">${fmt(done)} / ${fmt(n)}</small>`
+      : ''
+  }</div>`;
+// buy: true = Buy & Open (buys as it goes), false = Open all (packs you already own)
+async function bulkOpen(k, buy) {
+  const P = PACKS[k];
+  if (!P || (ONLINE() && BUSY)) return;
+  if (!packOk(k)) return toast('These packs are still locked');
+  let n = buy ? Math.min(pqOf(k), BULK_MAX) : Math.min(S.packs[k] || 0, BULK_MAX);
+  if (n < 1) return;
+  if (buy && S.coins < P.price * n) return toast(`You need ${fmt(P.price * n)} coins for ${n} packs`);
+  const before = score(),
+    pulls = [],
+    unl = new Set(),
+    t0 = performance.now();
+  let done = 0;
+  sfx.tear();
+  modal(bulkStage(k, 0, n, buy ? 'Buying and tearing open' : 'Tearing open'));
+  const tick = () => {
+    const st = $('#mbox .stage');
+    if (st) st.outerHTML = bulkStage(k, done, n, buy ? 'Buying and tearing open' : 'Tearing open');
+  };
+  while (done < n) {
+    const m = Math.min(BULK_CHUNK, n - done);
+    if (ONLINE()) {
+      const res = await act(buy ? 'cd_buy_open' : 'cd_open_packs', { p_pack: k, p_n: m });
+      if (!res) break; // keep what was already opened
+      res.pulls.forEach(p =>
+        pulls.push({ c: CARDS[p.id - 1], g: p.g, isNew: p.isNew, up: p.up, v: p.v || 0 }),
+      );
+      (res.unlocked || []).forEach(x => unl.add(x));
+      done += res.opened || m;
+    } else {
+      if (buy) {
+        S.coins -= P.price * m;
+        S.packs[k] = (S.packs[k] || 0) + m;
+      }
+      for (let i = 0; i < m; i++) pulls.push(...openLocal(k));
+      done += m;
+      save();
+      await new Promise(r => setTimeout(r, 0)); // let the page breathe between batches
+    }
+    tick();
+  }
+  if (!done) {
+    $('#modal').classList.add('hide');
+    return render();
+  }
+  if (unl.size)
+    setTimeout(
+      () => toast(`${[...unl].join(' and ')} unlocked! Check the Pack Shop for your free pack.`),
+      1600,
+    );
   const gain = score() - before;
   setTimeout(
     () => {
-      if (!$('#modal').classList.contains('hide')) bulkSummary(k, n, pulls, gain);
+      if (!$('#modal').classList.contains('hide')) bulkSummary(k, done, pulls, gain, buy);
     },
     Math.max(0, 950 - (performance.now() - t0)),
   );
 }
+const buyOpen = k => bulkOpen(k, true);
+const openAll = k => bulkOpen(k, false);
 // Every card deals in, one after another, without any scrolling: done with the deal sound when they all fit on screen,
 // a little slower when the list is longer than the screen (phones), so cards are still dealing as you scroll down.
 function dealOnScroll(g) {
@@ -225,25 +282,53 @@ function dealOnScroll(g) {
     c.classList.remove('wait');
   });
 }
-function bulkSummary(k, n, pulls, gain) {
+const BULK_SHOW = 120; // most card tiles a summary draws (big runs group repeats first)
+function bulkSummary(k, n, pulls, gain, buy = true) {
   const P = PACKS[k],
     nw = pulls.filter(p => p.isNew).length,
     up = pulls.filter(p => p.up).length,
     dup = pulls.length - nw - up;
   // best first: rarest, then highest grade
   pulls.sort((a, b) => b.c.ri - a.c.ri || b.g - a.g);
+  // more than 12 packs: one tile per card and version (its best pull), with how many times it turned up
+  const many = n > 12;
+  let tiles = pulls;
+  if (many) {
+    const m = new Map();
+    for (const p of pulls) {
+      const key = p.c.id + ':' + p.v,
+        t = m.get(key);
+      if (!t) m.set(key, { ...p, n: 1 });
+      else {
+        t.n++;
+        t.isNew = t.isNew || p.isNew;
+        t.up = t.up || p.up;
+      }
+    }
+    tiles = [...m.values()];
+  }
+  const shown = tiles.slice(0, BULK_SHOW),
+    again = buy ? pqOf(k) : 0,
+    againN = Math.min(again, BULK_MAX);
   $('#mbox').classList.remove('revealing');
   // the cards scroll inside the window; the title and buttons stay in view
   $('#mbox').classList.add('bulkbox');
   $('#mbox').innerHTML =
-    `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal"><h2>${n} × ${P.n}</h2>
+    `<button class="x" data-a="close" aria-label="Close">✕</button><div class="reveal"><h2>${fmt(n)} × ${P.n}</h2>
   <div class="bulkstats"><span><b>${pulls.length}</b> cards</span><span class="new"><b>${nw}</b> new</span><span class="up"><b>${up}</b> upgrade${up === 1 ? '' : 's'}</span><span><b>${dup}</b> duplicate${dup === 1 ? '' : 's'}</span><span class="bsc">Score <b>+${fmt(gain)}</b></span></div>
-  <div class="sumg bulkg">${pulls.map(p => `<div class="sumc wait">${cardHTML(p.c, p.g, p.v)}${tagHTML(p)}</div>`).join('')}</div>
-  <div class="ract">${S.coins >= P.price * BULK ? `<button class="gold" data-a="buyopen" data-v="${k}">Buy 10 &amp; Open again · ${fmt(P.price * BULK)}</button>` : ''}<button class="pri" data-a="close">Done</button></div></div>`;
+  <div class="sumg bulkg">${shown.map(p => `<div class="sumc wait">${cardHTML(p.c, p.g, p.v)}${tagHTML(p)}${p.n > 1 ? `<b class="bulkn">×${p.n}</b>` : ''}</div>`).join('')}</div>
+  ${tiles.length > shown.length ? `<p class="mute bulkmore">Showing the best ${shown.length} of ${fmt(tiles.length)} different cards.</p>` : ''}
+  <div class="ract">${
+    buy && againN && S.coins >= P.price * againN
+      ? `<button class="gold" data-a="buyopen" data-v="${k}">Buy &amp; Open ${fmt(againN)} again · ${fmt(P.price * againN)}</button>`
+      : !buy && S.packs[k] > 0
+        ? `<button class="gold" data-a="openall" data-v="${k}">Open all again (${fmt(Math.min(S.packs[k], BULK_MAX))})</button>`
+        : ''
+  }<button class="pri" data-a="close">Done</button></div></div>`;
   $('#mbox').scrollTop = 0;
   $('.bulkg').scrollTop = 0;
   dealOnScroll($('.bulkg'));
-  sfx.deal(Math.min(pulls.length, 12));
+  sfx.deal(Math.min(shown.length, 12));
   const top = pulls[0].c.ri;
   if (top >= 2) setTimeout(() => sfx.chime(top), 500);
   if (top >= 4) flash(RAR[top].col);

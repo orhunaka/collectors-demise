@@ -3672,3 +3672,78 @@ button.danger {
     gap: 10px;
   }
 }
+/* v6.7.1 pack quantity and bulk opening */
+.pqty {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px auto;
+  gap: 8px;
+  margin: 8px 0;
+}
+.pqty input {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  font-weight: 800;
+  padding: 0 6px;
+}
+.pqty button {
+  padding: 0;
+  font-size: 20px;
+}
+.pqty .pqmax {
+  padding: 0 14px;
+  font-size: 14px;
+}
+.pack .pbtns + .pbtns {
+  margin-top: 0;
+}
+.bulkbar {
+  width: min(320px, 80%);
+  margin: 12px auto 6px;
+}
+.sumc {
+  position: relative;
+}
+.bulkn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: #ffcf4a;
+  color: #2a1d00;
+  font-size: 12.5px;
+  font-weight: 900;
+  box-shadow: 0 2px 6px #0008;
+}
+.bulkmore {
+  text-align: center;
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+.pctl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: end;
+  width: 100%;
+}
+.pctl .pbtns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  justify-content: stretch;
+  width: 100%;
+  margin: 0;
+}
+/* the two buy buttons carry quantities and prices: one per line */
+.pctl .pbtns.pbuy {
+  grid-template-columns: 1fr;
+}
+.pctl .pbtns button {
+  min-width: 0;
+  white-space: nowrap;
+}
+.pctl .pqty {
+  margin: 0;
+}

@@ -23,22 +23,17 @@ const A = {
   },
   open: v => openPack(v),
   buyopen: v => buyOpen(v),
-  buy: async (v, b) => {
-    const P = PACKS[v];
-    if (S.coins < P.price || !packOk(v)) return;
-    if (ONLINE()) {
-      if (await act('cd_buy_pack', { p_pack: v })) {
-        render();
-        toast(`${P.n} added`);
-      }
-      return;
-    }
-    S.coins -= P.price;
-    S.packs[v]++;
-    save();
-    render();
-    toast(`${P.n} added`);
+  openall: v => openAll(v),
+  buy: v => buyMany(v),
+  // Binder filters (game dropdown): "field|value"
+  fset: v => {
+    const [k, val] = String(v).split('|');
+    F[k] = val;
+    render(true);
   },
+  pqm: v => pqSet(v, pqOf(v) - 1),
+  pqp: v => pqSet(v, pqOf(v) + 1),
+  pqmax: v => pqSet(v, Math.max(1, pqAfford(v))),
   free: v => claimFree(v),
   card: v => detail(...String(v).split(':').map(Number)),
   vmiss: v => {
@@ -274,6 +269,7 @@ const A = {
       localStorage.setItem('cd_zoom', z);
     } catch (_) {}
     applyZoom(z);
+    if (view === 'settings') render(true); // the zoom dropdown shows the new level
   },
   bdunowned: (v, el) => {
     BD_UNOWNED = el.checked;
@@ -480,6 +476,9 @@ document.addEventListener('input', e => {
   if (e.target.dataset?.cr === 'name') return void (CR.name = e.target.value);
   if (e.target.dataset?.fr === 'code') return void (FR.code = e.target.value);
   if (e.target.dataset?.tr) return tradeCoins(e.target.dataset.tr, e.target.value);
+  // a pack's quantity box: remember it as it's typed, redraw the buttons when it's done (change, below)
+  if (e.target.dataset?.pq)
+    return void (PQ[e.target.dataset.pq] = Math.max(1, Math.min(BUY_MAX, Math.floor(+e.target.value) || 1)));
   const k = e.target.dataset?.vol;
   if (!k) return;
   const v = +e.target.value;
@@ -488,6 +487,7 @@ document.addEventListener('input', e => {
   if (o) o.textContent = v + '%';
 });
 document.addEventListener('change', e => {
+  if (e.target.dataset?.pq) return pqSet(e.target.dataset.pq, e.target.value);
   const f = e.target.dataset?.f;
   if (f) {
     F[f] = e.target.value;

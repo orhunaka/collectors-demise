@@ -161,15 +161,18 @@ function header() {
 // Phones get a dropdown in place of a row of tabs (opts: [value, label])
 // A game-styled dropdown (not the phone's own picker): a button showing the current choice, and a list that
 // opens under it. Each choice is an ordinary data-a button, so picking one runs the same action as the tabs.
-const mobileSelect = (opts, cur, act, label) => {
+const mobileSelect = (opts, cur, act, label) => ddHTML(opts, cur, act, label, 'msel');
+// v6.7.1: the same game-styled dropdown on every screen size, in place of the system's own <select>
+const gameSelect = (opts, cur, act, label, cls = '') => ddHTML(opts, cur, act, label, 'gsel ' + cls);
+function ddHTML(opts, cur, act, label, cls) {
   const now = opts.find(([v]) => String(v) === String(cur)) || opts[0];
-  return `<div class="msel mdd"><button class="mddb" data-a="ddtoggle" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}"><span>${now[1]}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="mddl" role="listbox" aria-label="${label}">${opts
+  return `<div class="${cls} mdd"><button class="mddb" data-a="ddtoggle" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}"><span>${now[1]}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="mddl" role="listbox" aria-label="${label}">${opts
     .map(
       ([v, l]) =>
         `<button role="option" class="${String(v) === String(cur) ? 'on' : ''}" aria-selected="${String(v) === String(cur)}" data-a="${act}" data-v="${v}">${l}</button>`,
     )
     .join('')}</div></div>`;
-};
+}
 // open / close a dropdown; any other click or Escape closes it
 function ddClose(except) {
   $$('.mdd.open').forEach(d => {
@@ -209,8 +212,14 @@ function vCol() {
   );
   if (F.sort === 'rar') list.sort((a, b) => b.ri - a.ri || a.id - b.id);
   // best grade and copies are sorted per slot further down: Holo and Alt Art slots carry their own grades
+  const FLBL = { own: 'Show', el: 'Element', r: 'Rarity', sort: 'Sort' };
   const opt = (id, cur, arr) =>
-    `<select data-f="${id}" aria-label="${id}">${arr.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+    gameSelect(
+      arr.map(([v, l]) => [`${id}|${v}`, l]),
+      `${id}|${cur}`,
+      'fset',
+      FLBL[id] || id,
+    );
   return `<div class="vh"><h2>${st.n} Collection</h2></div>
   ${setTabs(si, 'cset', true)}
   <div class="hero"><div class="panel"><div class="big"><span class="cu" data-to="${bn}">${bn}</span><small> / ${bt} ${vs ? 'collected' : 'discovered'}</small></div><div class="bar" style="margin-top:12px"><i style="width:${(bn / bt) * 100}%"></i></div>${vs ? `<small class="mute bsub">${u} / ${setCards(si).length} cards discovered for set completion. Holo and Alt Art slots are extra.</small>` : ''}
@@ -307,7 +316,7 @@ function packPanel(k) {
   const P = PACKS[k],
     si = P.set,
     st = SETS[si];
-  return `<div class="panel pack">${pbox(k, `<span class="own">${S.packs[k]} owned</span>`)}
+  return `<div class="panel pack" data-pk="${k}">${pbox(k, `<span class="own">${fmt(S.packs[k])} owned</span>`)}
   <div>${P.d}${si ? ` <b style="color:#d7dcff">${st.n} set.</b>` : ''}</div><div class="odds">${luckOdds(
     P.odds,
   )
@@ -315,7 +324,18 @@ function packPanel(k) {
       o ? `<span class="r${RAR[i].k}"><b>${RAR[i].n}</b> ${+o.toFixed(o < 1 ? 2 : 1)}%</span>` : '',
     )
     .join('')}<span>Gem grade chance ${+(P.gem * (1 + 0.25 * perkLv('gem')) * 100).toFixed(1)}%</span></div>
-  <div class="prow pbtns"><button class="pri" data-a="open" data-v="${k}" ${S.packs[k] ? '' : 'disabled'}>Open</button><button class="gold" data-a="buy" data-v="${k}" ${S.coins >= P.price ? '' : 'disabled'}>Buy · ${fmt(P.price)} <span class="coin"></span></button><button class="gold b10" data-a="buyopen" data-v="${k}" ${S.coins >= P.price * 10 ? '' : 'disabled'}>Buy 10 &amp; Open · ${fmt(P.price * 10)} <span class="coin"></span></button></div></div>`;
+  ${packBtns(k)}</div>`;
+}
+// v6.7.1: open one or all you own, and a quantity to buy (or buy and open) in one go
+function packBtns(k) {
+  const P = PACKS[k],
+    own = S.packs[k] || 0,
+    n = pqOf(k),
+    no = Math.min(n, BULK_MAX),
+    cost = P.price * n;
+  return `<div class="pctl"><div class="prow pbtns"><button class="pri" data-a="open" data-v="${k}" ${own ? '' : 'disabled'}>Open</button><button class="pri" data-a="openall" data-v="${k}" ${own > 1 ? '' : 'disabled'}>Open all${own > 1 ? ` (${fmt(Math.min(own, BULK_MAX))})` : ''}</button></div>
+  <div class="pqty" role="group" aria-label="How many packs"><button data-a="pqm" data-v="${k}" ${n > 1 ? '' : 'disabled'} aria-label="One fewer">−</button><input type="number" inputmode="numeric" min="1" max="${BUY_MAX}" step="1" data-pq="${k}" value="${n}" aria-label="How many packs"><button data-a="pqp" data-v="${k}" ${n < BUY_MAX ? '' : 'disabled'} aria-label="One more">+</button><button class="pqmax" data-a="pqmax" data-v="${k}" ${pqAfford(k) > 1 ? '' : 'disabled'}>Max</button></div>
+  <div class="prow pbtns pbuy"><button class="gold" data-a="buy" data-v="${k}" ${S.coins >= cost ? '' : 'disabled'}>Buy ${n > 1 ? `×${fmt(n)} ` : ''}· ${fmt(cost)} <span class="coin"></span></button><button class="gold" data-a="buyopen" data-v="${k}" ${S.coins >= P.price * no ? '' : 'disabled'}>Buy &amp; Open ${no > 1 ? `×${fmt(no)} ` : ''}· ${fmt(P.price * no)} <span class="coin"></span></button></div></div>`;
 }
 // v6.1 a set's Holo and Alt Art packs, or what is still needed to open them
 function varPacksHTML(si) {
@@ -474,14 +494,13 @@ function vSettings() {
    ${vol('volm', 'm', 'Music', SND.mv)}
    ${vol('volf', 'f', 'Sound effects', SND.fv)}
    <button data-a="testsnd" style="margin-top:6px">Test sound effects</button>${IN_APP() ? `<label class="tgl"><span>Vibration<small class="mute">A light tap when you press buttons</small></span><input type="checkbox" data-a="haptics" ${HAPTIC.on ? 'checked' : ''}></label>` : ''}</div>
-  <div class="panel"><h3>Display</h3><label class="zsel"><span>Zoom<small class="mute">Makes everything bigger or smaller</small></span><select data-sel="zoom" aria-label="Zoom">${ZOOMS.filter(
-    zoomFits,
-  )
-    .map(
-      z =>
-        `<option value="${z}" ${z === getZoom() ? 'selected' : ''}>${Math.round(z * 100)}%${z === 1 ? ' (normal)' : ''}</option>`,
-    )
-    .join('')}</select></label></div>
+  <div class="panel"><h3>Display</h3><label class="zsel"><span>Zoom<small class="mute">Makes everything bigger or smaller</small></span>${gameSelect(
+    ZOOMS.filter(zoomFits).map(z => [z, `${Math.round(z * 100)}%${z === 1 ? ' (normal)' : ''}`]),
+    getZoom(),
+    'zoom',
+    'Zoom',
+    'zdd',
+  )}</label></div>
   <div class="panel"><h3>${CLOUD.user ? 'Account' : 'Player'}</h3>${CLOUD.user ? `<p style="margin-top:0">Signed in as <b>${esc(CLOUD.user.email || '')}</b> (${esc(S.name)})<br><span class="mute" id="sync">${CLOUD.status || 'Saved to your account'}</span></p>` : `<p class="mute" style="margin-top:0">Playing as <b>${esc(S.name)}</b>. Progress saves in this browser under your collector name.</p>`}<div class="prow">${CLOUD.user ? '<button data-a="logout">Log out</button>' : '<button data-a="switch">Switch collector</button>'}<button data-a="reset" style="${armReset ? 'background:var(--bad);color:#fff' : ''}">${armReset ? 'Tap again to wipe' : 'Reset progress'}</button></div><small class="mute rsnote">${armReset ? 'This wipes everything: cards, coins, quests, the Dungeon, Ascension and badges. You keep one-time badges like Gametester, your profile and your unlocked pictures and frames.' : 'Reset progress starts you over from scratch, Ascension and badges included.'}</small><label class="tgl"><span>Hide offensive words<small class="mute">In chat and on player-made cards</small></span><input type="checkbox" data-a="wfilter" ${FILTER.on ? 'checked' : ''}></label>${CLOUD.user ? '<button class="lnk dellnk" style="color:inherit" data-a="blocked">Blocked players</button><button class="lnk dellnk" data-a="delaccask">Delete my account</button>' : ''}</div>
   <div class="panel"><h3>About</h3><div class="kv"><span>Version</span><span><button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></span></div><p class="mute" style="font-size:14px;margin:12px 0 0"><a href="terms.html" style="color:inherit">Terms of Use</a> · <a href="privacy.html" style="color:inherit">Privacy policy</a> · Contact: hello@collectorsdemise.com</p></div>
   </div>`;

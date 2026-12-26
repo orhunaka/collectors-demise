@@ -51,9 +51,8 @@
 }
 .vol input {
   width: 100%;
-  height: 44px;
-  accent-color: var(--acc);
-  margin: 0;
+  height: 8px;
+  margin: 18px 0; /* the thumb and margins keep a finger-sized target */
 }
 .vol b {
   text-align: right;

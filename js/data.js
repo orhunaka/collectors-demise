@@ -507,6 +507,24 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '6.7.1',
+    date: '2026-12-26',
+    title: 'Bulk Packs',
+    intro: 'Rich collectors, rejoice: buy and open packs by the hundred.',
+    groups: [
+      [
+        'Pack Shop',
+        [
+          'Pick how many packs you want with the − and + buttons, type a number, or tap Max for as many as you can afford.',
+          'Buy any number of packs at once, or Buy & Open them straight away.',
+          'New Open all button opens every pack of that kind you own (up to 500 at a time).',
+          'Big openings show a progress bar, and the summary groups repeated cards with a ×count, so even hundreds of packs open smoothly.',
+        ],
+      ],
+      ['Look and feel', ['Every dropdown and text box now uses the game’s own style, including the Binder filters and the Zoom setting.']],
+    ],
+  },
+  {
     v: '6.7',
     date: '2026-12-26',
     title: 'Element of the Week',
