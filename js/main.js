@@ -430,7 +430,9 @@ const A = {
     try {
       presenceLeave();
       chatLeave();
-      await CLOUD.sb.auth.signOut();
+      // only this window or device: the same account stays logged in everywhere else
+      CLOUD.user = null;
+      await CLOUD.sb.auth.signOut({ scope: 'local' });
     } catch (e) {}
     CLOUD.user = null;
     S = null;

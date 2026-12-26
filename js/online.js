@@ -53,6 +53,8 @@ async function cloudInit() {
   }
   CLOUD.sb.auth.onAuthStateChange(ev => {
     if (ev === 'PASSWORD_RECOVERY') showNewPass();
+    // the login ended somewhere else (renewal refused, or logged out in another tab): back to the login screen
+    if (ev === 'SIGNED_OUT' && CLOUD.user && !sessionLost.self) sessionLost();
   });
   const { data } = await CLOUD.sb.auth.getSession();
   aMsg('');
@@ -142,8 +144,30 @@ function setState(st) {
   for (const k in PACKS) S.packs[k] = S.packs[k] || 0;
   return true;
 }
+// The login has ended (its renewal was refused): the server now sees a guest and refuses every action.
+// Instead of a stream of server errors, go back to the login screen once and say why.
+function sessionLost() {
+  if (!CLOUD.user) return;
+  presenceLeave();
+  chatLeave();
+  CLOUD.user = null;
+  showStart(); // also closes any open pop-up
+  S = null;
+  setAuthMode('login');
+  aMsg('Your login has ended. Please log in again. Your collection is safe on the server.');
+  sessionLost.self = true;
+  CLOUD.sb.auth
+    .signOut({ scope: 'local' })
+    .catch(() => {})
+    .finally(() => (sessionLost.self = false));
+}
+const isLoggedOutErr = e => /permission denied for function/i.test((e && e.message) || '');
 async function srv(fn, args = {}, defer = false) {
   const { data, error } = await CLOUD.sb.rpc(fn, args);
+  if (error && CLOUD.user && isLoggedOutErr(error)) {
+    sessionLost();
+    throw new Error('Your login has ended. Please log in again.');
+  }
   if (error) throw error;
   if (data && data.state && !defer) setState(data.state);
   return data || {};
