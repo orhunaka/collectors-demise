@@ -1477,44 +1477,6 @@ button.trmini::after {
     --ha: 360deg;
   }
 }
-.bdtester {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 16px 18px;
-  margin-bottom: 14px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 207, 74, 0.45);
-  background:
-    radial-gradient(500px 160px at 0% 50%, rgba(255, 207, 74, 0.16), transparent 70%),
-    linear-gradient(110deg, rgba(193, 139, 255, 0.12), rgba(79, 214, 255, 0.08) 50%, rgba(255, 92, 147, 0.1));
-}
-.bdname {
-  font:
-    900 24px Cinzel,
-    Georgia,
-    serif;
-  letter-spacing: 0.04em;
-  background: linear-gradient(90deg, #ffe9a3, #ffcf4a, #ff9ac0, #c9a8ff, #ffe9a3);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: bdshine 5s linear infinite;
-}
-@keyframes bdshine {
-  to {
-    background-position: -200% 0;
-  }
-}
-.bdtester .mute {
-  font-size: 14px;
-}
-.bdtester small {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-}
 .bdlist {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
@@ -1538,6 +1500,19 @@ button.trmini::after {
 }
 .bditem .mute {
   font-size: 12.5px;
+}
+/* special badges: the same tile with a coloured background */
+.bditem.sp.dgc2 {
+  border-color: rgba(255, 59, 92, 0.55);
+  background:
+    radial-gradient(260px 120px at 0% 50%, rgba(255, 59, 92, 0.2), transparent 70%),
+    linear-gradient(110deg, rgba(255, 138, 61, 0.08), rgba(196, 18, 47, 0.1));
+}
+.bditem.sp {
+  border-color: rgba(255, 207, 74, 0.45);
+  background:
+    radial-gradient(260px 120px at 0% 50%, rgba(255, 207, 74, 0.16), transparent 70%),
+    linear-gradient(110deg, rgba(193, 139, 255, 0.12), rgba(79, 214, 255, 0.08) 50%, rgba(255, 92, 147, 0.1));
 }
 .bditem.off {
   background: transparent;
@@ -1574,8 +1549,7 @@ button.trmini::after {
   cursor: default;
 }
 @media (prefers-reduced-motion: reduce) {
-  .bdg.holo,
-  .bdname {
+  .bdg.holo {
     animation: none;
   }
 }
@@ -1799,26 +1773,23 @@ button.trmini::after {
 .bdg.holo:is(.perf0, .perf1, .perf2) svg {
   filter: drop-shadow(0 0 6px var(--h1));
 }
-.bdtester.perf0 {
+.bditem.sp.perf0 {
   border-color: rgba(63, 224, 192, 0.5);
   background:
     radial-gradient(500px 160px at 0% 50%, rgba(63, 224, 192, 0.18), transparent 70%),
     linear-gradient(110deg, rgba(155, 255, 233, 0.08), rgba(193, 139, 255, 0.08));
 }
-.bdtester.perf1 {
+.bditem.sp.perf1 {
   border-color: rgba(201, 210, 255, 0.5);
   background:
     radial-gradient(500px 160px at 0% 50%, rgba(143, 123, 255, 0.2), transparent 70%),
     linear-gradient(110deg, rgba(201, 210, 255, 0.1), rgba(79, 214, 255, 0.06));
 }
-.bdtester.perf2 {
+.bditem.sp.perf2 {
   border-color: rgba(255, 59, 92, 0.55);
   background:
     radial-gradient(500px 160px at 0% 50%, rgba(255, 59, 92, 0.2), transparent 70%),
     linear-gradient(110deg, rgba(255, 179, 71, 0.08), rgba(196, 18, 47, 0.1));
-}
-.bdtester + .bdtester {
-  margin-top: -4px;
 }
 
 /* Grade Forge */
@@ -2010,6 +1981,11 @@ button.trmini::after {
   color: transparent;
   animation: bdshine 5s linear infinite;
 }
+@keyframes bdshine {
+  to {
+    background-position: -200% 0;
+  }
+}
 .ascset {
   display: grid;
   grid-template-columns: 90px minmax(0, 1fr) 56px;
@@ -2175,7 +2151,7 @@ button.trmini::after {
     0 0 22px rgba(184, 164, 255, 0.55),
     0 0 44px rgba(127, 227, 255, 0.3);
 }
-.bdtester.asc {
+.bditem.sp.asc {
   border-color: rgba(184, 164, 255, 0.55);
   background:
     radial-gradient(500px 160px at 0% 50%, rgba(184, 164, 255, 0.2), transparent 70%),
@@ -2517,14 +2493,11 @@ button.danger {
 .bdg.holo.reis svg {
   filter: drop-shadow(0 0 6px #ffcf4a);
 }
-.bdtester.reis {
+.bditem.sp.reis {
   border-color: rgba(255, 207, 74, 0.6);
   background:
     radial-gradient(500px 160px at 0% 50%, rgba(227, 10, 23, 0.22), transparent 70%),
     linear-gradient(110deg, rgba(255, 207, 74, 0.1), rgba(255, 59, 59, 0.08));
-}
-.bdtester.reis .bdname {
-  color: #ffcf4a;
 }
 
 /* Variant tags on revealed pulls */

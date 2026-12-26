@@ -30,7 +30,7 @@ const BADGE_ICONS = {
 };
 // Score bonus for each perfect-set badge, times the set's weight (the server uses the same number)
 const PERF_BONUS = 5000;
-// Holographic badges, shown in the spotlight at the top of the panel
+// Holographic badges: a turning ring, and a coloured tile background on the profile
 const SPECIAL = ['reis', 'tester', 'asc', 'perf0', 'perf1', 'perf2', 'perf3', 'pantheon', 'dgc2'];
 // [id, name, how it's earned, color, icon]
 const BADGES = [
@@ -119,7 +119,7 @@ function badgeIcon(id, size = 'm') {
 // The profile shows earned badges only, unless the "Unowned" switch is on (starts off)
 let BD_UNOWNED = false;
 
-// Profile panel: earned badges first (Gametester gets its own spotlight), then the ones still to earn
+// Profile panel: earned badges first (the special ones lead), then the ones still to earn
 function badgesHTML() {
   const got = S.badges || {},
     have = BADGES.filter(b => got[b[0]]),
@@ -133,23 +133,27 @@ function badgesHTML() {
     );
   const when = id => new Date(got[id]).toLocaleDateString();
   const perfNote = () => 'Gives a big boost to your collection score. One of the rarest badges in the game.';
-  const spot = have
-    .filter(b => SPECIAL.includes(b[0]))
-    .map(
-      b =>
-        `<div class="bdtester ${b[0]}">${badgeIcon(b[0], 'l')}<div><div class="bdname">${b[1]}</div><div class="mute">${b[2]}</div><small class="mute">${b[0] === 'reis' ? 'One of a kind. Only one player has ever been given this badge.' : b[0] === 'tester' ? 'Only players from the early version have this badge.' : b[0] === 'asc' ? `Ascension level ${ascLevel()}. The mark of a collector who started over.` : b[0] === 'pantheon' ? 'All six Zenith Mythics, from the Reborn Sun to the Last Light.' : perfNote(b)}</small></div></div>`,
-    )
-    .join('');
+  // the extra line the special badges carry, shown when you hover or long-press their tile
+  const note = id =>
+    id === 'reis'
+      ? 'One of a kind. Only one player has ever been given this badge.'
+      : id === 'tester'
+        ? 'Only players from the early version have this badge.'
+        : id === 'asc'
+          ? `Ascension level ${ascLevel()}. The mark of a collector who started over.`
+          : id === 'pantheon'
+            ? 'All six Zenith Mythics, from the Reborn Sun to the Last Light.'
+            : perfNote();
+  // every badge uses the same tile; the special ones (owned) get a coloured background
   const item = (b, on) =>
-    `<div class="bditem ${on ? '' : 'off'}">${badgeIcon(b[0])}<div><b>${b[1]}</b><span class="mute">${b[2]}${on ? ` · ${when(b[0])}` : ''}</span></div></div>`;
-  const own = have
-    .filter(b => !SPECIAL.includes(b[0]))
+    `<div class="bditem ${on ? '' : 'off'} ${on && SPECIAL.includes(b[0]) ? 'sp ' + b[0] : ''}" ${on && SPECIAL.includes(b[0]) ? `title="${esc(note(b[0]))}"` : ''}>${badgeIcon(b[0])}<div><b>${b[1]}</b><span class="mute">${b[2]}${on ? ` · ${when(b[0])}` : ''}</span></div></div>`;
+  // special badges lead the list
+  const own = [...have.filter(b => SPECIAL.includes(b[0])), ...have.filter(b => !SPECIAL.includes(b[0]))]
     .map(b => item(b, true))
     .join('');
   const rest = BD_UNOWNED ? left.map(b => item(b, false)).join('') : '';
   return `<div class="panel badges"><div class="bdhead"><h3>Badges <span class="mute">${have.length} / ${have.length + left.length}</span></h3>
     <label class="sw"><span>Unowned</span><input type="checkbox" role="switch" data-a="bdunowned" ${BD_UNOWNED ? 'checked' : ''}><i aria-hidden="true"></i></label></div>
-    ${spot}
     ${own || rest ? `<div class="bdlist">${own}${rest}</div>` : `<p class="mute bdnone">${have.length ? 'Turn on Unowned to see the badges you can still earn.' : 'No badges yet. Turn on Unowned to see what you can earn.'}</p>`}</div>`;
 }
 
