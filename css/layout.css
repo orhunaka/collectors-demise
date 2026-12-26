@@ -596,7 +596,6 @@ header .who {
 @media (min-width: 900px) {
   .lbgrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-width: 980px;
   }
   /* Ascension Legacy leads: the full width, with a bigger podium; the other boards follow two to a row */
   .lbgrid .lbbig {
@@ -625,7 +624,12 @@ header .who {
 }
 .lbsec .podium {
   margin: 4px auto 6px;
-  max-width: 380px;
+  max-width: 440px;
+}
+/* long names shrink a little so they stay on one line instead of breaking mid-word */
+.pod b.lng,
+.lbsec .pod b.lng {
+  font-size: 11px;
 }
 .lbsec .medal {
   width: 34px;

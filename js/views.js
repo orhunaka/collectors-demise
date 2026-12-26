@@ -584,7 +584,7 @@ function vLb() {
         if (!top[i]) return '<div></div>'; // keeps #1 in the middle
         const r = top[i],
           pl = Math.min(r.rank, 3);
-        return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b>${esc(r.name)}${r.asc ? ` <span class="ascmk">✦${r.asc}</span>` : ''}${r.me ? ' (you)' : ''}</b><span>${val(kind, r)}</span><i style="height:${Math.round(hs[i] * (kind === 'asc' ? 1.4 : 1))}px"></i></div>`;
+        return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b${r.name.length > 11 ? ' class="lng"' : ''}>${esc(r.name)}${r.asc ? ` <span class="ascmk">✦${r.asc}</span>` : ''}${r.me ? ' (you)' : ''}</b><span>${val(kind, r)}</span><i style="height:${Math.round(hs[pl - 1] * (kind === 'asc' ? 1.4 : 1))}px"></i></div>`;
       })
       .join('')}</div>`;
     const mine =
