@@ -261,7 +261,8 @@ const LOCAL = {
       cel = dc0.el,
       base = dgPow(c),
       adv = hits(dc0, f.el) ? 8 : 0,
-      bf = r.buff + (r.ebuf[cel] || 0),
+      wk = isWeekCard(dc0) ? 3 : 0,
+      bf = r.buff + (r.ebuf[cel] || 0) + wk,
       sg = ri(1, 20),
       pp = base + adv + bf + sg,
       fadv = hits(f.el, dc0) ? 8 : 0,
@@ -305,6 +306,7 @@ const LOCAL = {
       ward,
       thorn,
       crit,
+      wk,
     };
     c.hp = Math.max(0, c.hp - dc);
     f.hp = Math.max(0, f.hp - df);
@@ -564,7 +566,7 @@ function lobbyHTML(G) {
       return `<button class="dgc ${on ? 'on' : ''} ${no ? 'no' : ''}" data-a="dgpick" data-v="${x.u}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${dgPow(x)} · ◆ ${dgCost(x)} · ♥ ${DG_HP[c.ri]}</small></button>`;
     })
     .join('');
-  return `<div class="dgwrap">
+  return `${weekHTML('dg')}<div class="dgwrap">
   <div class="panel dghero"><div class="dgkeys"><div><span class="mute">Keys</span><b>🗝 ${G.keys + (G.free ? 1 : 0)}</b><small class="mute">${G.free ? 'Your free key for today is ready.' : `Next free key at ${nextFree}.`}</small></div>
    <div class="dgkbtns"><button data-a="dgbuy" ${S.coins >= DG_KEY ? '' : 'disabled'}>Buy a key · ${fmt(DG_KEY)}</button>${ONLINE() && canAd() ? '<button class="adbtn" data-a="dgad">▶ Watch an ad for a key</button>' : ''}</div></div>
    <div class="dgboss" style="--c1:${EL[boss.el].c1};--c2:${EL[boss.el].c2}">${foeArt(boss.el, true)}<div><span class="mute">Boss of the week</span><b>${BOSS_N[boss.el]}</b><small>${EL[boss.el].n} · ${DG_RULE[boss.rule](boss.el)}</small><small class="mute">A new boss every Monday.</small></div></div></div>
@@ -688,7 +690,7 @@ function clashHTML(r, c, small) {
     fumble: '💥 FUMBLE! Natural 1',
     ffumble: '🍀 The monster fumbles: natural 1',
   }[c.crit];
-  return `<div class="dgclash ${small ? 'small' : ''}"><div class="side"><b>${card.name}</b><div class="pw" data-to="${c.pp}">${c.pp}</div>${die(c.sg)}<small>base ${c.base}${c.adv ? ` · element +${c.adv}` : ''}${c.bf ? ` · blessings +${c.bf}` : ''}</small></div><span class="vs">VS</span><div class="side foeside"><b>${c.foe || 'Monster'}</b><div class="pw" data-to="${c.fp}">${c.fp}</div>${die(c.fsg)}<small>base ${c.fbase}${c.fadv ? ` · element +${c.fadv}` : ''}</small></div>${crit ? `<p class="dgcrit ${c.crit === 'crit' || c.crit === 'ffumble' ? 'good' : 'bad'}">${crit}</p>` : ''}<p class="dgcres ${c.df > 0 ? 'good' : 'bad'}">${res}${c.thorn ? ' · thorns cost 1 HP' : ''}${c.dc && c.df ? ` · your card −${c.dc} HP` : ''}</p></div>`;
+  return `<div class="dgclash ${small ? 'small' : ''}"><div class="side"><b>${card.name}</b><div class="pw" data-to="${c.pp}">${c.pp}</div>${die(c.sg)}<small>base ${c.base}${c.adv ? ` · element +${c.adv}` : ''}${c.bf - (c.wk || 0) ? ` · blessings +${c.bf - (c.wk || 0)}` : ''}${c.wk ? ` · ${EL[weekEl()].n} Week +${c.wk}` : ''}</small></div><span class="vs">VS</span><div class="side foeside"><b>${c.foe || 'Monster'}</b><div class="pw" data-to="${c.fp}">${c.fp}</div>${die(c.fsg)}<small>base ${c.fbase}${c.fadv ? ` · element +${c.fadv}` : ''}</small></div>${crit ? `<p class="dgcrit ${c.crit === 'crit' || c.crit === 'ffumble' ? 'good' : 'bad'}">${crit}</p>` : ''}<p class="dgcres ${c.df > 0 ? 'good' : 'bad'}">${res}${c.thorn ? ' · thorns cost 1 HP' : ''}${c.dc && c.df ? ` · your card −${c.dc} HP` : ''}</p></div>`;
 }
 
 function restTxt(r) {

@@ -9,3 +9,7 @@ select cron.schedule('cd-chat-promo', '0 */3 * * *', 'select game.chat_promo()')
 select cron.unschedule('cd-cleanup') where exists (select 1 from cron.job where jobname = 'cd-cleanup');
 select cron.schedule('cd-cleanup', '17 1 * * *',
   $$select game.cleanup(); delete from cron.job_run_details where end_time < now() - interval '7 days'$$);
+
+-- Element of the Week payout, Monday 00:05 Istanbul (Sunday 21:05 UTC): the finished week's top 3 (game.week_payout)
+select cron.unschedule('cd-week-payout') where exists (select 1 from cron.job where jobname = 'cd-week-payout');
+select cron.schedule('cd-week-payout', '5 21 * * 0', 'select game.week_payout()');

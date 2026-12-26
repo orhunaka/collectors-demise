@@ -60,6 +60,7 @@ function helpTopics() {
         'Pick 5 different cards from your binder. Each tier has a <b>budget</b>: cards cost points by rarity (Common 1 up to Mythic 6), and Normal and Nightmare cap the rarity you can bring.',
         'On each floor, choose a path: <b>Monsters</b>, <b>Treasure</b>, a <b>Shrine</b> (a blessing for the run) or an <b>Event</b> (a choice with a risk). Floors 3, 6 and 9 are guard floors, and treasure, shrines and events are sometimes guarded too.',
         "In a fight, tap a card to attack the first monster. Its power is rarity + grade ÷ 10, +8 if its element beats the monster's, plus a d20 roll (the monster rolls one too). A natural 20 is a Critical: an automatic win for 2 damage. A natural 1 is a Fumble: an automatic loss. Win the clash to hurt the monster; lose and your card takes the hit.",
+        '<b>Element of the Week</b>: every Monday a new element is featured. Its cards turn up 1.5× as often in packs and get +3 power here, and the weekly challenge ranks who defeats the most monsters with them. The top 3 win Elite packs and coins when the week ends.',
         'Floor 10 holds the <b>boss of the week</b>, with its own rule. Beat it to clear the tier: Normal opens Nightmare, Nightmare opens the Abyss, and the Abyss goes on forever.',
         'Every run needs a key. You get one free key a day and can buy more. Your cards are never lost, and loot is yours the moment you find it.',
       ],

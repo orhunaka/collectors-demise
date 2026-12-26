@@ -87,7 +87,7 @@ function openLocal(k) {
   for (let i = 0; i < P.k; i++) {
     let r = pickR(luckOdds(P.odds));
     if (P.guar && i === P.k - 1 && r < P.guar && !pulls.some(p => p.c.ri >= P.guar)) r = P.guar;
-    const c = pick(pool(r)),
+    const c = weekPick(pool(r)),
       g = grain(roll(P.gem * (1 + 0.25 * perkLv('gem')))),
       v = P.var || rollVariant(c),
       // each version is judged on its own: a first Holo (or Alt Art) is new, not a duplicate
@@ -151,7 +151,7 @@ function openFreeLocal(t) {
     let r = pickR(luckOdds(P.odds));
     if (P.guar && i === P.k - 1 && r < P.guar && !pulls.some(p => p.c.ri >= P.guar)) r = P.guar;
     const si = pick(sets),
-      c = pick(CARDS.filter(x => x.set === si && x.ri === r)),
+      c = weekPick(CARDS.filter(x => x.set === si && x.ri === r)),
       g = grain(roll(P.gem * (1 + 0.25 * perkLv('gem')))),
       v = rollVariant(c),
       same = copies(c.id).filter(x => (x.v || 0) === v),

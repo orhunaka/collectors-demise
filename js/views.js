@@ -337,6 +337,7 @@ function vPacks() {
   const si = pset,
     st = SETS[si];
   return `<div class="vh"><h2>Pack Shop</h2></div>
+  ${weekHTML('packs')}
   <div class="panel free" id="free">${freeHTML()}</div>
   <p class="inote"><span class="coin"></span>Your binder earns <b>${fmt(incomeInfo().rate)} coins an hour</b>, even while you're away (up to ${hrs(+incomeInfo().capH)} hours). <button class="lnk" data-a="nav" data-v="profile">How it works</button></p>
   ${setTabs(si, 'pset', true)}
@@ -517,6 +518,7 @@ async function loadLb() {
     const bad = res.find(r => r.error);
     if (bad) throw bad.error;
     if (seq === loadLb.seq) LB.data = Object.fromEntries(LBK.map(([k], i) => [k, res[i].data]));
+    await loadWeek(true);
   } catch (e) {
     LB.err = authErrText(e);
   }
@@ -536,7 +538,9 @@ function vLb() {
           ? dgDepth(r.depth)
           : kind === 'arena'
             ? `⚔ ${fmt(r.rating)}`
-            : `★ ${fmt(r.score)}`;
+            : kind === 'week'
+              ? `${fmt(r.n)} defeated`
+              : `★ ${fmt(r.score)}`;
   const d0 = LB.data.asc || LB.data.score;
   const head = `<div class="vh"><h2>Leaderboards</h2>${ONLINE() ? `<span class="mute">${d0 ? `${fmt(d0.total)} collector${d0.total === 1 ? '' : 's'}` : ''} <button data-a="lbk" ${LB.loading ? 'disabled' : ''} style="margin-left:8px">${LB.loading ? 'Loading…' : 'Refresh'}</button></span>` : ''}</div>`;
   if (!ONLINE())
@@ -549,11 +553,11 @@ function vLb() {
   const hs = [56, 40, 28];
   // One board: the top 3 on a podium, then your own position if you're not on it
   const board = ([kind, title]) => {
-    const d = LB.data[kind];
+    const d = kind === 'week' ? weekBoard() : LB.data[kind];
     if (!d) return '';
     const h = `<h3 class="lbt">${title}${d.me ? `<span class="mute">you're #${d.me.rank}</span>` : ''}</h3>`;
     if (!d.top.length)
-      return `<div class="panel lbsec">${h}<p class="mute">No collectors ranked yet.</p></div>`;
+      return `<div class="panel lbsec">${h}<p class="mute">${kind === 'week' ? `Nobody has defeated a monster with ${EL[weekEl()].n} cards yet this week.` : 'No collectors ranked yet.'}</p></div>`;
     const top = d.top.slice(0, 3);
     const podium = `<div class="podium">${[1, 0, 2]
 
@@ -572,7 +576,8 @@ function vLb() {
   };
   return (
     head +
-    `<div class="lbgrid">${LBK.map(board).join('')}</div>` +
+    weekHTML('lb') +
+    `<div class="lbgrid">${[...LBK, ['week', `${EL[weekEl()].n} Week challenge`]].map(board).join('')}</div>` +
     `<p class="mute" style="font-size:13px;margin-top:16px">The top 3 collectors are shown on each board, by name only. The Ascension Legacy board ranks by the score banked forever through Ascension. Collection score counts every card you own by rarity and the grade of your best copy, plus set bonuses. Each Ascension level adds 10% to it, and every Ascension banks 20% of your score forever as Legacy.</p>`
   );
 }

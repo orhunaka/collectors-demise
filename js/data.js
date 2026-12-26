@@ -10,6 +10,20 @@ const EL = {
   void: { n: 'Void', c1: '#c18bff', c2: '#14072b' },
 };
 const ELK = Object.keys(EL);
+// v6.7 Element of the Week: weeks start Monday 00:00 Istanbul time (UTC+3), week 0 began on 21 December 2026.
+// Must match game.week_idx / game.week_el on the server.
+const weekIdx = () => Math.floor((Date.now() + 3 * 3600e3 - Date.UTC(2026, 11, 21)) / 604800e3);
+const weekEl = () => ELK[((weekIdx() % 6) + 6) % 6];
+const weekEnds = () => Date.UTC(2026, 11, 21) - 3 * 3600e3 + (weekIdx() + 1) * 604800e3;
+const isWeekCard = c => c && (c.el === weekEl() || c.el2 === weekEl());
+// a pack's pick within a rarity: the week's element turns up 1.5x as often
+const weekPick = list => {
+  const w = list.map(c => (isWeekCard(c) ? 1.5 : 1)),
+    t = w.reduce((a, b) => a + b, 0);
+  let x = Math.random() * t;
+  for (let i = 0; i < list.length; i++) if ((x -= w[i]) < 0) return list[i];
+  return list[list.length - 1];
+};
 const BEATS = { ember: 'grove', grove: 'stone', stone: 'storm', storm: 'tide', tide: 'void', void: 'ember' };
 const RAR = [
   { k: 'C', n: 'Common', pts: 10, val: 5, col: '#a3acb7' },
@@ -492,6 +506,22 @@ const RANKS = [
 
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
+  {
+    v: '6.7',
+    date: '2026-12-26',
+    title: 'Element of the Week',
+    intro: 'Every week, one element takes the spotlight.',
+    groups: [
+      [
+        'Element of the Week',
+        [
+          'Each Monday a new element is featured, rotating through all six. The banner on the Pack Shop and in the Dungeon shows which one and how long is left.',
+          'Cards of that element turn up 1.5× as often in every pack, and get +3 power in the Dungeon.',
+          'Weekly challenge: defeat the most Dungeon monsters with that element. It has its own board on the Leaderboards page, and when the week ends the top 3 win 5,000, 3,000 and 1,500 coins plus 3, 2 and 1 Elite packs.',
+        ],
+      ],
+    ],
+  },
   {
     v: '6.6.2',
     date: '2026-12-26',

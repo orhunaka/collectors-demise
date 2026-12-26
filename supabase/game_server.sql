@@ -162,6 +162,29 @@ create or replace function game.value(p_card int, p_grade int) returns int langu
   select greatest(1, round((array[5,12,30,80,200,600])[c.rarity + 1] * game.gmult(p_grade) * game.set_mult(c.set_idx)))::int
   from game.cards c where c.id = p_card $$;
 
+-- ---------- v6.7 Element of the Week ----------
+-- Weeks start on Monday 00:00 Istanbul time; week 0 began on 21 December 2026. The element rotates through all six.
+create or replace function game.week_idx() returns int language sql stable set search_path = '' as $$
+  select floor(extract(epoch from (now() at time zone 'Europe/Istanbul') - timestamp '2026-12-21 00:00') / 604800)::int $$;
+create or replace function game.week_el(p_week int default null) returns text language sql stable set search_path = '' as $$
+  select (array['ember','tide','grove','storm','stone','void'])[1 + mod(coalesce(p_week, game.week_idx()), 6)] $$;
+-- a card's weight when a pack picks within a rarity: the week's element turns up 1.5x as often
+create or replace function game.week_w(p_el text, p_el2 text) returns numeric language sql stable set search_path = '' as $$
+  select case when game.week_el() in (p_el, p_el2) then 1.5 else 1 end $$;
+revoke all on function game.week_idx() from public;
+revoke all on function game.week_el(int) from public;
+revoke all on function game.week_w(text, text) from public;
+-- the weekly challenge: Dungeon monsters defeated with a card of the week's element
+create table if not exists game.week_kills (
+  week int not null,
+  user_id uuid not null references game.players (user_id) on delete cascade,
+  n int not null default 0,
+  at timestamptz not null default now(),
+  primary key (week, user_id));
+create table if not exists game.week_paid (week int primary key, at timestamptz not null default now());
+alter table game.week_kills enable row level security;
+alter table game.week_paid enable row level security;
+
 create or replace function game.pick_rarity(odds float8[]) returns int language plpgsql volatile set search_path = '' as $$
 declare total float8; x float8; i int;
 begin
@@ -888,7 +911,7 @@ begin
     if pk.guar is not null and r >= pk.guar then v_guar := true; end if;
     s := v_sets[1 + floor(random() * array_length(v_sets, 1))::int];
     select c.id, c.element into v_card, v_el from game.cards c
-     where c.set_idx = s and c.rarity = r order by random() limit 1;
+     where c.set_idx = s and c.rarity = r order by -ln(1 - random()) / game.week_w(c.element, c.el2) limit 1;
     g := game.roll_grade(pk.gem * (1 + 0.25 * game.perk(u, 'gem')));
     if g < 100 then g := least(99, g + 2 * game.perk(u, 'grain')); end if;
     v_v := game.roll_variant(u, r, s);
@@ -937,7 +960,7 @@ begin
     if pk.guar is not null and i = pk.k and r < pk.guar and not v_guar then r := pk.guar; end if;
     if pk.guar is not null and r >= pk.guar then v_guar := true; end if;
     select c.id, c.element into v_card, v_el from game.cards c
-     where c.set_idx = pk.set_idx and c.rarity = r order by random() limit 1;
+     where c.set_idx = pk.set_idx and c.rarity = r order by -ln(1 - random()) / game.week_w(c.element, c.el2) limit 1;
     g := game.roll_grade(pk.gem * (1 + 0.25 * game.perk(u, 'gem')));
     if g < 100 then g := least(99, g + 2 * game.perk(u, 'grain')); end if;
     v_v := coalesce(pk.var, game.roll_variant(u, r, pk.set_idx));
@@ -1631,6 +1654,47 @@ begin
   if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_asc_reroll() to authenticated; end if;
 end $$;
 
+-- The Element of the Week for the game: the element, when the week ends, the challenge's top 10 and your own count
+create or replace function public.cd_weekly() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); w int := game.week_idx();
+begin
+  return jsonb_build_object('week', w, 'el', game.week_el(w),
+    'ends', (extract(epoch from ((timestamp '2026-12-21 00:00' + make_interval(days => 7 * (w + 1))) at time zone 'Europe/Istanbul')) * 1000)::bigint,
+    'top', coalesce((select jsonb_agg(jsonb_build_object('name', p.name, 'n', k.n, 'me', k.user_id = u) order by k.n desc, k.at)
+              from (select * from game.week_kills where week = w and n > 0 order by n desc, at limit 10) k
+              join game.players p using (user_id)), '[]'::jsonb),
+    'me', coalesce((select n from game.week_kills where week = w and user_id = u), 0),
+    'rank', (select count(*) + 1 from game.week_kills x where x.week = w and x.n > coalesce((select n from game.week_kills where week = w and user_id = u), 0)),
+    'last', (select jsonb_build_object('el', game.week_el(w - 1), 'top', coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'n', k.n) order by k.n desc, k.at), '[]'::jsonb))
+               from (select * from game.week_kills where week = w - 1 and n > 0 order by n desc, at limit 3) k join game.players p using (user_id)));
+end $$;
+revoke all on function public.cd_weekly() from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_weekly() from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_weekly() to authenticated; end if;
+end $$;
+
+-- Pays the finished week's challenge once (scheduled for Monday 00:05 Istanbul, see supabase/schedules.sql):
+-- 1st 5,000 coins + 3 Elite packs, 2nd 3,000 + 2, 3rd 1,500 + 1 (Elite packs of the newest set each has unlocked)
+create or replace function game.week_payout(p_week int default null) returns int language plpgsql security definer set search_path = '' as $$
+declare w int := coalesce(p_week, game.week_idx() - 1); k record; i int := 0; v_key text;
+begin
+  if exists (select 1 from game.week_paid where week = w) then return 0; end if;
+  insert into game.week_paid (week) values (w);
+  for k in select * from game.week_kills where week = w and n > 0 order by n desc, at limit 3 loop
+    i := i + 1;
+    v_key := (array['elite', 'ecl_elite', 'req_elite', 'zen_elite'])[1 + (select max(x) from generate_series(0, game.set_count() - 1) x where game.unlocked(k.user_id, x))];
+    update game.players set coins = coins + (array[5000, 3000, 1500])[i],
+           packs = jsonb_set(packs, array[v_key], to_jsonb(coalesce((packs ->> v_key)::int, 0) + (array[3, 2, 1])[i]))
+     where user_id = k.user_id;
+    perform game.stat_add(k.user_id, 'wkw', 1);
+  end loop;
+  return i;
+end $$;
+revoke all on function game.week_payout(int) from public;
+
 -- ---------- grade upgrading (Grade Forge) ----------
 -- Upgrade the best copy of a card: costs coins plus one duplicate of the same card (the lowest-grade one).
 -- Success raises the grade; below 95 a miss can also lower it. The game shows the same odds (js/upgrade.js).
@@ -2165,7 +2229,7 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; d game.dungeon; c jsonb; f jsonb; v_cel text; v_fel text;
   v_base int; v_adv int; v_bf int; v_sg int; v_pp int; v_fadv int; v_fsg int; v_fp int; v_d int;
   v_df int := 0; v_dc int := 0; v_ward boolean := false; v_thorn boolean := false; v_kill boolean := false; v_rw jsonb; v_clash jsonb; v_info jsonb;
-  v_crit text;
+  v_crit text; v_wk int;
 begin
   pl := game.lock_player(u);
   d := game.dg_lock(u, 'fight');
@@ -2176,7 +2240,9 @@ begin
   v_cel := game.dg_el(c); v_fel := f ->> 'el';
   v_base := game.dg_cpow(c);
   v_adv := case when game.hits(v_cel, game.dg_el2(c), v_fel, null) then 8 else 0 end;
-  v_bf := d.buff + coalesce((d.ebuf ->> v_cel)::int, 0);
+  -- v6.7: cards of the Element of the Week get +3
+  v_wk := case when game.week_el() in (v_cel, game.dg_el2(c)) then 3 else 0 end;
+  v_bf := d.buff + coalesce((d.ebuf ->> v_cel)::int, 0) + v_wk;
   v_sg := 1 + floor(random() * 20)::int;
   v_pp := v_base + v_adv + v_bf + v_sg;
   v_fadv := case when game.hits(v_fel, null, v_cel, game.dg_el2(c)) then 8 else 0 end;
@@ -2199,10 +2265,15 @@ begin
   if (f ->> 'rule') = 'rage' then f := f || jsonb_build_object('p', (f ->> 'p')::int + 1); end if;
   v_clash := jsonb_build_object('slot', p_slot, 'base', v_base, 'adv', v_adv, 'bf', v_bf, 'sg', v_sg, 'pp', v_pp,
     'fbase', (d.foes -> 0 ->> 'p')::int, 'fadv', v_fadv, 'fsg', v_fsg, 'fp', v_fp, 'df', v_df, 'dc', v_dc,
-    'ward', v_ward, 'thorn', v_thorn, 'crit', v_crit);
+    'ward', v_ward, 'thorn', v_thorn, 'crit', v_crit, 'wk', v_wk);
   if (f ->> 'hp')::int <= 0 then
     d.foes := d.foes - 0; d.kills := d.kills + 1; v_kill := true;
     perform game.stat_add(u, 'dgk', 1);
+    -- the weekly challenge counts monsters defeated by a card of the week's element
+    if v_wk > 0 then
+      insert into game.week_kills (week, user_id, n) values (game.week_idx(), u, 1)
+      on conflict (week, user_id) do update set n = game.week_kills.n + 1, at = now();
+    end if;
     perform game.qev(u, 'dg', '{}');
   else
     d.foes := jsonb_set(d.foes, '{0}', f);
