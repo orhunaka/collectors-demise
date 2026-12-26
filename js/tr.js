@@ -1748,4 +1748,11 @@ const TR_DICT = {"Collector's Demise":"Collector's Demise",
 "{@} takes {#} damage · your card −{#} HP":"{@} {#} hasar aldı · kartın −{#} can",
 "Version {#}":"Sürüm {#}",
 "Pay {#}":"{#} öde",
-"✨ All cards +{#} · {@} +{#}":"✨ Tüm kartlar +{#} · {@} +{#}"};
+"✨ All cards +{#} · {@} +{#}":"✨ Tüm kartlar +{#} · {@} +{#}",
+"Tap <b>Attack</b> and all {#} of your cards hit together (stunned cards sit out); the attack recharges in {#} seconds. Each card can also use its element skill every {#} seconds, and skills help the whole raid: Thornbind makes everyone hit harder, Bulwark blocks the next boss attack, Mending Wave wakes stunned cards, Rift cracks a shield as if it were the weak element.":"<b>Saldır</b>'a dokun, {#} kartının hepsi birlikte vursun (sersemlemiş kartlar katılmaz); saldırı {#} saniyede yeniden dolar. Her kart ayrıca element yeteneğini {#} saniyede bir kullanabilir ve yetenekler tüm baskına yardım eder: Thornbind herkesin daha sert vurmasını sağlar, Bulwark boss'un sıradaki saldırısını engeller, Mending Wave sersemlemiş kartları uyandırır, Rift bir kalkanı zayıf element gibi çatlatır.",
+"<b>Attack with your whole squad:</b> all {#} cards hit together, then the attack recharges in {#} seconds. Each card's element skill recharges in {#} seconds and helps the whole raid.":"<b>Tüm takımınla saldır:</b> {#} kartın hepsi birlikte vurur, sonra saldırı {#} saniyede yeniden dolar. Her kartın element yeteneği {#} saniyede dolar ve tüm baskına yardım eder.",
+"All stunned":"Hepsi sersemledi",
+"leads a squad attack for":"takım saldırısıyla vurdu:",
+"leads a squad attack":"takım saldırısı yaptı",
+"Your attack recharges in {#} seconds.":"Saldırın {#} saniye sonra dolacak.",
+"All your cards are stunned.":"Tüm kartların sersemledi."};

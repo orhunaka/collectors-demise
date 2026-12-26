@@ -2948,6 +2948,8 @@ alter table game.wb_players add column if not exists cos text;
 alter table game.wb_players add column if not exists brace_at timestamptz;
 alter table game.wb_players add column if not exists riposte boolean not null default false;
 alter table game.wb_players add column if not exists cos_dup boolean;
+-- the squad attack (all 3 cards at once) recharges in 10 seconds; strike charges are no longer used
+alter table game.wb_players add column if not exists atk_at timestamptz;
 create table if not exists game.wb_feed (
   id bigserial primary key,
   wb_id bigint not null references game.wb (id) on delete cascade,
@@ -3121,8 +3123,8 @@ begin
     'now', (extract(epoch from now()) * ms)::bigint, 'admin', game.is_admin(u)); end if;
   select * into p from game.wb_players where wb_id = b.id and user_id = u;
   if p.user_id is not null then
-    v_n := least(3, p.charges + floor(extract(epoch from now() - p.charge_at) / 20)::int);
-    v_next := case when v_n >= 3 then null else p.charge_at + make_interval(secs => 20 * (v_n - p.charges + 1)) end;
+    v_n := 3; -- (strike charges are gone: the attack has its own 10-second recharge)
+    v_next := case when p.atk_at > now() then p.atk_at end;
   end if;
   return jsonb_build_object(
     'now', (extract(epoch from now()) * ms)::bigint,
@@ -3137,7 +3139,7 @@ begin
       'enraged', b.enraged,
       'finalBy', (select name from game.players where user_id = b.final_by)),
     'me', case when p.user_id is null then null else jsonb_build_object('squad', p.squad, 'charges', v_n,
-      'next', (extract(epoch from v_next) * ms)::bigint, 'dmg', p.dmg, 'strikes', p.strikes,
+      'next', (extract(epoch from v_next) * ms)::bigint, 'atk', (extract(epoch from v_next) * ms)::bigint, 'dmg', p.dmg, 'strikes', p.strikes,
       'braced', p.brace_at is not null and p.brace_at = b.next_cata, 'riposte', p.riposte,
       'rank', (select count(*) + 1 from game.wb_players x where x.wb_id = b.id and x.dmg > p.dmg),
       'exh', (select jsonb_agg(case when e > now() then (extract(epoch from e) * ms)::bigint end order by i)
@@ -3220,10 +3222,13 @@ end $$;
 -- Strike with one of your 3 cards: an attack, or its element skill
 create or replace function public.cd_wb_strike(p_slot int, p_skill boolean) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); b game.wb; p game.wb_players; c jsonb; v_n int; v_el text; v_pow int;
-  v_adv numeric := 1; v_arm boolean; v_mult numeric; v_d1 int; v_d2 int := 0; v_total int; v_ph int; v_new_el text;
+-- p_skill = false: the squad attack. Every card that isn't stunned hits together, once every 10 seconds.
+-- p_skill = true: card p_slot casts its element skill (20-second recharge per card).
+declare u uuid := game.me(); b game.wb; p game.wb_players; c jsonb; v_el text; v_pow int;
+  v_adv numeric := 1; v_arm boolean; v_mult numeric; v_d1 int := 0; v_d2 int := 0; v_total int; v_ph int; v_new_el text;
   v_info text; v_name text; v_woke int := 0; v_hit jsonb; v_id bigint;
   v_weak boolean := false; v_sh int := 0; v_shatter boolean := false; v_enr boolean := false; v_rip boolean;
+  v_base numeric; v_i int; v_a numeric; v_d int; v_shraw numeric := 0; v_best int := -1; v_cnt int := 0; v_slot int;
 begin
   p_skill := coalesce(p_skill, false);
   v_id := game.wb_pick(u);
@@ -3234,71 +3239,99 @@ begin
   if b.status <> 'live' then raise exception 'The fight is over.'; end if;
   select * into p from game.wb_players where wb_id = b.id and user_id = u for update;
   if p.user_id is null then raise exception 'Join the raid with a squad first.'; end if;
-  if p_slot is null or p_slot < 0 or p_slot > 2 then raise exception 'Pick one of your 3 cards.'; end if;
-  v_n := least(3, p.charges + floor(extract(epoch from now() - p.charge_at) / 20)::int);
-  if v_n < 1 then raise exception 'No strikes left. One recharges every 20 seconds.'; end if;
-  if p.exh[p_slot + 1] is not null and p.exh[p_slot + 1] > now() then raise exception 'That card is exhausted.'; end if;
-  if p_skill and p.sk_at[p_slot + 1] is not null and p.sk_at[p_slot + 1] > now() then raise exception 'That skill is not ready yet.'; end if;
-  c := p.squad -> p_slot;
-  v_el := c ->> 'el';
-  v_pow := (c ->> 'pow')::int;
   select name into v_name from game.players where user_id = u;
-  if game.hits(v_el, c ->> 'el2', b.el, null) then v_adv := 1.5;
-  elsif game.hits(b.el, null, v_el, c ->> 'el2') then v_adv := 0.75; end if;
-  v_arm := b.armor_until is not null and b.armor_until > now() and not (p_skill and v_el = 'void');
-  v_mult := v_adv * (case when v_arm then 0.5 else 1 end) * (case when b.weak_until > now() then 1.1 else 1 end)
-            -- a Zenith Mythic's skill is 50% stronger
-            * (case when p_skill and coalesce((c ->> 'my')::boolean, false) then 1.5 else 1 end)
-            -- v6.5: staggered (shield just broke) 1.5x, enraged 1.25x, a Riposte earned by bracing 1.5x
+  v_arm := b.armor_until is not null and b.armor_until > now();
+  -- what every hit shares: weakened, staggered, enraged, a Riposte earned by bracing
+  v_base := (case when b.weak_until > now() then 1.1 else 1 end)
             * (case when b.stagger_until > now() then 1.5 else 1 end)
             * (case when b.enraged then 1.25 else 1 end)
             * (case when p.riposte then 1.5 else 1 end);
   v_rip := p.riposte;
-  -- damage is the card's power ×10, so a strike lands in the hundreds
   if not p_skill then
-    v_d1 := round(v_pow * 10 * v_mult * (0.85 + random() * 0.3));
-    v_info := 'attack';
-  elsif v_el = 'storm' then
-    v_d1 := round(v_pow * 10 * 0.75 * v_mult * (0.85 + random() * 0.3));
-    v_d2 := round(v_pow * 10 * 0.75 * v_mult * (0.85 + random() * 0.3));
-    v_info := 'Chain Lightning';
-  elsif v_el = 'ember' then
-    v_d1 := round(v_pow * 10 * 1.6 * v_mult * (0.85 + random() * 0.3));
-    v_info := 'Inferno';
-  elsif v_el = 'void' then
-    v_d1 := round(v_pow * 10 * 1.15 * v_mult * (0.85 + random() * 0.3));
-    v_info := 'Rift';
-  elsif v_el = 'grove' then
-    v_d1 := round(v_pow * 10 * 0.7 * v_mult * (0.85 + random() * 0.3));
-    update game.wb set weak_until = now() + interval '60 seconds' where id = b.id;
-    v_info := 'Thornbind';
-  elsif v_el = 'tide' then
-    v_d1 := round(v_pow * 10 * 0.5 * v_mult * (0.85 + random() * 0.3));
-    -- wakes your exhausted cards and those of two other raiders
-    with w as (
-      select user_id from game.wb_players
-       where wb_id = b.id and (user_id = u or exists (select 1 from unnest(exh) e where e > now()))
-       order by (user_id = u) desc, random() limit 3)
-    update game.wb_players x set exh = array[null, null, null]::timestamptz[] from w
-     where x.wb_id = b.id and x.user_id = w.user_id and exists (select 1 from unnest(x.exh) e where e > now());
-    get diagnostics v_woke = row_count;
-    v_info := 'Mending Wave';
-  else -- stone
-    v_d1 := round(v_pow * 10 * 0.5 * v_mult * (0.85 + random() * 0.3));
-    update game.wb set ward = true where id = b.id;
-    v_info := 'Bulwark';
-  end if;
-  -- Zenith Mythics cast their skill under its own name
-  if p_skill and coalesce((c ->> 'my')::boolean, false) then
-    v_info := case v_el when 'ember' then 'Supernova' when 'tide' then 'Wellspring' when 'grove' then 'Overgrowth'
-                        when 'storm' then 'Skyfall' when 'stone' then 'Bastion' else 'Event Horizon' end;
+    if p.atk_at is not null and p.atk_at > now() then
+      raise exception 'Your attack recharges in % seconds.', ceil(extract(epoch from p.atk_at - now()))::int;
+    end if;
+    -- damage is each card's power ×10, added together
+    for v_i in 0 .. 2 loop
+      if p.exh[v_i + 1] is not null and p.exh[v_i + 1] > now() then continue; end if;
+      c := p.squad -> v_i;
+      v_a := case when game.hits(c ->> 'el', c ->> 'el2', b.el, null) then 1.5
+                  when game.hits(b.el, null, c ->> 'el', c ->> 'el2') then 0.75 else 1 end;
+      v_d := round((c ->> 'pow')::int * 10 * v_a * (case when v_arm then 0.5 else 1 end) * v_base * (0.85 + random() * 0.3));
+      v_d1 := v_d1 + v_d;
+      v_cnt := v_cnt + 1;
+      if v_a > v_adv or v_cnt = 1 then v_adv := v_a; end if;
+      -- a phase shield takes 2x from the element the boss is weak to, 1/4 from anything else
+      if b.shield > 0 then
+        if game.hits(c ->> 'el', c ->> 'el2', b.el, null) then v_weak := true; v_shraw := v_shraw + v_d * 2;
+        else v_shraw := v_shraw + v_d * 0.25; end if;
+      end if;
+      if v_best < 0 or v_d > v_pow then v_best := v_i; v_pow := v_d; end if;
+    end loop;
+    if v_cnt = 0 then raise exception 'All your cards are stunned.'; end if;
+    v_slot := v_best;
+    c := p.squad -> v_slot;
+    v_el := c ->> 'el';
+    v_info := 'squad';
+  else
+    if p_slot is null or p_slot < 0 or p_slot > 2 then raise exception 'Pick one of your 3 cards.'; end if;
+    if p.exh[p_slot + 1] is not null and p.exh[p_slot + 1] > now() then raise exception 'That card is exhausted.'; end if;
+    if p.sk_at[p_slot + 1] is not null and p.sk_at[p_slot + 1] > now() then raise exception 'That skill is not ready yet.'; end if;
+    v_slot := p_slot;
+    c := p.squad -> p_slot;
+    v_el := c ->> 'el';
+    v_pow := (c ->> 'pow')::int;
+    if game.hits(v_el, c ->> 'el2', b.el, null) then v_adv := 1.5;
+    elsif game.hits(b.el, null, v_el, c ->> 'el2') then v_adv := 0.75; end if;
+    v_arm := v_arm and v_el <> 'void';
+    v_mult := v_adv * (case when v_arm then 0.5 else 1 end) * v_base
+              -- a Zenith Mythic's skill is 50% stronger
+              * (case when coalesce((c ->> 'my')::boolean, false) then 1.5 else 1 end);
+    if v_el = 'storm' then
+      v_d1 := round(v_pow * 10 * 0.75 * v_mult * (0.85 + random() * 0.3));
+      v_d2 := round(v_pow * 10 * 0.75 * v_mult * (0.85 + random() * 0.3));
+      v_info := 'Chain Lightning';
+    elsif v_el = 'ember' then
+      v_d1 := round(v_pow * 10 * 1.6 * v_mult * (0.85 + random() * 0.3));
+      v_info := 'Inferno';
+    elsif v_el = 'void' then
+      v_d1 := round(v_pow * 10 * 1.15 * v_mult * (0.85 + random() * 0.3));
+      v_info := 'Rift';
+    elsif v_el = 'grove' then
+      v_d1 := round(v_pow * 10 * 0.7 * v_mult * (0.85 + random() * 0.3));
+      update game.wb set weak_until = now() + interval '60 seconds' where id = b.id;
+      v_info := 'Thornbind';
+    elsif v_el = 'tide' then
+      v_d1 := round(v_pow * 10 * 0.5 * v_mult * (0.85 + random() * 0.3));
+      -- wakes your exhausted cards and those of two other raiders
+      with w as (
+        select user_id from game.wb_players
+         where wb_id = b.id and (user_id = u or exists (select 1 from unnest(exh) e where e > now()))
+         order by (user_id = u) desc, random() limit 3)
+      update game.wb_players x set exh = array[null, null, null]::timestamptz[] from w
+       where x.wb_id = b.id and x.user_id = w.user_id and exists (select 1 from unnest(x.exh) e where e > now());
+      get diagnostics v_woke = row_count;
+      v_info := 'Mending Wave';
+    else -- stone
+      v_d1 := round(v_pow * 10 * 0.5 * v_mult * (0.85 + random() * 0.3));
+      update game.wb set ward = true where id = b.id;
+      v_info := 'Bulwark';
+    end if;
+    -- Zenith Mythics cast their skill under its own name
+    if coalesce((c ->> 'my')::boolean, false) then
+      v_info := case v_el when 'ember' then 'Supernova' when 'tide' then 'Wellspring' when 'grove' then 'Overgrowth'
+                          when 'storm' then 'Skyfall' when 'stone' then 'Bastion' else 'Event Horizon' end;
+    end if;
+    if b.shield > 0 then
+      -- Void's Rift cracks a shield as if it were the weak element
+      v_weak := game.hits(v_el, c ->> 'el2', b.el, null) or v_el = 'void';
+      v_shraw := (v_d1 + v_d2) * case when v_weak then 2 else 0.25 end;
+    end if;
   end if;
   v_total := v_d1 + v_d2;
   if b.shield > 0 then
-    -- a phase shield: the element the boss is weak to cracks it at 2x (and so does Void's Rift), anything else at 1/4.
-    -- Shield damage counts as the raider's damage, but the health bar waits until the shield is gone.
-    v_weak := game.hits(v_el, c ->> 'el2', b.el, null) or (p_skill and v_el = 'void');
-    v_sh := greatest(1, least(b.shield, round(v_total * case when v_weak then 2 else 0.25 end)::int));
+    -- shield damage counts as the raider's damage, but the health bar waits until the shield is gone
+    v_sh := greatest(1, least(b.shield, round(v_shraw)::int));
     update game.wb set shield = shield - v_sh where id = b.id returning * into b;
     if b.shield = 0 then
       v_shatter := true;
@@ -3330,9 +3363,8 @@ begin
     end if;
   end if;
   update game.wb_players set dmg = dmg + v_total, strikes = strikes + 1, last_at = now(),
-         charges = v_n - 1,
-         charge_at = case when v_n >= 3 then now() else charge_at + make_interval(secs => 20 * (v_n - charges)) end,
-         sk_at[p_slot + 1] = case when p_skill then now() + interval '60 seconds' else sk_at[p_slot + 1] end,
+         atk_at = case when p_skill then atk_at else now() + interval '10 seconds' end,
+         sk_at[v_slot + 1] = case when p_skill then now() + interval '20 seconds' else sk_at[v_slot + 1] end,
          riposte = false
    where wb_id = b.id and user_id = u;
   insert into game.wb_feed (wb_id, user_id, name, card_id, el, kind, dmg, info)
@@ -3342,9 +3374,10 @@ begin
     insert into game.wb_feed (wb_id, user_id, name, kind, info) values (b.id, u, v_name, 'won', 'lands the final blow!');
     perform game.wb_finish(b.id);
   end if;
-  v_hit := jsonb_build_object('slot', p_slot, 'skill', p_skill, 'el', v_el, 'd1', v_d1, 'd2', v_d2, 'adv', v_adv,
+  v_hit := jsonb_build_object('slot', v_slot, 'skill', p_skill, 'el', v_el, 'd1', v_d1, 'd2', v_d2, 'adv', v_adv,
                               'armor', v_arm, 'woke', v_woke, 'phase', v_ph > b.phase and b.hp > 0, 'won', b.hp = 0,
-                              'shield', v_sh > 0, 'weakHit', v_weak, 'shatter', v_shatter, 'enrage', v_enr, 'riposte', v_rip);
+                              'shield', v_sh > 0, 'weakHit', v_weak, 'shatter', v_shatter, 'enrage', v_enr, 'riposte', v_rip,
+                              'squad', not p_skill, 'cards', v_cnt);
   return game.wb_view(u) || jsonb_build_object('hit', v_hit);
 end $$;
 

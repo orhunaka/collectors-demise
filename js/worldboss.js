@@ -221,16 +221,21 @@ function wbSquadHTML(v) {
         adv = hits(card, v.boss.el) ? 'strong' : hits(v.boss.el, card) ? 'weak' : '';
       return `<div class="arf wbcard ${ex ? 'out' : ''}" data-seat="${i}"><div class="arcard">${cardHTML(card, c.g)}${ex ? `<div class="wbexh">Exhausted<b data-until="${me.exh[i]}">${wbClock(wbLeft(me.exh[i]))}</b></div>` : ''}</div>
         <small class="mute">⚔ ${fmt(c.pow * 10)}${adv === 'strong' ? ' · <b class="good">1.5× vs boss</b>' : adv === 'weak' ? ' · <b class="bad">0.75× vs boss</b>' : ''}${v.boss.shield > 0 ? (hits(card, v.boss.el) ? ' · <b class="good">💥 2× vs shield</b>' : ' · <b class="bad">¼ vs shield</b>') : ''}</small>
-        <div class="wbbtns"><button data-a="wbhit" data-v="${i}" ${ex || !me.charges ? 'disabled' : ''}>⚔ Strike</button>
-        <button class="arskbtn" style="--c1:${EL[c.el].c1};--c2:${EL[c.el].c2}" data-a="wbsk" data-v="${i}" ${ex || sk || !me.charges ? 'disabled' : ''} title="${esc(WB_SK[c.el])}${isMyth(card) ? ' Mythic: 50% stronger.' : ''}">✦ ${isMyth(card) ? MYTH_SK[c.el] : AR_SK[c.el][0]}${sk ? ` <b data-until="${me.sk[i]}">${wbLeft(me.sk[i])}s</b>` : ''}</button></div></div>`;
+        <div class="wbbtns"><button class="arskbtn" style="--c1:${EL[c.el].c1};--c2:${EL[c.el].c2}" data-a="wbsk" data-v="${i}" ${ex || sk ? 'disabled' : ''} ${sk && !ex ? `data-ready="${me.sk[i]}"` : ''} title="${esc(WB_SK[c.el])}${isMyth(card) ? ' Mythic: 50% stronger.' : ''}">✦ ${isMyth(card) ? MYTH_SK[c.el] : AR_SK[c.el][0]}${sk ? ` <b data-until="${me.sk[i]}">${wbLeft(me.sk[i])}s</b>` : ''}</button></div></div>`;
     })
     .join('');
   return `<div class="panel wbme"><div class="wbmehead"><div><h3>Your raid squad</h3><span class="mute">Damage <b>${fmt(me.dmg)}</b> · ${me.strikes} strike${me.strikes === 1 ? '' : 's'} · rank #${me.rank}</span>${me.riposte ? '<span class="wbrip">⚔ Riposte ready: your next strike deals 1.5×</span>' : ''}</div>
-    <div class="wbcharges" id="wbcharges">${wbChargesHTML(me)}</div></div>
+    <div class="wbcharges" id="wbcharges">${wbAtkHTML(v)}</div></div>
     <div class="wbsquad" id="wbsquad">${cards}</div></div>`;
 }
-const wbChargesHTML = me =>
-  `<span class="mute">Strikes</span>${[0, 1, 2].map(i => `<i class="${i < me.charges ? 'on' : ''}"></i>`).join('')}${me.next ? `<small class="mute">+1 in <b data-until="${me.next}">${wbLeft(me.next)}s</b></small>` : '<small class="mute">full</small>'}`;
+// The squad attack: every card that isn't stunned hits together, then it recharges for 10 seconds
+function wbAtkHTML(v) {
+  const me = v.me,
+    n = wbNow(),
+    up = me.squad.filter((c, i) => !(me.exh[i] && me.exh[i] > n)),
+    wait = me.atk && me.atk > n;
+  return `<button class="gold wbatk" data-a="wbhit" data-v="0" ${!up.length || wait ? 'disabled' : ''} ${wait && up.length ? `data-ready="${me.atk}"` : ''}>⚔ Attack <small>${up.length ? `⚔ ${fmt(up.reduce((s, c) => s + c.pow * 10, 0))}` : 'All stunned'}</small>${wait ? ` <b data-until="${me.atk}">${wbLeft(me.atk)}s</b>` : ''}</button>`;
+}
 function wbJoinHTML() {
   const pool = arPool();
   WB.pick = WB.pick.filter(id => pool.some(x => x.id === id));
@@ -255,7 +260,7 @@ function wbFeedHTML(v) {
     .map(f => {
       const t = new Date(f.at).toTimeString().slice(0, 5);
       if (f.kind === 'hit' || f.kind === 'skill')
-        return `<li class="${f.me ? 'me' : ''}"><span class="mute">${t}</span> <b>${esc(f.me ? 'You' : f.name)}</b>'s <b style="color:${EL[f.el].c1}">${esc(CARDS[f.card - 1].name)}</b> ${f.kind === 'skill' ? `casts <b style="color:${EL[f.el].c1}">${esc(f.info)}</b>` : 'strikes'} for <b class="dm">${fmt(f.dmg)}</b></li>`;
+        return `<li class="${f.me ? 'me' : ''}"><span class="mute">${t}</span> <b>${esc(f.me ? 'You' : f.name)}</b>'s <b style="color:${EL[f.el].c1}">${esc(CARDS[f.card - 1].name)}</b> ${f.kind === 'skill' ? `casts <b style="color:${EL[f.el].c1}">${esc(f.info)}</b>` : f.info === 'squad' ? 'leads a squad attack' : 'strikes'} for <b class="dm">${fmt(f.dmg)}</b></li>`;
       if (f.kind === 'won')
         return `<li class="big"><span class="mute">${t}</span> 🏆 <b>${esc(f.name)}</b> ${esc(f.info)}</li>`;
       return `<li class="ev ${f.kind}"><span class="mute">${t}</span> ${esc(f.info)}</li>`;
@@ -279,7 +284,7 @@ function wbWaitHTML(v) {
     <ul class="wbhow">
       <li><b>One boss, everyone together.</b> All collectors share one giant health bar, and it grows with every raider who joins. Slay it within the hour.</li>
       <li><b>Bring 3 cards,</b> any you like. The element that beats the boss deals 1.5× damage, and the boss changes element at 75%, 50% and 25%.</li>
-      <li><b>3 strike charges,</b> one back every 20 seconds, so stay the whole hour. Element skills help the whole raid.</li>
+      <li><b>Attack with your whole squad:</b> all 3 cards hit together, then the attack recharges in 10 seconds. Each card's element skill recharges in 20 seconds and helps the whole raid.</li>
       <li><b>The boss strikes back.</b> When it winds up an attack, tap Brace before it lands: you take nothing and your next strike is a 1.5× Riposte. Too slow, and a card is stunned.</li>
       <li><b>Shields and rage.</b> At 75%, 50% and 25% it changes element and raises a shield that only its weak element breaks quickly; shatter it for 15 seconds of +50% damage. Below 10% it becomes enraged.</li>
       <li><b>Rewards by damage:</b> coins and Elite packs from your chest, the Boss Slayer and Final Blow badges, and the Raider's Crest profile frame for the top 10.</li>
@@ -331,6 +336,12 @@ setInterval(() => {
   $$('[data-until]').forEach(el => {
     const s = wbLeft(+el.dataset.until);
     el.textContent = el.closest('.wbclock, .wbexh, .wbclockbig') ? wbClock(s) : `${s}s`;
+  });
+  $$('button[data-ready]').forEach(b => {
+    if (wbLeft(+b.dataset.ready) > 0) return;
+    b.disabled = false;
+    b.removeAttribute('data-ready');
+    b.querySelector('[data-until]')?.remove();
   });
   wbAtkTick();
 }, 250);
