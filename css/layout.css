@@ -459,13 +459,23 @@ header .who b {
   color: var(--txt, #fff);
   box-shadow: inset 0 0 0 1px var(--line);
 }
+/* on the start screen: a small switch lined up with the rest of the form */
+#slang {
+  margin: 18px 0 14px;
+}
 #slang .langsw {
   display: inline-flex;
-  margin: 14px auto 0;
-  min-width: 220px;
+  margin: 0;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 99px;
 }
-#slang {
-  text-align: center;
+#slang .langsw button {
+  flex: none;
+  min-height: 32px;
+  padding: 4px 16px;
+  border-radius: 99px;
+  font-size: 13px;
 }
 .lnk {
   min-height: 0;

@@ -3133,6 +3133,10 @@ button.danger {
 .crpack .gold {
   margin-top: 4px;
 }
+/* room between the Creator's Pack and the line under it */
+.crpack {
+  margin-bottom: 18px;
+}
 .crdrop {
   text-align: center;
   display: grid;
@@ -3752,4 +3756,29 @@ button.danger {
 }
 .pctl .pqty {
   margin: 0;
+}
+
+/* The Creators Binder: its own colours, the creator cards' pink, gold and cyan */
+.tabs .crtab {
+  border-color: #ffd24a66;
+  color: #ffd9e8;
+  background: linear-gradient(135deg, #ff5c9333, #a24bd633 50%, #1d7fa833);
+}
+.tabs .crtab.on {
+  color: #1a1230;
+  background: linear-gradient(135deg, #ff8fb5, #ffd24a 50%, #7fe3ff);
+  border-color: transparent;
+}
+.crbinder {
+  border-color: #ffd24a55;
+  background:
+    radial-gradient(600px 220px at 0% 0%, #ff5c9322, transparent 70%),
+    radial-gradient(600px 260px at 100% 100%, #1d7fa830, transparent 70%),
+    linear-gradient(160deg, #2a1648, #1b1230);
+}
+.crbinder .crgrid {
+  margin-top: 8px;
+}
+.crbn {
+  margin: 0 0 6px;
 }

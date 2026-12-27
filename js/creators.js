@@ -34,7 +34,11 @@ async function loadCreators() {
     CR.err = authErrText(e);
   }
   CR.loading = false;
-  if (view === 'create' && (CR.err || JSON.stringify(CR.data) !== had)) render(had ? false : 'data');
+  if (
+    (view === 'create' || (view === 'col' && F.set === 'cr')) &&
+    (CR.err || JSON.stringify(CR.data) !== had)
+  )
+    render(had ? false : 'data');
 }
 async function crAct(fn, args, done) {
   const res = await act(fn, args);
@@ -214,8 +218,9 @@ function vCreate() {
     : d.sunday
       ? ''
       : `<div class="panel lock" style="padding:24px"><p class="mute">No designs yet this week. ${mine ? '' : 'Be the first!'}</p></div>`;
+  // your creator cards live in the Binder now (the Creators Binder)
   const owned = d.owned.length
-    ? `<h3 class="frh">Your creator cards</h3><div class="crgrid">${d.owned.map((x, i) => designHTML(x, i, { static: true })).join('')}</div>`
+    ? `<p class="mute crown">${tf(d.owned.length === 1 ? 'You own {#} creator card.' : 'You own {#} creator cards.', d.owned.length)} <button class="lnk" data-a="crbinder">See them in your Binder</button></p>`
     : '';
   const hall = d.hall.length
     ? `<h3 class="frh">Hall of fame</h3><div class="crgrid crhall">${d.hall.map((x, i) => designHTML(x, i, { static: true }).replace('<div class="crby">', `<div class="crweek">Week of ${new Date(x.week).toLocaleDateString(LOCALE())}</div><div class="crby">`)).join('')}</div>`

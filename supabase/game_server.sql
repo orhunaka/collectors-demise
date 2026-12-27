@@ -726,6 +726,10 @@ create table if not exists game.dungeon (
   info jsonb, loot jsonb not null default '{}', kills int not null default 0,
   boss jsonb not null, out text, created_at timestamptz not null default now());
 alter table game.dungeon enable row level security;
+-- The squad attack and element skills: a turn counter, when each card's skill is ready again, and Bulwark's block
+alter table game.dungeon add column if not exists turn int not null default 0;
+alter table game.dungeon add column if not exists sk jsonb not null default '{}';
+alter table game.dungeon add column if not exists bulwark boolean not null default false;
 
 -- Weeks start on Monday (UTC); the boss and its rule change every week
 create or replace function game.dg_week() returns int language sql stable set search_path = '' as $$
@@ -786,7 +790,7 @@ end $$;
 create or replace function game.dg_json(d game.dungeon) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('tier', d.tier, 'floor', d.floor, 'phase', d.phase, 'map', d.map, 'party', d.party,
     'foes', d.foes, 'buff', d.buff, 'ebuf', d.ebuf, 'info', d.info, 'loot', d.loot, 'kills', d.kills,
-    'boss', d.boss, 'out', d.out) $$;
+    'boss', d.boss, 'out', d.out, 'turn', d.turn, 'sk', d.sk, 'bulwark', d.bulwark) $$;
 create or replace function game.dg_state(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('keys', p.dg_keys, 'free', game.dg_free_ok(u), 'tier', p.dg_tier, 'best', p.dg_best,
     'boss', game.dg_boss(), 'week', game.dg_week(),
@@ -2387,6 +2391,178 @@ begin
     update game.dungeon set party = d.party, foes = d.foes, kills = d.kills where user_id = u;
   end if;
   return jsonb_build_object('state', game.state(u), 'clash', v_clash);
+end $$;
+
+-- A turn in a Dungeon fight. p_skill null: the squad attack, where every living card clashes with the first
+-- monster together: the squad's power is the average of its cards (rarity, grade, element, blessings, the week's
+-- element), and each side rolls one d20. Losing the clash hurts one random living card.
+-- p_skill = a card's slot: that card casts its element skill instead (no clash, no hit back); usable again after 2 turns.
+create or replace function public.cd_dg_act(p_skill int default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; d game.dungeon; c jsonb; f jsonb; v_cel text; v_fel text;
+  v_n int := 0; v_sum int := 0; v_fsum int := 0; v_advs int := 0; v_fadvs int := 0; v_bfs int := 0; v_wks int := 0;
+  v_base int; v_adv int; v_bf int; v_wk int := 0; v_sg int; v_pp int; v_fsg int; v_fp int; v_d int; v_i int;
+  v_df int := 0; v_dc int := 0; v_ward boolean := false; v_thorn boolean := false; v_kill boolean := false; v_rw jsonb; v_clash jsonb;
+  v_info jsonb; v_crit text; v_hit int; v_alive int[]; v_sk text; v_wkany boolean := false; v_blk boolean := false; v_heal int := 0;
+  v_f2 jsonb; v_kills int := 0;
+begin
+  pl := game.lock_player(u);
+  d := game.dg_lock(u, 'fight');
+  f := d.foes -> 0;
+  v_fel := f ->> 'el';
+  v_alive := array(select (i - 1)::int from jsonb_array_elements(d.party) with ordinality t(x, i) where (x ->> 'hp')::int > 0);
+  if p_skill is null then
+    for v_i in select unnest(v_alive) loop
+      c := d.party -> v_i;
+      v_cel := game.dg_el(c);
+      -- the boss's Ward: cards of the warded element add nothing
+      if (f ->> 'rule') = 'ward' and game.hits(v_cel, game.dg_el2(c), v_fel, null) then v_ward := true; continue; end if;
+      v_base := game.dg_cpow(c);
+      v_adv := case when game.hits(v_cel, game.dg_el2(c), v_fel, null) then 8 else 0 end;
+      v_wk := case when game.week_el() in (v_cel, game.dg_el2(c)) then 3 else 0 end;
+      if v_wk > 0 then v_wkany := true; end if;
+      v_bf := d.buff + coalesce((d.ebuf ->> v_cel)::int, 0) + v_wk;
+      v_n := v_n + 1; v_sum := v_sum + v_base; v_advs := v_advs + v_adv; v_bfs := v_bfs + v_bf; v_wks := v_wks + v_wk;
+      v_fadvs := v_fadvs + case when game.hits(v_fel, null, v_cel, game.dg_el2(c)) then 8 else 0 end;
+    end loop;
+    if v_n = 0 then
+      -- every living card is warded off: the monster just hits
+      v_base := 0; v_adv := 0; v_bf := 0; v_wk := 0;
+      v_fadvs := 0; v_n := 1;
+    else
+      v_base := round(v_sum::numeric / v_n); v_adv := round(v_advs::numeric / v_n);
+      v_bf := round(v_bfs::numeric / v_n); v_wk := round(v_wks::numeric / v_n);
+    end if;
+    v_sg := 1 + floor(random() * 20)::int;
+    v_pp := v_base + v_adv + v_bf + v_sg;
+    v_fsg := 1 + floor(random() * 20)::int;
+    v_fp := (f ->> 'p')::int + round(v_fadvs::numeric / v_n)::int + v_fsg;
+    v_d := v_pp - v_fp;
+    if v_d > 0 then v_df := case when v_d >= 15 then 2 else 1 end;
+    elsif v_d < 0 then v_dc := case when v_d <= -15 then 2 else 1 end;
+    else v_df := 1; v_dc := 1; end if;
+    if v_sg = 20 and v_fsg <> 20 then v_crit := 'crit'; v_df := 2; v_dc := 0;
+    elsif v_fsg = 20 and v_sg <> 20 then v_crit := 'fcrit'; v_df := 0; v_dc := 2;
+    elsif v_sg = 1 and v_fsg <> 1 then v_crit := 'fumble'; v_df := 0; v_dc := greatest(v_dc, 1);
+    elsif v_fsg = 1 and v_sg <> 1 then v_crit := 'ffumble'; v_dc := 0; v_df := greatest(v_df, 1);
+    end if;
+    if v_sum = 0 then v_df := 0; end if;
+    if (f ->> 'rule') = 'thorns' and v_d > 0 and v_d < 6 and v_crit is null then v_dc := v_dc + 1; v_thorn := true; end if;
+    -- Bulwark blocks the monster's next hit
+    if v_dc > 0 and d.bulwark then v_dc := 0; v_blk := true; d.bulwark := false; end if;
+    v_hit := v_alive[1 + floor(random() * array_length(v_alive, 1))::int];
+    if v_dc > 0 then
+      d.party := jsonb_set(d.party, array[v_hit::text, 'hp'], to_jsonb(greatest(0, (d.party -> v_hit ->> 'hp')::int - v_dc)));
+    end if;
+    f := f || jsonb_build_object('hp', greatest(0, (f ->> 'hp')::int - v_df));
+    if (f ->> 'rule') = 'rage' then f := f || jsonb_build_object('p', (f ->> 'p')::int + 1); end if;
+    v_clash := jsonb_build_object('squad', true, 'n', array_length(v_alive, 1), 'slot', v_hit, 'base', v_base, 'adv', v_adv, 'bf', v_bf,
+      'sg', v_sg, 'pp', v_pp, 'fbase', (d.foes -> 0 ->> 'p')::int, 'fadv', round(v_fadvs::numeric / v_n)::int, 'fsg', v_fsg,
+      'fp', v_fp, 'df', v_df, 'dc', v_dc, 'ward', v_ward, 'thorn', v_thorn, 'crit', v_crit, 'wk', v_wk, 'blk', v_blk);
+  else
+    if p_skill < 0 or p_skill >= jsonb_array_length(d.party) then raise exception 'Pick a card from your party.'; end if;
+    c := d.party -> p_skill;
+    if (c ->> 'hp')::int <= 0 then raise exception 'That card has fallen.'; end if;
+    if coalesce((d.sk ->> p_skill::text)::int, 0) > d.turn then raise exception 'That skill is not ready yet.'; end if;
+    v_cel := game.dg_el(c);
+    v_wk := case when game.week_el() in (v_cel, game.dg_el2(c)) then 3 else 0 end;
+    if v_wk > 0 then v_wkany := true; end if;
+    v_sk := case v_cel when 'ember' then 'Inferno' when 'tide' then 'Mending Wave' when 'grove' then 'Thornbind'
+                       when 'storm' then 'Chain Lightning' when 'stone' then 'Bulwark' else 'Rift' end;
+    if v_cel = 'ember' then
+      -- a burst of fire: 1 damage, 2 if Ember beats the monster (a Ward still holds)
+      if not (coalesce(f ->> 'rule', '') = 'ward' and game.hits(v_cel, game.dg_el2(c), v_fel, null)) then
+        v_df := case when game.hits(v_cel, game.dg_el2(c), v_fel, null) then 2 else 1 end;
+      end if;
+    elsif v_cel = 'void' then
+      v_df := 1; -- Rift: ignores the Ward
+    elsif v_cel = 'storm' then
+      -- Chain Lightning: 1 damage to the first two monsters
+      v_df := 1;
+      if jsonb_array_length(d.foes) > 1 then
+        v_f2 := d.foes -> 1;
+        v_f2 := v_f2 || jsonb_build_object('hp', greatest(0, (v_f2 ->> 'hp')::int - 1));
+        if (v_f2 ->> 'hp')::int <= 0 then
+          d.foes := d.foes - 1; d.kills := d.kills + 1; v_kills := v_kills + 1;
+        else d.foes := jsonb_set(d.foes, '{1}', v_f2); end if;
+      end if;
+    elsif v_cel = 'grove' then
+      -- Thornbind: the monster loses 4 power for the rest of the fight
+      f := f || jsonb_build_object('p', greatest(1, (f ->> 'p')::int - 4));
+    elsif v_cel = 'tide' then
+      -- Mending Wave: every living card heals 1 HP
+      select jsonb_agg(case when (x ->> 'hp')::int > 0 then x || jsonb_build_object('hp', least((x ->> 'mx')::int, (x ->> 'hp')::int + 1)) else x end
+                       order by i) into d.party from jsonb_array_elements(d.party) with ordinality t(x, i);
+      v_heal := 1;
+    else
+      d.bulwark := true; -- Bulwark: blocks the monster's next hit
+    end if;
+    f := f || jsonb_build_object('hp', greatest(0, (f ->> 'hp')::int - v_df));
+    d.sk := d.sk || jsonb_build_object(p_skill::text, d.turn + 3);
+    v_clash := jsonb_build_object('skill', v_sk, 'el', v_cel, 'slot', p_skill, 'df', v_df, 'dc', 0, 'heal', v_heal,
+                                  'kills2', v_kills, 'wk', v_wk);
+  end if;
+  d.turn := d.turn + 1;
+  if v_kills > 0 then
+    perform game.stat_add(u, 'dgk', v_kills);
+    for v_i in 1 .. v_kills loop perform game.qev(u, 'dg', '{}'); end loop;
+    if v_wkany then
+      insert into game.week_kills (week, user_id, n) values (game.week_idx(), u, v_kills)
+      on conflict (week, user_id) do update set n = game.week_kills.n + v_kills, at = now();
+    end if;
+  end if;
+  if (f ->> 'hp')::int <= 0 then
+    d.foes := d.foes - 0; d.kills := d.kills + 1; v_kill := true;
+    perform game.stat_add(u, 'dgk', 1);
+    -- the weekly challenge counts monsters defeated with a card of the week's element in the fight
+    if v_wkany then
+      insert into game.week_kills (week, user_id, n) values (game.week_idx(), u, 1)
+      on conflict (week, user_id) do update set n = game.week_kills.n + 1, at = now();
+    end if;
+    perform game.qev(u, 'dg', '{}');
+  else
+    d.foes := jsonb_set(d.foes, '{0}', f);
+  end if;
+  v_clash := v_clash || jsonb_build_object('kill', v_kill);
+  update game.dungeon set turn = d.turn, sk = d.sk, bulwark = d.bulwark where user_id = u;
+  if jsonb_array_length(d.foes) = 0 then
+    if d.floor = 10 then
+      v_rw := case d.tier when 0 then '{"c":500,"premium":1}'::jsonb when 1 then '{"c":1200,"elite":1}'::jsonb
+                else jsonb_build_object('c', 3000 + 500 * (d.tier - 2), 'elite', 2) end;
+      perform game.give(u, v_rw);
+      update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, loot = game.dg_sum(loot, v_rw),
+             phase = 'end', out = 'clear', info = d.info || jsonb_build_object('rw', v_rw) where user_id = u;
+      update game.players set dg_tier = greatest(dg_tier, d.tier + 1), dg_best = greatest(dg_best, d.tier * 10 + 10)
+       where user_id = u;
+      perform game.stat_add(u, 'dgc', 1);
+      perform game.stat_add(u, 'dgc' || least(d.tier, 2), 1);
+    else
+      v_rw := jsonb_build_object('c', round((15 + 6 * d.floor) * game.dg_mult(d.tier))::int);
+      if d.info ? 'trw' then v_rw := game.dg_sum(v_rw, d.info -> 'trw'); end if;
+      perform game.give(u, v_rw);
+      update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, loot = game.dg_sum(loot, v_rw),
+             phase = 'rest', info = d.info || jsonb_build_object('rw', v_rw) where user_id = u;
+      if d.info ->> 'after' = 's' then
+        v_info := game.dg_shrine(u) || jsonb_build_object('rw', v_rw, 'guarded', true);
+        update game.dungeon set info = v_info where user_id = u;
+      elsif d.info ->> 'after' = 'e' then
+        update game.dungeon set phase = 'event', info = game.dg_event_pick(d) || jsonb_build_object('grw', v_rw) where user_id = u;
+      end if;
+      if d.info ->> 'after' is distinct from 'e' then perform game.dg_depth(u, d); end if;
+    end if;
+  elsif game.dg_alive(d.party) = 0 then
+    update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, phase = 'end', out = 'fall' where user_id = u;
+    perform game.stat_add(u, 'dgf', 1);
+  else
+    update game.dungeon set party = d.party, foes = d.foes, kills = d.kills where user_id = u;
+  end if;
+  return jsonb_build_object('state', game.state(u), 'clash', v_clash);
+end $$;
+revoke all on function public.cd_dg_act(int) from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_dg_act(int) from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_dg_act(int) to authenticated; end if;
 end $$;
 
 -- Leave the Dungeon. Leaving a run that is still going counts as falling; your loot is kept either way.

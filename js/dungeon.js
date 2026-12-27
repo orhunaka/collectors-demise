@@ -131,6 +131,58 @@ function hurt(p, strong, n) {
   const i = strong ? live.reduce((a, b) => (dgPow(p[b]) > dgPow(p[a]) ? b : a)) : pick(live);
   p[i].hp = Math.max(0, p[i].hp - n);
 }
+// After a turn: a cleared floor pays out, a fallen party ends the run (offline; the server does the same)
+function dgAfterLocal(r) {
+  if (!r.foes.length) {
+    if (r.floor === 10) {
+      const rw =
+        r.tier === 0
+          ? { c: 500, premium: 1 }
+          : r.tier === 1
+            ? { c: 1200, elite: 1 }
+            : { c: 3000 + 500 * (r.tier - 2), elite: 2 };
+      give(rw);
+      addLoot(r, rw);
+      Object.assign(r, { phase: 'end', out: 'clear', info: { ...r.info, rw } });
+      S.dgo.tier = Math.max(S.dgo.tier, r.tier + 1);
+      S.dgo.best = Math.max(S.dgo.best, r.tier * 10 + 10);
+      dgStat('dgc');
+      dgStat('dgc' + Math.min(r.tier, 2));
+    } else {
+      const rw = { c: Math.round((15 + 6 * r.floor) * dgMult(r.tier)) };
+      const t = r.info && r.info.trw;
+      if (t) for (const k in t) rw[k] = (rw[k] || 0) + t[k];
+      give(rw);
+      addLoot(r, rw);
+      const after = r.info && r.info.after;
+      // a guarded shrine blesses you now; a guarded event begins now
+      if (after === 's') Object.assign(r, { phase: 'rest', info: { ...dgShrine(r), rw, guarded: true } });
+      else if (after === 'e') Object.assign(r, { phase: 'event', info: { ...dgEventPick(r), grw: rw } });
+      else Object.assign(r, { phase: 'rest', info: { ...r.info, rw } });
+      if (after !== 'e') dgDepthLocal(r);
+    }
+  } else if (!alive(r.party)) {
+    Object.assign(r, { phase: 'end', out: 'fall' });
+    dgStat('dgf');
+  }
+}
+// the element skills in a Dungeon fight (usable again after 2 turns)
+const DG_SK = {
+  ember: 'Inferno',
+  tide: 'Mending Wave',
+  grove: 'Thornbind',
+  storm: 'Chain Lightning',
+  stone: 'Bulwark',
+  void: 'Rift',
+};
+const DG_SKD = {
+  ember: '1 damage, 2 if Ember beats it',
+  tide: 'Every living card heals 1 HP',
+  grove: 'The monster loses 4 power',
+  storm: '1 damage to the first two monsters',
+  stone: "Blocks the monster's next hit",
+  void: '1 damage that ignores a Ward',
+};
 const LOCAL = {
   start({ p_tier, p_cards }) {
     const o = S.dgo;
@@ -318,38 +370,145 @@ const LOCAL = {
       dgStat('dgk');
       qev('dg', {});
     }
-    if (!r.foes.length) {
-      if (r.floor === 10) {
-        const rw =
-          r.tier === 0
-            ? { c: 500, premium: 1 }
-            : r.tier === 1
-              ? { c: 1200, elite: 1 }
-              : { c: 3000 + 500 * (r.tier - 2), elite: 2 };
-        give(rw);
-        addLoot(r, rw);
-        Object.assign(r, { phase: 'end', out: 'clear', info: { ...r.info, rw } });
-        S.dgo.tier = Math.max(S.dgo.tier, r.tier + 1);
-        S.dgo.best = Math.max(S.dgo.best, r.tier * 10 + 10);
-        dgStat('dgc');
-        dgStat('dgc' + Math.min(r.tier, 2));
-      } else {
-        const rw = { c: Math.round((15 + 6 * r.floor) * dgMult(r.tier)) };
-        const t = r.info && r.info.trw;
-        if (t) for (const k in t) rw[k] = (rw[k] || 0) + t[k];
-        give(rw);
-        addLoot(r, rw);
-        const after = r.info && r.info.after;
-        // a guarded shrine blesses you now; a guarded event begins now
-        if (after === 's') Object.assign(r, { phase: 'rest', info: { ...dgShrine(r), rw, guarded: true } });
-        else if (after === 'e') Object.assign(r, { phase: 'event', info: { ...dgEventPick(r), grw: rw } });
-        else Object.assign(r, { phase: 'rest', info: { ...r.info, rw } });
-        if (after !== 'e') dgDepthLocal(r);
+    dgAfterLocal(r);
+    return { clash };
+  },
+  // v6.7.x the squad attack (every living card clashes together; power is their average) or one card's element skill
+  act({ p_skill }) {
+    const r = S.dgo.run,
+      f = r.foes[0];
+    r.turn = r.turn || 0;
+    r.sk = r.sk || {};
+    const alive = r.party.map((c, i) => (c.hp > 0 ? i : -1)).filter(i => i >= 0);
+    let clash,
+      wkAny = false,
+      extraKills = 0;
+    if (p_skill == null) {
+      let n = 0,
+        sum = 0,
+        advs = 0,
+        bfs = 0,
+        wks = 0,
+        fadvs = 0,
+        ward = false;
+      for (const i of alive) {
+        const c = r.party[i],
+          k = dgCard(c);
+        if (f.rule === 'ward' && hits(k, f.el)) {
+          ward = true;
+          continue;
+        }
+        const wk = isWeekCard(k) ? 3 : 0;
+        if (wk) wkAny = true;
+        n++;
+        sum += dgPow(c);
+        advs += hits(k, f.el) ? 8 : 0;
+        bfs += r.buff + (r.ebuf[k.el] || 0) + wk;
+        wks += wk;
+        fadvs += hits(f.el, k) ? 8 : 0;
       }
-    } else if (!alive(r.party)) {
-      Object.assign(r, { phase: 'end', out: 'fall' });
-      dgStat('dgf');
+      const m = Math.max(1, n),
+        base = Math.round(sum / m),
+        adv = Math.round(advs / m),
+        bf = Math.round(bfs / m),
+        wk = Math.round(wks / m),
+        fadv = Math.round(fadvs / m),
+        sg = ri(1, 20),
+        fsg = ri(1, 20),
+        pp = base + adv + bf + sg,
+        fp = f.p + fadv + fsg,
+        d = pp - fp;
+      let df = 0,
+        dc = 0,
+        crit = null,
+        thorn = false,
+        blk = false;
+      if (d > 0) df = d >= 15 ? 2 : 1;
+      else if (d < 0) dc = d <= -15 ? 2 : 1;
+      else df = dc = 1;
+      if (sg === 20 && fsg !== 20) [crit, df, dc] = ['crit', 2, 0];
+      else if (fsg === 20 && sg !== 20) [crit, df, dc] = ['fcrit', 0, 2];
+      else if (sg === 1 && fsg !== 1) [crit, df, dc] = ['fumble', 0, Math.max(dc, 1)];
+      else if (fsg === 1 && sg !== 1) [crit, df, dc] = ['ffumble', Math.max(df, 1), 0];
+      if (!sum) df = 0;
+      if (f.rule === 'thorns' && d > 0 && d < 6 && !crit) {
+        dc++;
+        thorn = true;
+      }
+      if (dc > 0 && r.bulwark) {
+        dc = 0;
+        blk = true;
+        r.bulwark = false;
+      }
+      const hit = alive[ri(0, alive.length - 1)];
+      if (dc > 0) r.party[hit].hp = Math.max(0, r.party[hit].hp - dc);
+      f.hp = Math.max(0, f.hp - df);
+      if (f.rule === 'rage') f.p++;
+      clash = {
+        squad: true,
+        n: alive.length,
+        slot: hit,
+        base,
+        adv,
+        bf,
+        sg,
+        pp,
+        fbase: f.p - (f.rule === 'rage' ? 1 : 0),
+        fadv,
+        fsg,
+        fp,
+        df,
+        dc,
+        ward,
+        thorn,
+        crit,
+        wk,
+        blk,
+      };
+    } else {
+      const c = r.party[p_skill];
+      if (!c || c.hp <= 0) throw new Error('That card has fallen.');
+      if ((r.sk[p_skill] || 0) > r.turn) throw new Error('That skill is not ready yet.');
+      const k = dgCard(c),
+        el = k.el;
+      if (isWeekCard(k)) wkAny = true;
+      let df = 0,
+        heal = 0;
+      if (el === 'ember') df = f.rule === 'ward' && hits(k, f.el) ? 0 : hits(k, f.el) ? 2 : 1;
+      else if (el === 'void') df = 1;
+      else if (el === 'storm') {
+        df = 1;
+        const f2 = r.foes[1];
+        if (f2) {
+          f2.hp = Math.max(0, f2.hp - 1);
+          if (f2.hp <= 0) {
+            r.foes.splice(1, 1);
+            r.kills++;
+            extraKills++;
+          }
+        }
+      } else if (el === 'grove') f.p = Math.max(1, f.p - 4);
+      else if (el === 'tide') {
+        for (const x of r.party) if (x.hp > 0) x.hp = Math.min(x.mx, x.hp + 1);
+        heal = 1;
+      } else r.bulwark = true;
+      f.hp = Math.max(0, f.hp - df);
+      r.sk[p_skill] = r.turn + 3;
+      clash = { skill: DG_SK[el], el, slot: p_skill, df, dc: 0, heal, kills2: extraKills };
     }
+    r.turn++;
+    for (let i = 0; i < extraKills; i++) {
+      dgStat('dgk');
+      qev('dg', {});
+    }
+    clash.kill = f.hp <= 0;
+    if (clash.kill) {
+      r.foes.shift();
+      r.kills++;
+      dgStat('dgk');
+      qev('dg', {});
+    }
+    dgAfterLocal(r);
     return { clash };
   },
   leave() {
@@ -462,12 +621,13 @@ async function dgNext() {
   const r = DGS().run;
   if (r && r.floor === 10) flash && flash(EL[r.boss.el].c1);
 }
-async function dgAttack(slot) {
+// The squad attack (skill null) or one card's element skill
+async function dgAct(skill) {
   if (DGU.busy) return;
   DGU.busy = true;
   const r0 = DGS().run,
     foe = r0 && r0.foes[0] ? foeName(r0.foes[0]) : '';
-  const res = await dg('attack', { p_slot: +slot });
+  const res = await dg('act', { p_skill: skill == null ? null : +skill });
   DGU.busy = false;
   if (!res) return render();
   DGU.clash = { ...res.clash, foe };
@@ -598,9 +758,9 @@ function partyHTML(r, fight) {
         hit = DGU.clash && DGU.clash.slot === i;
       const pw = dgPow(x) + bf + (adv ? 8 : 0);
       const inner = `${cardHTML(c, x.g)}<small>${hpPips(x.hp, x.mx)}</small><small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">${dead ? 'Fallen' : `⚔ ${pw}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}${warded ? ' 🛡' : ''}`}</small>`;
-      return fight && !dead
-        ? `<button class="dgslot pc ${hit ? 'hit' : ''}" data-a="dgatk" data-v="${i}" ${DGU.busy ? 'disabled' : ''} aria-label="Attack with ${c.name}">${inner}</button>`
-        : `<div class="dgslot pc ${dead ? 'dead' : ''}">${inner}</div>`;
+      if (!fight || dead) return `<div class="dgslot pc ${dead ? 'dead' : ''}">${inner}</div>`;
+      const wait = Math.max(0, ((r.sk || {})[i] || 0) - (r.turn || 0));
+      return `<div class="dgslot pc ${hit ? 'hit' : ''}">${inner}<button class="arskbtn dgsk" style="--c1:${EL[c.el].c1};--c2:${EL[c.el].c2}" data-a="dgsk" data-v="${i}" ${DGU.busy || wait ? 'disabled' : ''} title="${DG_SKD[c.el]}">✦ ${DG_SK[c.el]}${wait ? ` · ${wait}` : ''}</button></div>`;
     })
     .join('')}</div>`;
 }
@@ -635,7 +795,7 @@ function runHTML(G, r) {
           `<div class="foe ${i === 0 ? 'front' : ''} ${f.boss ? 'boss' : ''}" style="--c1:${EL[f.el].c1};--c2:${EL[f.el].c2}">${foeArt(f.el, f.boss)}<b>${foeName(f)}</b><small>${EL[f.el].n} · ⚔ ${f.p}+</small>${hpPips(f.hp, f.mx)}${f.boss ? `<small class="rule">${DG_RULE[f.rule](f.el)}</small>` : ''}${i === 0 ? '<span class="fr">Next</span>' : ''}</div>`,
       )
       .join('')}</div>`;
-    body = `<div class="panel">${r.floor === 10 ? `<h3 style="margin:0 0 10px;font-size:18px">${BOSS_N[boss.el]}</h3>` : r.info && r.info.ambush ? `<h3 class="dgamb">Ambush! ${{ s: 'The shrine is guarded.', e: 'Something blocks the way.' }[r.info.after] || 'The treasure is guarded.'}</h3>` : r.map[r.floor - 1].length === 1 ? '<h3 class="dgamb guard">Guard floor: there is no way around them.</h3>' : ''}${foes}${c ? clashHTML(r, c) : `<p class="mute dghint">${tf('Tap a card in your party to attack {@}. ▲ element advantage · ▼ it has the advantage over you.', foeName(r.foes[0]))}</p>`}</div>`;
+    body = `<div class="panel">${r.floor === 10 ? `<h3 style="margin:0 0 10px;font-size:18px">${BOSS_N[boss.el]}</h3>` : r.info && r.info.ambush ? `<h3 class="dgamb">Ambush! ${{ s: 'The shrine is guarded.', e: 'Something blocks the way.' }[r.info.after] || 'The treasure is guarded.'}</h3>` : r.map[r.floor - 1].length === 1 ? '<h3 class="dgamb guard">Guard floor: there is no way around them.</h3>' : ''}${foes}${c ? clashHTML(r, c) : `<p class="mute dghint">${tf('Attack {@} with your whole party, or use a card skill below. ▲ element advantage · ▼ it has the advantage over you.', foeName(r.foes[0]))}</p>`}${squadBtn(r)}</div>`;
   } else if (r.phase === 'event') {
     const i = r.info,
       txt = {
@@ -666,18 +826,50 @@ function runHTML(G, r) {
   return `<div class="dgwrap run">${head}${body}<h3 class="frh">Your party</h3>${partyHTML(r, r.phase === 'fight')}</div>`;
 }
 
+// The Attack button: your living party's average power against the first monster
+function squadBtn(r) {
+  const f = r.foes[0],
+    live = r.party.filter(x => x.hp > 0 && !(f.rule === 'ward' && hits(dgCard(x), f.el))),
+    pw = live.length
+      ? Math.round(
+          live.reduce((s, x) => {
+            const c = dgCard(x);
+            return (
+              s + dgPow(x) + r.buff + (r.ebuf[c.el] || 0) + (hits(c, f.el) ? 8 : 0) + (isWeekCard(c) ? 3 : 0)
+            );
+          }, 0) / live.length,
+        )
+      : 0;
+  return `<div class="dgsq"><button class="gold" data-a="dgsq" ${DGU.busy ? 'disabled' : ''}>⚔ Attack <small>⚔ ${pw}+</small></button>${r.bulwark ? '<span class="mute">⬡ Bulwark: the next hit is blocked</span>' : ''}</div>`;
+}
 function clashHTML(r, c, small) {
   const x = r.party[c.slot],
     card = dgCard(x);
+  if (c.skill)
+    return `<div class="dgclash skill ${small ? 'small' : ''}"><p class="dgcres good" style="--c1:${EL[c.el].c1}">✦ <b>${c.skill}</b> · ${
+      c.kill
+        ? 'Defeated!'
+        : c.df
+          ? `Hit! −${c.df} HP`
+          : c.heal
+            ? 'Every living card heals 1 HP'
+            : c.el === 'grove'
+              ? 'The monster loses 4 power'
+              : c.el === 'stone'
+                ? "The monster's next hit is blocked"
+                : 'Warded: no damage'
+    }${c.kills2 ? ' · the second monster falls' : ''}</p></div>`;
   const res = c.kill
     ? 'Defeated!'
     : c.df && c.dc
       ? 'Both hit'
       : c.df
         ? `Hit! −${c.df} HP`
-        : c.ward
-          ? 'Warded: no damage'
-          : `${card.name} takes ${c.dc} damage`;
+        : c.blk && !c.dc
+          ? 'Bulwark blocked the hit'
+          : c.ward
+            ? 'Warded: no damage'
+            : `${card.name} takes ${c.dc} damage`;
   // the d20s: gold on a natural 20, red on a natural 1 (older clashes may still carry a 0-6 surge)
   const die = n =>
     `<span class="d20 ${n === 20 ? 'nat20' : n === 1 ? 'nat1' : ''}" title="d20 roll">🎲 ${n}</span>`;
@@ -687,7 +879,7 @@ function clashHTML(r, c, small) {
     fumble: '💥 FUMBLE! Natural 1',
     ffumble: '🍀 The monster fumbles: natural 1',
   }[c.crit];
-  return `<div class="dgclash ${small ? 'small' : ''}"><div class="side"><b>${card.name}</b><div class="pw" data-to="${c.pp}">${c.pp}</div>${die(c.sg)}<small>base ${c.base}${c.adv ? ` · element +${c.adv}` : ''}${c.bf - (c.wk || 0) ? ` · blessings +${c.bf - (c.wk || 0)}` : ''}${c.wk ? ` · ${EL[weekEl()].n} Week +${c.wk}` : ''}</small></div><span class="vs">VS</span><div class="side foeside"><b>${c.foe || 'Monster'}</b><div class="pw" data-to="${c.fp}">${c.fp}</div>${die(c.fsg)}<small>base ${c.fbase}${c.fadv ? ` · element +${c.fadv}` : ''}</small></div>${crit ? `<p class="dgcrit ${c.crit === 'crit' || c.crit === 'ffumble' ? 'good' : 'bad'}">${crit}</p>` : ''}<p class="dgcres ${c.df > 0 ? 'good' : 'bad'}">${res}${c.thorn ? ' · thorns cost 1 HP' : ''}${c.dc && c.df ? ` · your card −${c.dc} HP` : ''}</p></div>`;
+  return `<div class="dgclash ${small ? 'small' : ''}"><div class="side"><b>${c.squad ? t('Your party') : card.name}</b><div class="pw" data-to="${c.pp}">${c.pp}</div>${die(c.sg)}<small>base ${c.base}${c.adv ? ` · element +${c.adv}` : ''}${c.bf - (c.wk || 0) ? ` · blessings +${c.bf - (c.wk || 0)}` : ''}${c.wk ? ` · ${EL[weekEl()].n} Week +${c.wk}` : ''}</small></div><span class="vs">VS</span><div class="side foeside"><b>${c.foe || 'Monster'}</b><div class="pw" data-to="${c.fp}">${c.fp}</div>${die(c.fsg)}<small>base ${c.fbase}${c.fadv ? ` · element +${c.fadv}` : ''}</small></div>${crit ? `<p class="dgcrit ${c.crit === 'crit' || c.crit === 'ffumble' ? 'good' : 'bad'}">${crit}</p>` : ''}<p class="dgcres ${c.df > 0 ? 'good' : 'bad'}">${res}${c.thorn ? ' · thorns cost 1 HP' : ''}${c.dc && c.df ? (c.squad ? ` · ${card.name} −${c.dc} HP` : ` · your card −${c.dc} HP`) : ''}${c.blk && c.df ? ' · Bulwark blocked the hit' : ''}</p></div>`;
 }
 
 function restTxt(r) {

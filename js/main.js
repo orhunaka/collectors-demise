@@ -13,8 +13,13 @@ const A = {
     render(true);
     scrollTo(0, 0);
   },
+  crbinder: () => {
+    F.set = 'cr';
+    A.nav('col');
+  },
   cset: v => {
-    F.set = +v;
+    F.set = v === 'cr' ? 'cr' : +v;
+    if (F.set === 'cr' && ONLINE() && !CR.data) loadCreators();
     render(true);
   },
   pset: v => {
@@ -386,7 +391,8 @@ const A = {
   },
   dgstart: () => dgStart(),
   dggo: v => dgGo(v),
-  dgatk: v => dgAttack(v),
+  dgsq: () => dgAct(null),
+  dgsk: v => dgAct(v),
   dgev: v => dgEvent(v),
   dgnext: () => dgNext(),
   dgleave: () => dgLeave(),

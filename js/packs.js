@@ -183,10 +183,11 @@ async function openCreatorPack() {
     () => {
       if ($('#modal').classList.contains('hide')) return;
       if (res.creator) {
-        // the 1%: a creator card
+        // the lucky draw: a creator card (the Creators Binder reloads its list)
+        CR.data = null;
         sfx.chime(5);
         $('#mbox').innerHTML =
-          `<button class="x" data-a="close" aria-label="Close">✕</button><div class="crdrop"><h2>Creator card!</h2><div class="crgrid">${designHTML(res.creator, 0, { static: true })}</div><p class="mute">Added to Your creator cards on the Creator's Dashboard.</p><button class="pri" data-a="close">Done</button></div>`;
+          `<button class="x" data-a="close" aria-label="Close">✕</button><div class="crdrop"><h2>Creator card!</h2><div class="crgrid">${designHTML(res.creator, 0, { static: true })}</div><p class="mute">Added to your Creators Binder.</p><button class="pri" data-a="close">Done</button></div>`;
         return;
       }
       const pulls = res.pulls.map(p => ({

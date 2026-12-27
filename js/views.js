@@ -184,10 +184,14 @@ function ddClose(except) {
 }
 const setTabs = (cur, act, mobile) => {
   const label = si => `${unlocked(si) ? '' : '🔒 '}${SETS[si].n} · ${binderN(si).join('/')}`;
-  return `<div class="tabs ${mobile ? 'mhide' : ''}">${SETS.map((st, si) => `<button class="${si === cur ? 'on' : ''}" data-a="${act}" data-v="${si}">${label(si)}</button>`).join('')}</div>${
+  // the Binder also has the Creators Binder: every creator card you own
+  const cr = act === 'cset' && ONLINE(),
+    crN = CR.data ? CR.data.owned.length : null,
+    crLabel = `✦ Creators${crN != null ? ` · ${crN}` : ''}`;
+  return `<div class="tabs ${mobile ? 'mhide' : ''}">${SETS.map((st, si) => `<button class="${si === cur ? 'on' : ''}" data-a="${act}" data-v="${si}">${label(si)}</button>`).join('')}${cr ? `<button class="crtab ${cur === 'cr' ? 'on' : ''}" data-a="cset" data-v="cr">${crLabel}</button>` : ''}</div>${
     mobile
       ? mobileSelect(
-          SETS.map((st, si) => [si, label(si)]),
+          [...SETS.map((st, si) => [si, label(si)]), ...(cr ? [['cr', crLabel]] : [])],
           cur,
           act,
           'Choose a set',
@@ -198,7 +202,23 @@ const setTabs = (cur, act, mobile) => {
 const lockHTML = si =>
   `<div class="panel lock"><svg viewBox="0 0 24 24" fill="none" stroke="#c18bff" stroke-width="1.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><h3>${SETS[si].n} is sealed</h3><p class="mute" style="max-width:32em;margin:0 auto 14px">Discover ${UNLOCK_AT} ${SETS[si - 1].n} cards to unlock it. You have ${uniqIn(si - 1)}. Its packs cost ${SETS[si].mult}× more, and its cards sell for ${SETS[si].mult}× more and count for more score.</p><div class="bar" style="max-width:360px;margin:auto"><i style="width:${Math.min(100, (uniqIn(si - 1) / UNLOCK_AT) * 100)}%"></i></div></div>`;
 
+// The Creators Binder: creator cards you won or found in a Creator's Pack. No limit, no set to complete.
+function vCreatorsBinder() {
+  const d = CR.data,
+    own = d ? d.owned : null;
+  return `<div class="vh"><h2>Creators Binder</h2></div>${setTabs('cr', 'cset', true)}<div class="panel crbinder">${
+    !own
+      ? `<p class="mute">${CR.err ? esc(CR.err) : 'Loading…'}</p>`
+      : own.length
+        ? `<p class="mute crbn">${tf(own.length === 1 ? '{#} creator card' : '{#} creator cards', own.length)}</p><div class="crgrid">${own.map((x, i) => designHTML(x, i, { static: true })).join('')}</div>`
+        : `<p class="mute">No creator cards yet. Win the week on the Creator's Dashboard, or find one in a Creator's Pack in the Pack Shop.</p><div class="prow"><button class="pri" data-a="nav" data-v="create">Creator's Dashboard</button><button data-a="nav" data-v="packs">Pack Shop</button></div>`
+  }</div>`;
+}
 function vCol() {
+  if (F.set === 'cr') {
+    if (ONLINE()) return vCreatorsBinder();
+    F.set = 0;
+  }
   const si = F.set,
     st = SETS[si];
   if (!unlocked(si))
@@ -367,8 +387,8 @@ function vPacks() {
   return `<div class="vh"><h2>Pack Shop</h2></div>
   ${weekHTML('packs')}
   <div class="panel free" id="free">${freeHTML()}</div>
-  ${crPackHTML()}
   <p class="inote"><span class="coin"></span>Your binder earns <b>${fmt(incomeInfo().rate)} coins an hour</b>. <button class="lnk" data-a="nav" data-v="profile">How it works</button></p>
+  ${crPackHTML()}
   ${setTabs(si, 'pset', true)}
   ${
     !unlocked(si)
