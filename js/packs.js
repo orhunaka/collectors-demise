@@ -142,6 +142,41 @@ async function claimFree(t) {
     Math.max(0, 950 - (performance.now() - t0)),
   );
 }
+// Creator's Pack: bought and opened in one go
+async function openCreatorPack() {
+  if (!ONLINE() || BUSY || S.coins < CRPACK.price) return;
+  const before = score(),
+    t0 = performance.now();
+  sfx.tear();
+  modal(`<div class="stage">${pbox('creator')}<p class="mute">Tearing it open…</p></div>`);
+  const res = await act('cd_creator_pack', {});
+  if (!res) {
+    $('#modal').classList.add('hide');
+    render();
+    return;
+  }
+  setTimeout(
+    () => {
+      if ($('#modal').classList.contains('hide')) return;
+      if (res.creator) {
+        // the 1%: a creator card
+        sfx.chime(5);
+        $('#mbox').innerHTML =
+          `<button class="x" data-a="close" aria-label="Close">✕</button><div class="crdrop"><h2>Creator card!</h2><div class="crgrid">${designHTML(res.creator, 0, { static: true })}</div><p class="mute">Added to Your creator cards on the Creator's Dashboard.</p><button class="pri" data-a="close">Done</button></div>`;
+        return;
+      }
+      const pulls = res.pulls.map(p => ({
+        c: CARDS[p.id - 1],
+        g: p.g,
+        isNew: p.isNew,
+        up: p.up,
+        v: p.v || 0,
+      }));
+      startReveal('creator', pulls, score() - before);
+    },
+    Math.max(0, 950 - (performance.now() - t0)),
+  );
+}
 // Offline: the same rules as the server
 function openFreeLocal(t) {
   const P = FREEP['free_' + t],

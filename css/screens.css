@@ -3114,6 +3114,28 @@ button.danger {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+.crbox {
+  grid-template-columns: minmax(0, 150px);
+}
+.crpack {
+  grid-template-columns: minmax(0, 170px) minmax(0, 1fr);
+}
+.vpbox.crbox .pbox {
+  filter: none;
+}
+.crpack .gold {
+  margin-top: 4px;
+}
+.crdrop {
+  text-align: center;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+.crdrop .crgrid {
+  width: min(100%, 220px);
+  grid-template-columns: 1fr;
+}
 .vpbox .pbox {
   filter: grayscale(0.85) brightness(0.6);
 }
@@ -3154,6 +3176,10 @@ button.danger {
 @media (max-width: 640px) {
   .vplock {
     grid-template-columns: 1fr;
+  }
+  .crpack {
+    grid-template-columns: minmax(0, 110px) minmax(0, 1fr);
+    align-items: start;
   }
 }
 

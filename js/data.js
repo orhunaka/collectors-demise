@@ -458,7 +458,17 @@ const FREEP = Object.fromEntries(
     },
   ]),
 );
-const packDef = k => PACKS[k] || FREEP[k];
+// Creator's Pack: one card, 1% chance of a creator card (a weekly winning design), otherwise Rare or better
+const CRPACK = {
+  ...TDEF.elite,
+  key: 'creator',
+  set: 0,
+  tier: 'elite',
+  n: "Creator's Pack",
+  el: 'void',
+  price: 25000,
+};
+const packDef = k => PACKS[k] || FREEP[k] || (k === 'creator' ? CRPACK : null);
 const freeReady = () => FREE.filter(f => Date.now() >= (S[f.k] || 0)).length;
 const MS = [
   { n: 5, rw: { c: 50 } },

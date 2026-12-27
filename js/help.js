@@ -153,8 +153,9 @@ function helpTopics() {
       'Design your own card each week.',
       [
         'Upload an image and give your card a name. From Monday to Saturday, everyone gives thumbs up to the designs they like.',
-        'On Sunday the most liked design wins, and its creator gets the Weekly Creator badge.',
+        'On Sunday the most liked design wins: its creator gets it as a creator card and the Weekly Creator badge.',
         "Creator cards don't count toward sets or your score; they're just for show.",
+        "Other players can find past winning designs in the <b>Creator's Pack</b> in the Pack Shop (25,000 coins, one card, 1% chance of a creator card).",
       ],
     ],
     [

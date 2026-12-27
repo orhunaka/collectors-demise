@@ -23,6 +23,7 @@ const A = {
   },
   open: v => openPack(v),
   buyopen: v => buyOpen(v),
+  crpack: () => openCreatorPack(),
   openall: v => openAll(v),
   buy: v => buyMany(v),
   // Binder filters (game dropdown): "field|value"

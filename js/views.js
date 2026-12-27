@@ -353,12 +353,21 @@ function varPacksHTML(si) {
     `Reach Ascension ${need}${lv >= need ? '' : ` <span class="mute">(you're at ${lv})</span>`}`,
   )}${row(have >= all, `Collect every normal ${st.n} card <span class="mute">(${have} / ${all})</span>`)}</ul></div></div>`;
 }
+// Creator's Pack (needs an account: creator cards live on the server)
+function crPackHTML() {
+  return `<h3 class="vph">Creator's Pack</h3><div class="panel vplock crpack"><div class="vpbox crbox">${pbox('creator')}</div><div><b>1 card · 1% chance of a creator card</b><p class="mute">A creator card is one of the weekly winning designs from the Creator's Dashboard that you don't have yet. Otherwise the card is Rare or better, from your unlocked sets.</p>${
+    ONLINE()
+      ? `<button class="gold" data-a="crpack" ${S.coins >= CRPACK.price ? '' : 'disabled'}>Buy &amp; Open · ${fmt(CRPACK.price)} <span class="coin"></span></button>`
+      : '<p class="mute">Creator\'s Packs need an account.</p>'
+  }</div></div>`;
+}
 function vPacks() {
   const si = pset,
     st = SETS[si];
   return `<div class="vh"><h2>Pack Shop</h2></div>
   ${weekHTML('packs')}
   <div class="panel free" id="free">${freeHTML()}</div>
+  ${crPackHTML()}
   <p class="inote"><span class="coin"></span>Your binder earns <b>${fmt(incomeInfo().rate)} coins an hour</b>. <button class="lnk" data-a="nav" data-v="profile">How it works</button></p>
   ${setTabs(si, 'pset', true)}
   ${
