@@ -18,7 +18,31 @@ function roll(gem) {
 }
 // Fine Grain: +2 grade per level on pulled cards, up to 99 (a 100 stays 100)
 const grain = g => (g >= 100 ? g : Math.min(99, g + 2 * perkLv('grain')));
+// Creator's Pack: a painter's palette with a brush, paint drops and sparkles (drawn once)
+const CRP_ART = (() => {
+  let dots = '';
+  const r = mul(4242);
+  for (let i = 0; i < 18; i++)
+    dots += `<circle cx="${(r() * 100).toFixed(1)}" cy="${(r() * 100).toFixed(1)}" r="${(0.5 + r() * 1.4).toFixed(1)}" fill="#fff" opacity="${(0.2 + r() * 0.5).toFixed(2)}"/>`;
+  const star = (x, y, s, o) =>
+    `<path d="M${x} ${y - s}Q${x} ${y} ${x + s} ${y}Q${x} ${y} ${x} ${y + s}Q${x} ${y} ${x - s} ${y}Q${x} ${y} ${x} ${y - s}Z" fill="#fff" opacity="${o}"/>`;
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
+<linearGradient id="crpPal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4d6"/><stop offset="1" stop-color="#f3c98b"/></linearGradient>
+<linearGradient id="crpBr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd24a"/><stop offset="1" stop-color="#ff5c93"/></linearGradient></defs>
+${dots}<g transform="translate(50 45) scale(.86) translate(-50 -52)"><circle cx="50" cy="52" r="36" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".8" stroke-dasharray="3 4"/>
+<g transform="translate(50 54) rotate(-12) translate(-50 -54)">
+<path d="M50 24C30 24 18 37 18 52c0 15 12 26 27 26 6 0 7-4 5-8-2-5 1-9 7-9h7c10 0 18-7 18-17 0-12-14-20-32-20Z" fill="url(#crpPal)" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
+<circle cx="61" cy="56" r="5.2" fill="#1a1230" opacity=".9"/>
+<circle cx="33" cy="47" r="6" fill="#ff5c93" stroke="#fff" stroke-width="1.2"/>
+<circle cx="43" cy="34" r="6" fill="#ffd24a" stroke="#fff" stroke-width="1.2"/>
+<circle cx="59" cy="33" r="6" fill="#4fd6ff" stroke="#fff" stroke-width="1.2"/>
+<circle cx="71" cy="42" r="5.5" fill="#c18bff" stroke="#fff" stroke-width="1.2"/>
+<circle cx="32" cy="63" r="5.5" fill="#3ee0b8" stroke="#fff" stroke-width="1.2"/></g>
+<g transform="translate(66 64) rotate(38)"><rect x="-3" y="-30" width="6" height="30" rx="3" fill="url(#crpBr)" stroke="#fff" stroke-width="1.6"/><rect x="-3.6" y="-1" width="7.2" height="6" fill="#d9dde8" stroke="#fff" stroke-width="1"/><path d="M-3.2 5h6.4c0 6-1.6 10-3.2 13-1.6-3-3.2-7-3.2-13Z" fill="#ff5c93" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></g>
+${star(22, 26, 5, 0.9)}${star(80, 22, 4, 0.75)}${star(84, 74, 3.2, 0.7)}</g></svg>`;
+})();
 function packArt(k) {
+  if (k === 'creator') return CRP_ART;
   const P = packDef(k),
     ti = P.var ? 2 : TIERS.indexOf(P.tier);
   return art({
@@ -30,7 +54,7 @@ function packArt(k) {
 }
 const pbox = (k, extra = '') => {
   const P = packDef(k);
-  return `<div class="pbox s${P.set}${P.var ? ' vp' + P.var : ''}" style="--c1:${EL[P.el].c1};--c2:${EL[P.el].c2}">${packArt(k)}${extra}<h3>${P.n}</h3></div>`;
+  return `<div class="pbox s${P.set}${k === 'creator' ? ' crp' : ''}${P.var ? ' vp' + P.var : ''}" style="--c1:${EL[P.el].c1};--c2:${EL[P.el].c2}">${packArt(k)}${extra}<h3>${P.n}</h3></div>`;
 };
 async function openPack(k) {
   const P = PACKS[k];
