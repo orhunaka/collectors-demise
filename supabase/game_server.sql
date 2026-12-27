@@ -806,6 +806,14 @@ alter table game.players add column if not exists bio text not null default '';
 alter table game.players add column if not exists cos_own text[] not null default '{}';
 -- What the game may see of a round: the options and what the card looks like, never which one it is
 
+-- How many weekly winning designs this player doesn't own yet
+-- (plpgsql, so it can come before the Creator's Dashboard tables are made)
+create or replace function game.cr_left(u uuid) returns int language plpgsql stable set search_path = '' as $$
+begin
+  return (select count(*)::int from game.design_winners w join game.designs d on d.id = w.design_id
+           where not d.hidden and not exists (select 1 from game.creator_cards c where c.user_id = u and c.design_id = d.id));
+end $$;
+
 create or replace function game.state(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object(
     -- when this copy of the state was made (microseconds), so the game can ignore replies that arrive late
@@ -829,6 +837,8 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
         from game.binders b where b.user_id = u),
     'income', game.income(u),
     'adsLeft', case when p.ads_day = current_date then greatest(0, 10 - p.ads_n) else 10 end,
+    -- winning designs this player doesn't own yet (the Creator's Pack closes at 0)
+    'crLeft', game.cr_left(u),
     'cards', coalesce((select jsonb_object_agg(z.card_id::text, z.arr) from (
         select card_id, jsonb_agg(jsonb_build_object('u', id, 'g', grade, 'v', v) order by id) arr
         from game.copies where user_id = u group by card_id) z), '{}'::jsonb),
@@ -1515,6 +1525,7 @@ declare u uuid := game.me(); pl game.players; pk game.packs; v_sets int[]; r int
   v_prev int; v_new boolean; v_up boolean; v_best jsonb; v_unl jsonb; v_v int; v_design bigint; v_res jsonb;
 begin
   pl := game.lock_player(u);
+  if game.cr_left(u) = 0 then raise exception 'You have every creator card. The Creator''s Pack opens again when a new design wins.'; end if;
   if pl.coins < 25000 then raise exception 'Not enough coins: a Creator''s Pack costs 25,000 coins.'; end if;
   update game.players set coins = coins - 25000 where user_id = u;
   perform game.stat_add(u, 'packs', 1);

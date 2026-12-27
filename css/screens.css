@@ -3779,3 +3779,12 @@ button.danger {
 .crbn {
   margin: 0 0 6px;
 }
+
+.crdone {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #ff5c9322, #c18bff22, #4fd6ff22);
+  border: 1px solid #c18bff55;
+  font-weight: 700;
+}
