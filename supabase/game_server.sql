@@ -1503,6 +1503,61 @@ create or replace function game.design_json(d game.designs, u uuid) returns json
     'reports', case when game.is_admin(u) then (select count(*) from game.design_reports where design_id = d.id) end,
     'mine', d.user_id = u, 'hidden', d.hidden) $$;
 
+-- Creator's Pack: 25,000 coins, opened straight away, one card. A 5% chance that the card is a creator card
+-- (one of the weekly winning designs you don't have yet); otherwise a Rare or better card from your unlocked sets.
+create or replace function public.cd_creator_pack() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; pk game.packs; v_sets int[]; r int; s int; v_card int; v_el text; g int;
+  v_prev int; v_new boolean; v_up boolean; v_best jsonb; v_unl jsonb; v_v int; v_design bigint; v_res jsonb;
+begin
+  pl := game.lock_player(u);
+  if pl.coins < 25000 then raise exception 'Not enough coins: a Creator''s Pack costs 25,000 coins.'; end if;
+  update game.players set coins = coins - 25000 where user_id = u;
+  perform game.stat_add(u, 'packs', 1);
+  if random() < 0.05 then
+    select d.id into v_design from game.design_winners w join game.designs d on d.id = w.design_id
+     where not d.hidden and not exists (select 1 from game.creator_cards c where c.user_id = u and c.design_id = d.id)
+     order by random() limit 1;
+  end if;
+  if v_design is not null then
+    insert into game.creator_cards (user_id, design_id) values (u, v_design) on conflict do nothing;
+    v_res := jsonb_build_object('creator', (select game.design_json(d, u) from game.designs d where d.id = v_design),
+                                'pulls', '[]'::jsonb, 'unlocked', '[]'::jsonb);
+    return v_res || jsonb_build_object('state', game.state(u));
+  end if;
+  -- the Elite pack's odds (every card Rare or better), for one card
+  select * into pk from game.packs where key = 'elite';
+  v_sets := array(select x from generate_series(0, game.set_count() - 1) x where game.unlocked(u, x) order by x);
+  r := greatest(2, game.pick_rarity(game.luck_odds(pk.odds, game.perk(u, 'luck'))));
+  s := v_sets[1 + floor(random() * array_length(v_sets, 1))::int];
+  select c.id, c.element into v_card, v_el from game.cards c
+   where c.set_idx = s and c.rarity = r order by -ln(1 - random()) / game.week_w(c.element, c.el2) limit 1;
+  g := game.roll_grade(pk.gem * (1 + 0.25 * game.perk(u, 'gem')));
+  if g < 100 then g := least(99, g + 2 * game.perk(u, 'grain')); end if;
+  v_v := game.roll_variant(u, r, s);
+  v_new := not exists (select 1 from game.copies where user_id = u and card_id = v_card);
+  select max(grade) into v_prev from game.copies where user_id = u and card_id = v_card and v = v_v;
+  v_up := v_prev is not null and g > v_prev;
+  insert into game.copies (user_id, card_id, grade, v) values (u, v_card, g, v_v);
+  perform game.qev(u, 'pull', jsonb_build_object('r', r, 'g', g, 'el', v_el, 'isNew', v_new, 'set', s));
+  select stats -> 'best' into v_best from game.players where user_id = u;
+  if v_best is null or jsonb_typeof(v_best) <> 'object'
+     or game.value(v_card, g) > game.value((v_best ->> 'id')::int, (v_best ->> 'g')::int) then
+    update game.players set stats = jsonb_set(stats, '{best}', jsonb_build_object('id', v_card, 'g', g)) where user_id = u;
+  end if;
+  perform game.stat_add(u, 'pulled', 1);
+  v_unl := game.check_unlocks(u);
+  v_res := jsonb_build_object('pulls', jsonb_build_array(jsonb_build_object('id', v_card, 'g', g, 'isNew', v_prev is null, 'up', v_up, 'v', v_v)),
+                              'unlocked', v_unl, 'creator', null);
+  return v_res || jsonb_build_object('state', game.state(u));
+end $$;
+revoke all on function public.cd_creator_pack() from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_creator_pack() from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_creator_pack() to authenticated; end if;
+end $$;
+
 -- Everything the dashboard shows
 create or replace function public.cd_creators() returns jsonb
 language plpgsql security definer set search_path = '' as $$
