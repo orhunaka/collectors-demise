@@ -200,9 +200,6 @@
   justify-content: center;
   gap: 6px;
 }
-.pack .pbtns .b10 {
-  grid-column: 1 / -1;
-}
 .pbox {
   aspect-ratio: 4/3;
   border-radius: 16px;

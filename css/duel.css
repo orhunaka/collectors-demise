@@ -955,8 +955,7 @@ button.dgslot.pc:not(:disabled):hover .card {
 .swc.on {
   outline-color: var(--gold);
 }
-.swlab,
-.swchance {
+.swlab {
   display: flex;
   justify-content: space-between;
   align-items: baseline;

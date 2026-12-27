@@ -1445,8 +1445,7 @@ button.arf {
   color: #ffd0d6;
 }
 @media (max-width: 760px) {
-  .wbcols,
-  .wbform {
+  .wbcols {
     grid-template-columns: 1fr;
   }
   .wbsquad {
