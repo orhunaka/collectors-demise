@@ -1485,6 +1485,8 @@ begin
    order by (select count(*) from game.design_votes v where v.design_id = d.id) desc, d.created_at, d.id limit 1;
   insert into game.design_winners (week, design_id) values (p_week, v_id) on conflict do nothing;
   if v_user is not null then
+    -- the winning design becomes the creator's card
+    insert into game.creator_cards (user_id, design_id) values (v_user, v_id) on conflict do nothing;
     update game.players set badges = badges || jsonb_build_object('wcreator', (extract(epoch from now()) * 1000)::bigint),
                             stats = jsonb_set(stats, '{cwins}', to_jsonb(coalesce((stats ->> 'cwins')::int, 0) + 1))
      where user_id = v_user;
