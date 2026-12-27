@@ -2298,100 +2298,10 @@ begin
   return jsonb_build_object('state', game.state(u));
 end $$;
 
--- One clash: your chosen card against the first monster. Power = rarity + grade/10 + 8 for element advantage
--- + shrine and altar bonuses + a d20 roll (v6.6, suggested by Ali; it was a 0-6 surge). Winning by 15 or more deals
--- 2 damage, otherwise 1; a tie hurts both. A natural 20 is a Critical (wins, 2 damage); a natural 1 a Fumble (loses).
 -- Boss rules: ward (cards of the element that beats it deal no damage), rage (+1 power every clash),
 -- thorns (winning by less than 6 still costs your card 1 HP).
-create or replace function public.cd_dg_attack(p_slot int) returns jsonb
-language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players; d game.dungeon; c jsonb; f jsonb; v_cel text; v_fel text;
-  v_base int; v_adv int; v_bf int; v_sg int; v_pp int; v_fadv int; v_fsg int; v_fp int; v_d int;
-  v_df int := 0; v_dc int := 0; v_ward boolean := false; v_thorn boolean := false; v_kill boolean := false; v_rw jsonb; v_clash jsonb; v_info jsonb;
-  v_crit text; v_wk int;
-begin
-  pl := game.lock_player(u);
-  d := game.dg_lock(u, 'fight');
-  if p_slot is null or p_slot < 0 or p_slot > 4 then raise exception 'Pick a card from your party.'; end if;
-  c := d.party -> p_slot;
-  if (c ->> 'hp')::int <= 0 then raise exception 'That card has fallen.'; end if;
-  f := d.foes -> 0;
-  v_cel := game.dg_el(c); v_fel := f ->> 'el';
-  v_base := game.dg_cpow(c);
-  v_adv := case when game.hits(v_cel, game.dg_el2(c), v_fel, null) then 8 else 0 end;
-  -- v6.7: cards of the Element of the Week get +3
-  v_wk := case when game.week_el() in (v_cel, game.dg_el2(c)) then 3 else 0 end;
-  v_bf := d.buff + coalesce((d.ebuf ->> v_cel)::int, 0) + v_wk;
-  v_sg := 1 + floor(random() * 20)::int;
-  v_pp := v_base + v_adv + v_bf + v_sg;
-  v_fadv := case when game.hits(v_fel, null, v_cel, game.dg_el2(c)) then 8 else 0 end;
-  v_fsg := 1 + floor(random() * 20)::int;
-  v_fp := (f ->> 'p')::int + v_fadv + v_fsg;
-  v_d := v_pp - v_fp;
-  if v_d > 0 then v_df := case when v_d >= 15 then 2 else 1 end;
-  elsif v_d < 0 then v_dc := case when v_d <= -15 then 2 else 1 end;
-  else v_df := 1; v_dc := 1; end if;
-  -- natural 20s and 1s (a 20 beats a 1; both sides rolling the same natural cancel out)
-  if v_sg = 20 and v_fsg <> 20 then v_crit := 'crit'; v_df := 2; v_dc := 0;
-  elsif v_fsg = 20 and v_sg <> 20 then v_crit := 'fcrit'; v_df := 0; v_dc := 2;
-  elsif v_sg = 1 and v_fsg <> 1 then v_crit := 'fumble'; v_df := 0; v_dc := greatest(v_dc, 1);
-  elsif v_fsg = 1 and v_sg <> 1 then v_crit := 'ffumble'; v_dc := 0; v_df := greatest(v_df, 1);
-  end if;
-  if (f ->> 'rule') = 'ward' and game.hits(v_cel, game.dg_el2(c), v_fel, null) then v_df := 0; v_ward := true; end if;
-  if (f ->> 'rule') = 'thorns' and v_d > 0 and v_d < 6 and v_crit is null then v_dc := v_dc + 1; v_thorn := true; end if;
-  d.party := jsonb_set(d.party, array[p_slot::text, 'hp'], to_jsonb(greatest(0, (c ->> 'hp')::int - v_dc)));
-  f := f || jsonb_build_object('hp', greatest(0, (f ->> 'hp')::int - v_df));
-  if (f ->> 'rule') = 'rage' then f := f || jsonb_build_object('p', (f ->> 'p')::int + 1); end if;
-  v_clash := jsonb_build_object('slot', p_slot, 'base', v_base, 'adv', v_adv, 'bf', v_bf, 'sg', v_sg, 'pp', v_pp,
-    'fbase', (d.foes -> 0 ->> 'p')::int, 'fadv', v_fadv, 'fsg', v_fsg, 'fp', v_fp, 'df', v_df, 'dc', v_dc,
-    'ward', v_ward, 'thorn', v_thorn, 'crit', v_crit, 'wk', v_wk);
-  if (f ->> 'hp')::int <= 0 then
-    d.foes := d.foes - 0; d.kills := d.kills + 1; v_kill := true;
-    perform game.stat_add(u, 'dgk', 1);
-    -- the weekly challenge counts monsters defeated by a card of the week's element
-    if v_wk > 0 then
-      insert into game.week_kills (week, user_id, n) values (game.week_idx(), u, 1)
-      on conflict (week, user_id) do update set n = game.week_kills.n + 1, at = now();
-    end if;
-    perform game.qev(u, 'dg', '{}');
-  else
-    d.foes := jsonb_set(d.foes, '{0}', f);
-  end if;
-  v_clash := v_clash || jsonb_build_object('kill', v_kill);
-  if jsonb_array_length(d.foes) = 0 then
-    if d.floor = 10 then
-      v_rw := case d.tier when 0 then '{"c":500,"premium":1}'::jsonb when 1 then '{"c":1200,"elite":1}'::jsonb
-                else jsonb_build_object('c', 3000 + 500 * (d.tier - 2), 'elite', 2) end;
-      perform game.give(u, v_rw);
-      update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, loot = game.dg_sum(loot, v_rw),
-             phase = 'end', out = 'clear', info = d.info || jsonb_build_object('rw', v_rw) where user_id = u;
-      update game.players set dg_tier = greatest(dg_tier, d.tier + 1), dg_best = greatest(dg_best, d.tier * 10 + 10)
-       where user_id = u;
-      perform game.stat_add(u, 'dgc', 1);
-      perform game.stat_add(u, 'dgc' || least(d.tier, 2), 1);
-    else
-      v_rw := jsonb_build_object('c', round((15 + 6 * d.floor) * game.dg_mult(d.tier))::int);
-      if d.info ? 'trw' then v_rw := game.dg_sum(v_rw, d.info -> 'trw'); end if;
-      perform game.give(u, v_rw);
-      update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, loot = game.dg_sum(loot, v_rw),
-             phase = 'rest', info = d.info || jsonb_build_object('rw', v_rw) where user_id = u;
-      -- a guarded shrine blesses you now; a guarded event begins now
-      if d.info ->> 'after' = 's' then
-        v_info := game.dg_shrine(u) || jsonb_build_object('rw', v_rw, 'guarded', true);
-        update game.dungeon set info = v_info where user_id = u;
-      elsif d.info ->> 'after' = 'e' then
-        update game.dungeon set phase = 'event', info = game.dg_event_pick(d) || jsonb_build_object('grw', v_rw) where user_id = u;
-      end if;
-      if d.info ->> 'after' is distinct from 'e' then perform game.dg_depth(u, d); end if;
-    end if;
-  elsif game.dg_alive(d.party) = 0 then
-    update game.dungeon set party = d.party, foes = d.foes, kills = d.kills, phase = 'end', out = 'fall' where user_id = u;
-    perform game.stat_add(u, 'dgf', 1);
-  else
-    update game.dungeon set party = d.party, foes = d.foes, kills = d.kills where user_id = u;
-  end if;
-  return jsonb_build_object('state', game.state(u), 'clash', v_clash);
-end $$;
+-- The old one-card clash (cd_dg_attack) was replaced by the squad attack below.
+drop function if exists public.cd_dg_attack(int);
 
 -- A turn in a Dungeon fight. p_skill null: the squad attack, where every living card clashes with the first
 -- monster together: the squad's power is the average of its cards (rarity, grade, element, blessings, the week's
@@ -3168,7 +3078,6 @@ create table if not exists game.wb_players (
   wb_id bigint not null references game.wb (id) on delete cascade,
   user_id uuid not null references game.players (user_id) on delete cascade,
   squad jsonb not null,
-  charges int not null default 3, charge_at timestamptz not null default now(),
   dmg bigint not null default 0, strikes int not null default 0,
   exh timestamptz[] not null default array[null, null, null]::timestamptz[],
   sk_at timestamptz[] not null default array[null, null, null]::timestamptz[],
@@ -3181,8 +3090,10 @@ alter table game.wb_players add column if not exists cos text;
 alter table game.wb_players add column if not exists brace_at timestamptz;
 alter table game.wb_players add column if not exists riposte boolean not null default false;
 alter table game.wb_players add column if not exists cos_dup boolean;
--- the squad attack (all 3 cards at once) recharges in 10 seconds; strike charges are no longer used
+-- the squad attack (all 3 cards at once) recharges in 10 seconds; the old strike charges were removed
 alter table game.wb_players add column if not exists atk_at timestamptz;
+alter table game.wb_players drop column if exists charges;
+alter table game.wb_players drop column if exists charge_at;
 create table if not exists game.wb_feed (
   id bigserial primary key,
   wb_id bigint not null references game.wb (id) on delete cascade,
@@ -3349,14 +3260,13 @@ create or replace function game.wb_reward(p_id bigint, u uuid) returns jsonb lan
      where b.id = p_id and w.wb_id = p_id and w.user_id = u) end $$;
 
 create or replace function game.wb_view(u uuid) returns jsonb language plpgsql set search_path = '' as $$
-declare b game.wb; p game.wb_players; v_n int; v_next timestamptz; ms bigint := 1000;
+declare b game.wb; p game.wb_players; v_next timestamptz; ms bigint := 1000;
 begin
   select * into b from game.wb where id = game.wb_pick(u);
   if b.id is null then return jsonb_build_object('boss', null, 'next', (extract(epoch from game.wb_next()) * ms)::bigint,
     'now', (extract(epoch from now()) * ms)::bigint, 'admin', game.is_admin(u)); end if;
   select * into p from game.wb_players where wb_id = b.id and user_id = u;
   if p.user_id is not null then
-    v_n := 3; -- (strike charges are gone: the attack has its own 10-second recharge)
     v_next := case when p.atk_at > now() then p.atk_at end;
   end if;
   return jsonb_build_object(
@@ -3371,8 +3281,8 @@ begin
       'shield', b.shield, 'shieldMx', b.shield_mx, 'stagger', (extract(epoch from b.stagger_until) * ms)::bigint,
       'enraged', b.enraged,
       'finalBy', (select name from game.players where user_id = b.final_by)),
-    'me', case when p.user_id is null then null else jsonb_build_object('squad', p.squad, 'charges', v_n,
-      'next', (extract(epoch from v_next) * ms)::bigint, 'atk', (extract(epoch from v_next) * ms)::bigint, 'dmg', p.dmg, 'strikes', p.strikes,
+    'me', case when p.user_id is null then null else jsonb_build_object('squad', p.squad,
+      'atk', (extract(epoch from v_next) * ms)::bigint, 'dmg', p.dmg, 'strikes', p.strikes,
       'braced', p.brace_at is not null and p.brace_at = b.next_cata, 'riposte', p.riposte,
       'rank', (select count(*) + 1 from game.wb_players x where x.wb_id = b.id and x.dmg > p.dmg),
       'exh', (select jsonb_agg(case when e > now() then (extract(epoch from e) * ms)::bigint end order by i)
