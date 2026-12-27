@@ -137,8 +137,8 @@ function crDelete(id) {
   CR.del = null;
   const d = ((CR.data && CR.data.designs) || []).find(x => x.id === +id);
   crAct('cd_creator_delete', { p_id: +id }, () => 'Design deleted').then(res => {
-    // your own image goes too (storage only lets players delete files in their own folder)
-    if (res && d && d.mine && d.path) crRemoveImage(d.path);
+    // the picture goes too: players may remove files in their own folder, admins any design's picture
+    if (res && d && d.path && (d.mine || CR.data.admin)) crRemoveImage(d.path);
   });
 }
 function crRemoveImage(path) {

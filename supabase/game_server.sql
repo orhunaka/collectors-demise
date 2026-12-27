@@ -1645,12 +1645,26 @@ declare u uuid := game.me(); d game.designs;
 begin
   select * into d from game.designs where id = p_id;
   if not found then raise exception 'That design is not available.'; end if;
+  -- a winning design is a real card that players own: deleting it would take it out of their binders
+  if exists (select 1 from game.design_winners where design_id = p_id) then
+    raise exception 'This design won its week and is a real card now, so it can''t be deleted.';
+  end if;
   if not game.is_admin(u) then
     if d.user_id <> u then raise exception 'You can only delete your own design.'; end if;
     if d.week <> game.cd_week() or game.cd_sunday() then raise exception 'This week''s results are in. The design can''t be deleted now.'; end if;
   end if;
   delete from game.designs where id = p_id;
   return public.cd_creators();
+end $$;
+
+-- Is the signed-in player an admin? Used by the storage rule that lets admins remove the picture of a design they delete
+create or replace function public.cd_am_admin() returns boolean language sql stable security definer set search_path = '' as $$
+  select game.is_admin(auth.uid()) $$;
+revoke all on function public.cd_am_admin() from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.cd_am_admin() from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_am_admin() to authenticated; end if;
 end $$;
 
 -- Admin: bring back a hidden design and clear its reports
