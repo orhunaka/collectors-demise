@@ -17,6 +17,12 @@ function modal(h) {
 function closeModal() {
   RV = null;
   $('#modal').classList.add('hide');
+  // a d20 throw is waiting to be closed: the fight shows its result itself (one redraw, one animation)
+  if (closeModal.hook) {
+    const h = closeModal.hook;
+    closeModal.hook = null;
+    return h();
+  }
   if (!ONLINE()) checkUnlock();
   render();
 }

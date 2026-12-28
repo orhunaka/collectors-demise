@@ -965,11 +965,11 @@ async function dvAct(skill) {
   c.foe = foeName(f);
   c.me = dgCard(dvHero()).name;
   c.kill = f.hp <= 0;
-  DV.clash = c;
+  // the dice first: the HP bars, the result and the hit animation wait until the throw is closed
   DV.busy = true;
-  dvHud();
   if (c.sg) await diceRoll(c, DV.party);
   DV.busy = false;
+  DV.clash = c;
   if (c.stand) toast(c.stand);
   // a defeated monster leaves once the dice have landed
   if (c.kill) F.foes.shift();

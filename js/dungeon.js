@@ -602,9 +602,11 @@ async function dgAct(skill) {
   const res = await dg('act', { p_skill: skill == null ? null : +skill });
   DGU.busy = false;
   if (!res) return render();
-  DGU.clash = { ...res.clash, foe };
+  const clash = { ...res.clash, foe };
+  // the dice first: the HP, the result and the hit animation wait until the throw is closed
+  if (clash.sg) await diceRoll(clash);
+  DGU.clash = clash;
   render();
-  if (res.clash.sg) await diceRoll(DGU.clash);
   $$('.dgclash .pw').forEach(el => countUp(el, +el.dataset.to, 450, 300));
   const c = res.clash,
     r = DGS().run;
@@ -918,10 +920,11 @@ function diceRoll(c, party) {
         if (el < 950 + i * 160) n.textContent = 1 + Math.floor(Math.random() * 20);
       });
     }, 70);
+    closeModal.hook = done;
     setTimeout(() => {
       clearInterval(flick);
       const box = $('#mbox .dice');
-      if (!box) return done();
+      if (!box) return;
       nums.forEach((n, i) => {
         n.textContent = final[i];
         const th = n.closest('.dthrow');
@@ -929,7 +932,6 @@ function diceRoll(c, party) {
       });
       box.classList.add('landed');
       if (c.sg === 20 || c.fsg === 20) sfx.chime && sfx.chime(c.sg === 20 ? 4 : 1);
-      done();
     }, 1150);
   });
 }
