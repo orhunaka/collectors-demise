@@ -816,6 +816,12 @@ begin
            where not d.hidden and not exists (select 1 from game.creator_cards c where c.user_id = u and c.design_id = d.id));
 end $$;
 
+-- Is this player an admin? (plpgsql, so it can come before game.admins is made; the game shows admin-only test pages)
+create or replace function game.adm(u uuid) returns boolean language plpgsql stable set search_path = '' as $$
+begin
+  return exists (select 1 from game.admins where user_id = u);
+end $$;
+
 create or replace function game.state(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object(
     -- when this copy of the state was made (microseconds), so the game can ignore replies that arrive late
@@ -841,6 +847,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'adsLeft', case when p.ads_day = current_date then greatest(0, 10 - p.ads_n) else 10 end,
     -- winning designs this player doesn't own yet (the Creator's Pack closes at 0)
     'crLeft', game.cr_left(u),
+    'admin', game.adm(u),
     'cards', coalesce((select jsonb_object_agg(z.card_id::text, z.arr) from (
         select card_id, jsonb_agg(jsonb_build_object('u', id, 'g', grade, 'v', v) order by id) arr
         from game.copies where user_id = u group by card_id) z), '{}'::jsonb),

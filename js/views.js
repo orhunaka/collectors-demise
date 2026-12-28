@@ -75,6 +75,8 @@ const MENU = [
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
   ],
 ];
+const DELVE_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4v-4h4v-4h4V8h4"/><path d="M4 4h6v6H4z"/></svg>';
 const GEAR_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 function menuHTML(b) {
@@ -87,6 +89,10 @@ function menuHTML(b) {
     `<div class="dsep"></div><button class="mi ${view === 'help' ? 'on' : ''}" style="--i:${MENU.length}" data-a="nav" data-v="help">${HELP_ICON}<span>How to Play</span></button>` +
     `<button class="mi ${view === 'lore' ? 'on' : ''}" style="--i:${MENU.length + 1}" data-a="nav" data-v="lore">${LORE_ICON}<span>Lore</span></button>` +
     `<button class="mi ${view === 'settings' ? 'on' : ''}" style="--i:${MENU.length + 2}" data-a="nav" data-v="settings">${GEAR_ICON}<span>Settings</span></button>` +
+    // admin-only test pages
+    (S && S.admin
+      ? `<button class="mi ${view === 'delve' ? 'on' : ''}" style="--i:${MENU.length + 3}" data-a="nav" data-v="delve">${DELVE_ICON}<span>Delve <small class="dvtest">test</small></span></button>`
+      : '') +
     langHTML() +
     `<div class="dfoot">Collector's Demise <button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></div>`
   );
@@ -667,6 +673,7 @@ function render(anim) {
       chat: vChat,
       create: vCreate,
       updates: vUpdates,
+      delve: vDelve,
     }[view] || vCol
   )();
   // opening these pages refreshes them in the background ('data' redraws after a load don't)

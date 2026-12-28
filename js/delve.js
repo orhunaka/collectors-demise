@@ -1,0 +1,725 @@
+// Delve (admin-only prototype): a top-down Dungeon where every floor is made fresh from a seed.
+// Rooms and corridors are carved on a tile grid, the map stays dark until you explore it, and the
+// stairs to the next floor open once every monster room on the floor is cleared.
+// Prototype only: nothing here touches the server, coins or cards yet.
+const DV = { floor: 1, map: null, path: [], step: 0, msg: '', cam: null, layer: null, loop: 0 };
+const DV_W = 46,
+  DV_H = 32,
+  DV_LIGHT = 6.5; // the party's torch, in tiles
+
+// a small seeded random generator, so a floor can be made again from its seed
+function dvRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const dvIdx = (x, y) => y * DV_W + x;
+const dvIn = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+
+// ---- making a floor ----
+function dvGen(seed, floor) {
+  const R = dvRng(seed),
+    ri = (a, b) => a + Math.floor(R() * (b - a + 1)),
+    grid = new Uint8Array(DV_W * DV_H), // 0 rock, 1 room floor, 2 corridor
+    rooms = [];
+  // rooms: random rectangles that keep a gap between them
+  const want = ri(7, 10);
+  for (let tries = 0; tries < 400 && rooms.length < want; tries++) {
+    const w = ri(5, 9),
+      h = ri(4, 7),
+      x = ri(2, DV_W - w - 3),
+      y = ri(2, DV_H - h - 3);
+    if (rooms.some(r => x < r.x + r.w + 3 && x + w + 3 > r.x && y < r.y + r.h + 3 && y + h + 3 > r.y))
+      continue;
+    rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), type: 'empty', done: false });
+  }
+  for (const r of rooms)
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) grid[dvIdx(x, y)] = 1;
+  // corridors: join every room into one tree (shortest links first), then add a loop or two
+  const dist = (a, b) => Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy),
+    links = [],
+    joined = new Set([0]);
+  while (joined.size < rooms.length) {
+    let best = null;
+    for (const i of joined)
+      rooms.forEach((b, j) => {
+        if (!joined.has(j) && (!best || dist(rooms[i], b) < best.d)) best = { i, j, d: dist(rooms[i], b) };
+      });
+    joined.add(best.j);
+    links.push([best.i, best.j]);
+  }
+  for (let k = 0, extra = ri(1, 2); k < 30 && extra > 0; k++) {
+    const i = ri(0, rooms.length - 1),
+      j = ri(0, rooms.length - 1);
+    if (i !== j && !links.some(([a, b]) => (a === i && b === j) || (a === j && b === i))) {
+      links.push([i, j]);
+      extra--;
+    }
+  }
+  const dig = (x, y) => {
+    if (!grid[dvIdx(x, y)]) grid[dvIdx(x, y)] = 2;
+  };
+  for (const [i, j] of links) {
+    const a = rooms[i],
+      b = rooms[j],
+      horizFirst = R() < 0.5;
+    let x = a.cx,
+      y = a.cy;
+    const goX = () => {
+        while (x !== b.cx) {
+          x += Math.sign(b.cx - x);
+          dig(x, y);
+        }
+      },
+      goY = () => {
+        while (y !== b.cy) {
+          y += Math.sign(b.cy - y);
+          dig(x, y);
+        }
+      };
+    if (horizFirst) {
+      goX();
+      goY();
+    } else {
+      goY();
+      goX();
+    }
+  }
+  // what each room holds: the start, the stairs (the room furthest away), 2-3 monster rooms you must clear,
+  // a treasure and a shrine
+  const start = ri(0, rooms.length - 1),
+    far = dvBfs(grid, rooms[start].cx, rooms[start].cy);
+  let stairs = 0;
+  rooms.forEach((r, i) => {
+    if (far[dvIdx(r.cx, r.cy)] > far[dvIdx(rooms[stairs].cx, rooms[stairs].cy)]) stairs = i;
+  });
+  rooms[start].type = 'start';
+  rooms[stairs].type = 'stairs';
+  const rest = rooms.map((_, i) => i).filter(i => i !== start && i !== stairs);
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(R() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  const nFight = Math.min(rest.length, ri(2, 3));
+  rest.forEach((ri2, k) => {
+    const r = rooms[ri2];
+    if (k < nFight) {
+      r.type = 'fight';
+      r.foes = 1 + Math.floor(R() * 3);
+    } else if (k === nFight) r.type = 'chest';
+    else if (k === nFight + 1) r.type = 'shrine';
+  });
+  // torches on room walls (only where the wall faces the room)
+  const torches = [];
+  for (const r of rooms)
+    for (let k = 0; k < 2; k++) {
+      const x = r.x + 1 + Math.floor(R() * Math.max(1, r.w - 2));
+      if (!grid[dvIdx(x, r.y - 1)]) torches.push({ x, y: r.y - 1, f: R() * 6 });
+    }
+  // a few loose stones and bones for the look of it
+  const deco = [];
+  for (let k = 0; k < 40; k++) {
+    const x = ri(1, DV_W - 2),
+      y = ri(1, DV_H - 2);
+    if (grid[dvIdx(x, y)])
+      deco.push({ x: x + R() * 0.7 + 0.15, y: y + R() * 0.7 + 0.15, k: ri(0, 2), r: R() });
+  }
+  const s = rooms[start];
+  return {
+    seed,
+    floor,
+    grid,
+    rooms,
+    torches,
+    deco,
+    tone: Array.from({ length: DV_W * DV_H }, () => R()),
+    seen: new Uint8Array(DV_W * DV_H),
+    px: s.cx,
+    py: s.cy,
+    fx: s.cx, // drawn position, eased toward px/py
+    fy: s.cy,
+    stair: { x: rooms[stairs].cx, y: rooms[stairs].cy },
+  };
+}
+// distances from (x, y) over walkable tiles (-1 = unreachable)
+function dvBfs(grid, x, y) {
+  const d = new Int32Array(DV_W * DV_H).fill(-1),
+    q = [dvIdx(x, y)];
+  d[q[0]] = 0;
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h],
+      cx = i % DV_W,
+      cy = (i / DV_W) | 0;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const nx = cx + dx,
+        ny = cy + dy,
+        n = dvIdx(nx, ny);
+      if (nx < 0 || ny < 0 || nx >= DV_W || ny >= DV_H || !grid[n] || d[n] >= 0) continue;
+      d[n] = d[i] + 1;
+      q.push(n);
+    }
+  }
+  return d;
+}
+// the walk from the party to (tx, ty): a list of tiles, or null
+function dvPath(m, tx, ty) {
+  const d = dvBfs(m.grid, tx, ty);
+  if (d[dvIdx(m.px, m.py)] < 0) return null;
+  const out = [];
+  let x = m.px,
+    y = m.py;
+  while (x !== tx || y !== ty) {
+    let best = null;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const n = dvIdx(x + dx, y + dy);
+      if (d[n] >= 0 && d[n] < d[dvIdx(x, y)] && (!best || d[n] < best.d))
+        best = { x: x + dx, y: y + dy, d: d[n] };
+    }
+    if (!best) return null;
+    x = best.x;
+    y = best.y;
+    out.push([x, y]);
+  }
+  return out;
+}
+
+// ---- playing a floor ----
+function dvNew(floor, seed) {
+  DV.floor = floor;
+  DV.map = dvGen(seed == null ? (Math.random() * 2 ** 31) | 0 : seed, floor);
+  DV.path = [];
+  DV.msg = '';
+  DV.layer = null;
+  dvReveal(true);
+}
+const dvRoomAt = (m, x, y) => m.rooms.find(r => dvIn(r, x, y));
+const dvLeft = m => m.rooms.filter(r => r.type === 'fight' && !r.done).length;
+// light up what the party can see: everything near it, and the whole room it stands in
+function dvReveal(snap) {
+  const m = DV.map;
+  for (let y = m.py - 6; y <= m.py + 6; y++)
+    for (let x = m.px - 6; x <= m.px + 6; x++)
+      if (x >= 0 && y >= 0 && x < DV_W && y < DV_H && Math.hypot(x - m.px, y - m.py) <= DV_LIGHT)
+        m.seen[dvIdx(x, y)] = 1;
+  const r = dvRoomAt(m, m.px, m.py);
+  if (r)
+    for (let y = r.y - 1; y <= r.y + r.h; y++)
+      for (let x = r.x - 1; x <= r.x + r.w; x++) m.seen[dvIdx(x, y)] = 1;
+  if (snap) {
+    m.fx = m.px;
+    m.fy = m.py;
+  }
+}
+// a tap on the map: walk there along the corridors
+function dvTap(tx, ty) {
+  const m = DV.map;
+  if (!m || DV.fight) return;
+  if (tx < 0 || ty < 0 || tx >= DV_W || ty >= DV_H || !m.grid[dvIdx(tx, ty)] || !m.seen[dvIdx(tx, ty)])
+    return;
+  const p = dvPath(m, tx, ty);
+  if (!p || !p.length) return dvArrive();
+  DV.path = p;
+  DV.msg = '';
+  dvHud();
+}
+// one step along the path (the draw loop calls this)
+function dvStep() {
+  const m = DV.map,
+    nx = DV.path.shift();
+  if (!nx) return;
+  m.px = nx[0];
+  m.py = nx[1];
+  dvReveal();
+  // walking into a monster room stops you until the room is cleared
+  const r = dvRoomAt(m, m.px, m.py);
+  if (r && r.type === 'fight' && !r.done) {
+    DV.path = [];
+    DV.fight = r;
+    sfx.riser && sfx.riser();
+    dvHud();
+    return;
+  }
+  if (!DV.path.length) dvArrive();
+}
+function dvArrive() {
+  const m = DV.map,
+    r = dvRoomAt(m, m.px, m.py);
+  DV.msg = '';
+  if (r && (r.type === 'chest' || r.type === 'shrine') && !r.done && m.px === r.cx && m.py === r.cy) {
+    r.done = true;
+    DV.msg =
+      r.type === 'chest' ? '💰 A treasure chest (rewards come later)' : '✨ A shrine (blessings come later)';
+    sfx.chime && sfx.chime(2);
+  }
+  if (m.px === m.stair.x && m.py === m.stair.y)
+    DV.msg = dvLeft(m)
+      ? `🔒 The stairs are sealed. Clear ${dvLeft(m)} more monster room${dvLeft(m) === 1 ? '' : 's'} first.`
+      : 'stairs';
+  dvHud();
+}
+function dvClear() {
+  const r = DV.fight;
+  if (!r) return;
+  r.done = true;
+  DV.fight = null;
+  DV.msg = dvLeft(DV.map) ? '⚔ Room cleared' : '⚔ Room cleared. The stairs are open!';
+  sfx.chime && sfx.chime(dvLeft(DV.map) ? 1 : 3);
+  dvHud();
+}
+function dvDown() {
+  const m = DV.map;
+  if (dvLeft(m) || m.px !== m.stair.x || m.py !== m.stair.y) return;
+  sfx.swipe && sfx.swipe();
+  dvNew(DV.floor + 1);
+  render();
+}
+
+// ---- the page ----
+function vDelve() {
+  if (!S.admin) return vCol();
+  if (!DV.map) dvNew(1);
+  setTimeout(dvStart, 0);
+  return `<h2>Delve <span class="dvtest">Admin test</span></h2><div class="dvwrap"><div id="dvhud"></div><canvas id="dvmap" aria-label="Dungeon map: tap a tile to walk there"></canvas><div id="dvact"></div></div>`;
+}
+function dvHud() {
+  const m = DV.map,
+    hud = document.getElementById('dvhud'),
+    act = document.getElementById('dvact');
+  if (!m || !hud) return;
+  const fights = m.rooms.filter(r => r.type === 'fight'),
+    left = dvLeft(m);
+  hud.innerHTML = `<div class="dvbar"><b>Floor ${DV.floor}</b><span class="dvchip ${left ? '' : 'ok'}">⚔ Monster rooms ${fights.length - left} / ${fights.length}</span><span class="dvchip ${left ? 'lock' : 'ok'}">${left ? '🔒 Stairs sealed' : '⬇ Stairs open'}</span><span class="mute dvseed">seed ${m.seed.toString(36)}</span><button class="ghost dvnew" data-a="dvnew">⟳ New floor</button></div>`;
+  act.innerHTML = DV.fight
+    ? `<div class="dvpanel fight"><b>⚔ ${DV.fight.foes} monster${DV.fight.foes === 1 ? '' : 's'} block the room</b><span class="mute">Fights come in the next step. For now, clear the room to test the floor.</span><button class="gold" data-a="dvclear">Clear room</button></div>`
+    : DV.msg === 'stairs'
+      ? `<div class="dvpanel"><b>⬇ Stairs to floor ${DV.floor + 1}</b><button class="gold" data-a="dvdown">Descend</button></div>`
+      : DV.msg
+        ? `<div class="dvpanel"><b>${DV.msg}</b></div>`
+        : `<div class="dvpanel"><span class="mute">Tap the map to walk. Clear every monster room (red), then take the stairs.</span></div>`;
+}
+// the draw loop runs while the Delve page is open
+function dvStart() {
+  const cv = document.getElementById('dvmap');
+  if (!cv) return;
+  dvHud();
+  if (!cv.dvBound) {
+    cv.dvBound = true;
+    cv.addEventListener('pointerup', e => {
+      const b = cv.getBoundingClientRect(),
+        c = DV.cam;
+      if (!c) return;
+      const tx = Math.floor((e.clientX - b.left) / c.t + c.x),
+        ty = Math.floor((e.clientY - b.top) / c.t + c.y);
+      // a tap on the minimap jumps the walk target there too
+      const mm = dvMini(b.width, b.height);
+      const lx = e.clientX - b.left,
+        ly = e.clientY - b.top;
+      if (lx >= mm.x && ly >= mm.y && lx <= mm.x + mm.w && ly <= mm.y + mm.h)
+        return dvTap(Math.floor((lx - mm.x) / mm.s), Math.floor((ly - mm.y) / mm.s));
+      dvTap(tx, ty);
+    });
+  }
+  if (DV.loop) return;
+  let last = performance.now(),
+    acc = 0;
+  const frame = now => {
+    const c = document.getElementById('dvmap');
+    if (!c || view !== 'delve') {
+      DV.loop = 0;
+      return;
+    }
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    acc += dt;
+    if (DV.path.length && acc > 0.085) {
+      acc = 0;
+      dvStep();
+    }
+    if (!DV.path.length) acc = 0.085;
+    dvDraw(c, now / 1000, dt);
+    DV.loop = requestAnimationFrame(frame);
+  };
+  DV.loop = requestAnimationFrame(frame);
+}
+const dvMini = (w, h) => {
+  const s = Math.max(2, Math.min(4, Math.floor(Math.min(w * 0.3, 190) / DV_W)));
+  return { s, w: DV_W * s, h: DV_H * s, x: w - DV_W * s - 10, y: 10 };
+};
+// the stone floor and walls, drawn once per floor at the current tile size
+function dvLayer(m, t) {
+  const c = document.createElement('canvas');
+  c.width = DV_W * t;
+  c.height = DV_H * t;
+  const g = c.getContext('2d'),
+    floorAt = (x, y) => x >= 0 && y >= 0 && x < DV_W && y < DV_H && m.grid[dvIdx(x, y)];
+  g.fillStyle = '#07060b';
+  g.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < DV_H; y++)
+    for (let x = 0; x < DV_W; x++) {
+      const k = m.tone[dvIdx(x, y)],
+        X = x * t,
+        Y = y * t;
+      if (floorAt(x, y)) {
+        const corr = m.grid[dvIdx(x, y)] === 2,
+          l = (corr ? 15 : 19) + k * 7;
+        g.fillStyle = `hsl(${corr ? 250 : 262}, 12%, ${l}%)`;
+        g.fillRect(X, Y, t, t);
+        // flagstones: a thin grout line and a lighter top edge
+        g.fillStyle = 'rgba(0,0,0,.35)';
+        g.fillRect(X, Y + t - 1, t, 1);
+        g.fillRect(X + t - 1, Y, 1, t);
+        g.fillStyle = 'rgba(255,255,255,.05)';
+        g.fillRect(X + 1, Y + 1, t - 3, 1);
+        // the wall above casts a shadow on the floor
+        if (!floorAt(x, y - 1)) {
+          const sh = g.createLinearGradient(0, Y, 0, Y + t * 0.5);
+          sh.addColorStop(0, 'rgba(0,0,0,.55)');
+          sh.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = sh;
+          g.fillRect(X, Y, t, t * 0.5);
+        }
+        if (!floorAt(x - 1, y)) {
+          g.fillStyle = 'rgba(0,0,0,.3)';
+          g.fillRect(X, Y, 3, t);
+        }
+        if (k > 0.86) {
+          // a crack
+          g.strokeStyle = 'rgba(0,0,0,.45)';
+          g.lineWidth = 1;
+          g.beginPath();
+          g.moveTo(X + t * 0.2, Y + t * (0.3 + k * 0.3));
+          g.lineTo(X + t * 0.55, Y + t * 0.5);
+          g.lineTo(X + t * 0.8, Y + t * (0.2 + k * 0.2));
+          g.stroke();
+        }
+      } else if (
+        floorAt(x, y + 1) ||
+        floorAt(x, y - 1) ||
+        floorAt(x + 1, y) ||
+        floorAt(x - 1, y) ||
+        floorAt(x + 1, y + 1) ||
+        floorAt(x - 1, y - 1) ||
+        floorAt(x + 1, y - 1) ||
+        floorAt(x - 1, y + 1)
+      ) {
+        // a wall block: dark stone with a lit face toward the room below it
+        g.fillStyle = `hsl(258, 16%, ${12 + k * 5}%)`;
+        g.fillRect(X, Y, t, t);
+        g.fillStyle = 'rgba(255,255,255,.04)';
+        g.fillRect(X + 2, Y + 2, t - 4, t * 0.4);
+        if (floorAt(x, y + 1)) {
+          g.fillStyle = `hsl(258, 14%, ${28 + k * 8}%)`;
+          g.fillRect(X, Y + t * 0.55, t, t * 0.45);
+          g.fillStyle = 'rgba(0,0,0,.4)';
+          g.fillRect(X, Y + t * 0.55, t, 1);
+          g.fillRect(X + (((k * 10) | 0) % 2 ? t / 2 : 0), Y + t * 0.55, 1, t * 0.45);
+        }
+        g.fillStyle = 'rgba(255,255,255,.06)';
+        g.fillRect(X, Y, t, 1);
+      }
+    }
+  // loose stones and bones
+  for (const d of m.deco) {
+    g.fillStyle = d.k === 2 ? 'rgba(220,210,190,.35)' : 'rgba(0,0,0,.35)';
+    g.beginPath();
+    if (d.k === 2) g.ellipse(d.x * t, d.y * t, t * 0.16, t * 0.05, d.r * 3, 0, 7);
+    else g.arc(d.x * t, d.y * t, t * (0.05 + d.r * 0.06), 0, 7);
+    g.fill();
+  }
+  return c;
+}
+function dvDraw(cv, time, dt) {
+  const m = DV.map,
+    dpr = Math.min(2, window.devicePixelRatio || 1),
+    W = cv.clientWidth,
+    H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+  }
+  const t = W < 560 ? 24 : 30;
+  if (!DV.layer || DV.layer.t !== t || DV.layer.m !== m) DV.layer = { t, m, c: dvLayer(m, t) };
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // the party glides between tiles; the camera follows it
+  const ease = 1 - Math.pow(0.0005, dt);
+  m.fx += (m.px - m.fx) * ease;
+  m.fy += (m.py - m.fy) * ease;
+  const cx = Math.max(0, Math.min(DV_W - W / t, m.fx + 0.5 - W / t / 2)),
+    cy = Math.max(-0.5, Math.min(DV_H - H / t + 0.5, m.fy + 0.5 - H / t / 2));
+  DV.cam = { x: cx, y: cy, t };
+  g.fillStyle = '#050409';
+  g.fillRect(0, 0, W, H);
+  g.drawImage(DV.layer.c, -cx * t, -cy * t);
+  const sx = x => (x - cx) * t,
+    sy = y => (y - cy) * t;
+  // what lies in each room
+  for (const r of m.rooms) {
+    if (!m.seen[dvIdx(r.cx, r.cy)]) continue;
+    const X = sx(r.cx + 0.5),
+      Y = sy(r.cy + 0.5);
+    if (r.type === 'fight') {
+      // the room glows red until it is cleared
+      g.fillStyle = r.done ? 'rgba(63,224,192,.06)' : `rgba(255,60,60,${0.08 + 0.04 * Math.sin(time * 3)})`;
+      g.fillRect(sx(r.x), sy(r.y), r.w * t, r.h * t);
+      if (!r.done)
+        for (let k = 0; k < r.foes; k++) dvFoe(g, X + (k - (r.foes - 1) / 2) * t * 1.1, Y, t, time + k);
+      else dvMark(g, X, Y, t, '#3fe0c0');
+    } else if (r.type === 'chest') dvChest(g, X, Y, t, r.done, time);
+    else if (r.type === 'shrine') dvShrine(g, X, Y, t, r.done, time);
+    else if (r.type === 'start') dvPortal(g, X, Y, t, time);
+  }
+  if (m.seen[dvIdx(m.stair.x, m.stair.y)]) dvStairs(g, sx(m.stair.x), sy(m.stair.y), t, !dvLeft(m), time);
+  // the planned walk
+  if (DV.path.length) {
+    g.fillStyle = 'rgba(255,215,106,.35)';
+    for (const [x, y] of DV.path) g.fillRect(sx(x + 0.42), sy(y + 0.42), t * 0.16, t * 0.16);
+  }
+  // the party
+  const PX = sx(m.fx + 0.5),
+    PY = sy(m.fy + 0.5) - Math.abs(Math.sin(time * 6)) * (DV.path.length ? 3 : 0);
+  const pg = g.createRadialGradient(PX, PY, 0, PX, PY, t * 0.9);
+  pg.addColorStop(0, 'rgba(255,215,106,.6)');
+  pg.addColorStop(1, 'rgba(255,215,106,0)');
+  g.fillStyle = pg;
+  g.beginPath();
+  g.arc(PX, PY, t * 0.9, 0, 7);
+  g.fill();
+  g.fillStyle = '#ffd76a';
+  g.strokeStyle = '#fff6d0';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.arc(PX, PY, t * 0.3, 0, 7);
+  g.fill();
+  g.stroke();
+  g.fillStyle = '#5a3a00';
+  g.beginPath();
+  g.moveTo(PX, PY - t * 0.16);
+  g.lineTo(PX + t * 0.13, PY + t * 0.1);
+  g.lineTo(PX - t * 0.13, PY + t * 0.1);
+  g.closePath();
+  g.fill();
+  // darkness: torchlight around the party and on the walls, dim where you have been, black where you haven't
+  dvDark(g, m, W, H, t, cx, cy, PX, PY, time);
+  // torch flames sit on top of the dark
+  for (const tc of m.torches) {
+    if (!m.seen[dvIdx(tc.x, tc.y + 1)]) continue;
+    const X = sx(tc.x + 0.5),
+      Y = sy(tc.y + 0.6),
+      f = 0.8 + 0.2 * Math.sin(time * 9 + tc.f) + 0.1 * Math.sin(time * 23 + tc.f * 2);
+    g.fillStyle = '#3a2a1a';
+    g.fillRect(X - 2, Y, 4, t * 0.3);
+    g.fillStyle = `rgba(255,${150 + 60 * f},60,.95)`;
+    g.beginPath();
+    g.ellipse(X, Y - t * 0.05, t * 0.1 * f, t * 0.18 * f, 0, 0, 7);
+    g.fill();
+  }
+  dvMiniDraw(g, m, W, H, time);
+}
+function dvDark(g, m, W, H, t, cx, cy, PX, PY, time) {
+  if (!DV.dark) DV.dark = document.createElement('canvas');
+  const d = DV.dark;
+  if (d.width !== Math.ceil(W) || d.height !== Math.ceil(H)) {
+    d.width = Math.ceil(W);
+    d.height = Math.ceil(H);
+  }
+  const k = d.getContext('2d');
+  k.globalCompositeOperation = 'source-over';
+  k.clearRect(0, 0, d.width, d.height);
+  k.fillStyle = 'rgba(4,3,10,.78)';
+  k.fillRect(0, 0, d.width, d.height);
+  // never-seen tiles are fully black
+  k.fillStyle = '#040309';
+  const x0 = Math.floor(cx),
+    y0 = Math.floor(cy);
+  for (let y = y0; y < y0 + H / t + 2; y++)
+    for (let x = x0; x < x0 + W / t + 2; x++)
+      if (x < 0 || y < 0 || x >= DV_W || y >= DV_H || !m.seen[dvIdx(x, y)])
+        k.fillRect((x - cx) * t - 0.5, (y - cy) * t - 0.5, t + 1, t + 1);
+  // cut the light out of the dark
+  k.globalCompositeOperation = 'destination-out';
+  const hole = (x, y, r, a) => {
+    const gr = k.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(0,0,0,${a})`);
+    gr.addColorStop(0.55, `rgba(0,0,0,${a * 0.75})`);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    k.fillStyle = gr;
+    k.beginPath();
+    k.arc(x, y, r, 0, 7);
+    k.fill();
+  };
+  const fl = 1 + 0.03 * Math.sin(time * 7) + 0.02 * Math.sin(time * 17);
+  hole(PX, PY, DV_LIGHT * t * fl, 1);
+  for (const tc of m.torches)
+    if (m.seen[dvIdx(tc.x, tc.y + 1)])
+      hole((tc.x + 0.5 - cx) * t, (tc.y + 0.9 - cy) * t, t * (2.6 + 0.15 * Math.sin(time * 8 + tc.f)), 0.75);
+  g.drawImage(d, 0, 0, W, H);
+  // a warm tint where torches burn
+  g.globalCompositeOperation = 'lighter';
+  for (const tc of m.torches) {
+    if (!m.seen[dvIdx(tc.x, tc.y + 1)]) continue;
+    const X = (tc.x + 0.5 - cx) * t,
+      Y = (tc.y + 0.9 - cy) * t,
+      gr = g.createRadialGradient(X, Y, 0, X, Y, t * 2.4);
+    gr.addColorStop(0, 'rgba(255,140,40,.16)');
+    gr.addColorStop(1, 'rgba(255,140,40,0)');
+    g.fillStyle = gr;
+    g.fillRect(X - t * 2.4, Y - t * 2.4, t * 4.8, t * 4.8);
+  }
+  g.globalCompositeOperation = 'source-over';
+}
+function dvMiniDraw(g, m, W, H, time) {
+  const mm = dvMini(W, H);
+  g.fillStyle = 'rgba(5,4,10,.75)';
+  g.fillRect(mm.x - 4, mm.y - 4, mm.w + 8, mm.h + 8);
+  g.strokeStyle = 'rgba(255,255,255,.15)';
+  g.strokeRect(mm.x - 4.5, mm.y - 4.5, mm.w + 9, mm.h + 9);
+  for (let y = 0; y < DV_H; y++)
+    for (let x = 0; x < DV_W; x++) {
+      const i = dvIdx(x, y);
+      if (!m.seen[i] || !m.grid[i]) continue;
+      g.fillStyle = m.grid[i] === 2 ? '#3b3750' : '#5a5474';
+      g.fillRect(mm.x + x * mm.s, mm.y + y * mm.s, mm.s, mm.s);
+    }
+  for (const r of m.rooms) {
+    if (!m.seen[dvIdx(r.cx, r.cy)]) continue;
+    const c =
+      r.type === 'fight'
+        ? r.done
+          ? '#3fe0c0'
+          : '#ff4d4d'
+        : r.type === 'chest'
+          ? '#ffd76a'
+          : r.type === 'shrine'
+            ? '#4fd6ff'
+            : r.type === 'stairs'
+              ? dvLeft(m)
+                ? '#8a7fb0'
+                : '#b48cff'
+              : null;
+    if (!c) continue;
+    g.fillStyle = c;
+    g.fillRect(mm.x + r.cx * mm.s - 1, mm.y + r.cy * mm.s - 1, mm.s + 2, mm.s + 2);
+  }
+  g.fillStyle = `rgba(255,215,106,${0.7 + 0.3 * Math.sin(time * 6)})`;
+  g.beginPath();
+  g.arc(mm.x + (m.fx + 0.5) * mm.s, mm.y + (m.fy + 0.5) * mm.s, mm.s * 1.2, 0, 7);
+  g.fill();
+}
+// ---- what sits in the rooms ----
+function dvFoe(g, X, Y, t, time) {
+  const b = Math.sin(time * 3) * t * 0.04;
+  g.fillStyle = 'rgba(0,0,0,.4)';
+  g.beginPath();
+  g.ellipse(X, Y + t * 0.32, t * 0.3, t * 0.09, 0, 0, 7);
+  g.fill();
+  g.fillStyle = '#5a1420';
+  g.strokeStyle = '#ff4d4d';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(X - t * 0.3, Y + t * 0.28 + b);
+  g.quadraticCurveTo(X - t * 0.34, Y - t * 0.36 + b, X, Y - t * 0.38 + b);
+  g.quadraticCurveTo(X + t * 0.34, Y - t * 0.36 + b, X + t * 0.3, Y + t * 0.28 + b);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.fillStyle = '#ffd0d0';
+  g.shadowColor = '#ff3030';
+  g.shadowBlur = 8;
+  g.fillRect(X - t * 0.15, Y - t * 0.08 + b, t * 0.09, t * 0.06);
+  g.fillRect(X + t * 0.06, Y - t * 0.08 + b, t * 0.09, t * 0.06);
+  g.shadowBlur = 0;
+}
+function dvChest(g, X, Y, t, open, time) {
+  g.fillStyle = 'rgba(0,0,0,.4)';
+  g.fillRect(X - t * 0.36, Y + t * 0.22, t * 0.72, t * 0.1);
+  g.fillStyle = open ? '#5a4220' : '#8a5a20';
+  g.strokeStyle = '#ffd76a';
+  g.lineWidth = 1.5;
+  g.fillRect(X - t * 0.34, Y - t * 0.12, t * 0.68, t * 0.36);
+  g.strokeRect(X - t * 0.34, Y - t * 0.12, t * 0.68, t * 0.36);
+  g.fillStyle = open ? '#3a2a10' : '#a06a28';
+  g.fillRect(X - t * 0.34, Y - t * (open ? 0.42 : 0.3), t * 0.68, t * 0.18);
+  g.strokeRect(X - t * 0.34, Y - t * (open ? 0.42 : 0.3), t * 0.68, t * 0.18);
+  if (!open) {
+    g.fillStyle = `rgba(255,215,106,${0.5 + 0.5 * Math.sin(time * 4)})`;
+    g.fillRect(X - 2, Y - t * 0.1, 4, 5);
+  }
+}
+function dvShrine(g, X, Y, t, used, time) {
+  const c = used ? '#4a5a6a' : '#4fd6ff';
+  if (!used) {
+    const gr = g.createRadialGradient(X, Y, 0, X, Y, t);
+    gr.addColorStop(0, 'rgba(79,214,255,.35)');
+    gr.addColorStop(1, 'rgba(79,214,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(X - t, Y - t, t * 2, t * 2);
+  }
+  g.fillStyle = '#2a3040';
+  g.fillRect(X - t * 0.3, Y + t * 0.1, t * 0.6, t * 0.2);
+  g.fillStyle = c;
+  g.beginPath();
+  const b = used ? 0 : Math.sin(time * 2.5) * t * 0.06;
+  g.moveTo(X, Y - t * 0.42 + b);
+  g.lineTo(X + t * 0.18, Y - t * 0.12 + b);
+  g.lineTo(X, Y + t * 0.08 + b);
+  g.lineTo(X - t * 0.18, Y - t * 0.12 + b);
+  g.closePath();
+  g.fill();
+}
+function dvPortal(g, X, Y, t, time) {
+  g.strokeStyle = 'rgba(180,140,255,.5)';
+  g.lineWidth = 2;
+  for (let k = 0; k < 2; k++) {
+    g.beginPath();
+    g.ellipse(X, Y, t * (0.35 + k * 0.12), t * (0.16 + k * 0.06), 0, time + k, time + k + 4.5);
+    g.stroke();
+  }
+}
+function dvStairs(g, X, Y, t, open, time) {
+  // steps going down into the dark
+  for (let k = 0; k < 4; k++) {
+    g.fillStyle = `hsl(260, 10%, ${30 - k * 7}%)`;
+    g.fillRect(X + k * t * 0.08, Y + k * t * 0.22, t - k * t * 0.16, t * 0.22);
+  }
+  if (open) {
+    const gr = g.createRadialGradient(X + t / 2, Y + t / 2, 0, X + t / 2, Y + t / 2, t * 1.2);
+    gr.addColorStop(0, `rgba(180,140,255,${0.45 + 0.15 * Math.sin(time * 3)})`);
+    gr.addColorStop(1, 'rgba(180,140,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(X - t * 0.7, Y - t * 0.7, t * 2.4, t * 2.4);
+  } else {
+    g.strokeStyle = '#8a7fb0';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(X + t * 0.15, Y + t * 0.15);
+    g.lineTo(X + t * 0.85, Y + t * 0.85);
+    g.moveTo(X + t * 0.85, Y + t * 0.15);
+    g.lineTo(X + t * 0.15, Y + t * 0.85);
+    g.stroke();
+  }
+}
+function dvMark(g, X, Y, t, c) {
+  g.strokeStyle = c;
+  g.lineWidth = 2.5;
+  g.beginPath();
+  g.moveTo(X - t * 0.2, Y);
+  g.lineTo(X - t * 0.05, Y + t * 0.16);
+  g.lineTo(X + t * 0.22, Y - t * 0.16);
+  g.stroke();
+}

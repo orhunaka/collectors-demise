@@ -230,6 +230,12 @@ const A = {
     }, 350);
   },
   close: () => closeModal(),
+  dvnew: () => {
+    dvNew(DV.floor);
+    render();
+  },
+  dvclear: () => dvClear(),
+  dvdown: () => dvDown(),
   revall: () => skipReveal(),
   frload: () => loadFriends(),
   fradd: () => addFriend(),
