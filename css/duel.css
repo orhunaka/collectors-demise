@@ -1727,3 +1727,62 @@ button.dgslot.pc:not(:disabled):hover .card {
   font-size: 22px;
   color: #ff6b5c;
 }
+.dvchip.boss {
+  background: #ffd76a22;
+  color: #ffd76a;
+}
+.dvtag {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 20px;
+}
+.dvtag.elite {
+  background: #ffc83c22;
+  color: #ffd76a;
+  border: 1px solid #ffd76a66;
+}
+.dvtag.boss {
+  background: #ff4d4d22;
+  color: #ff8a7a;
+  border: 1px solid #ff4d4d66;
+}
+.dvover {
+  text-align: center;
+  margin: 0;
+}
+.dvover h3 {
+  margin: 0 0 4px;
+  font-size: 24px;
+}
+.dvover.won {
+  border-color: #ffd76a66;
+  background: linear-gradient(170deg, #ffd76a14, transparent);
+}
+.dvover.fell {
+  border-color: #ff4d4d55;
+}
+.dvsum {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 16px 0;
+}
+.dvsum > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 110px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #ffffff0d;
+}
+.dvsum b {
+  font-size: 22px;
+}
+.dvsum .mute {
+  font-size: 12.5px;
+}

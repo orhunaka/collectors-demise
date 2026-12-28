@@ -130,6 +130,12 @@ function dvGen(seed, floor) {
     } else if (k === nFight) r.type = 'chest';
     else if (k === nFight + 1) r.type = 'shrine';
   });
+  // from floor 3, one monster room is an elite room (tougher, better loot); every 5th floor a boss guards the stairs
+  if (floor >= 3 && floor % 5) {
+    const fr = rooms.filter(r => r.type === 'fight');
+    if (fr.length) fr[Math.floor(R() * fr.length)].elite = true;
+  }
+  if (floor % 5 === 0) rooms[stairs].boss = true;
   // torches on room walls (only where the wall faces the room)
   const torches = [];
   for (const r of rooms)
@@ -224,7 +230,7 @@ function dvNew(floor, seed) {
   dvReveal(true);
 }
 const dvRoomAt = (m, x, y) => m.rooms.find(r => dvIn(r, x, y));
-const dvLeft = m => m.rooms.filter(r => r.type === 'fight' && !r.done).length;
+const dvLeft = m => m.rooms.filter(r => (r.type === 'fight' || r.boss) && !r.done).length;
 // light up what the party can see: everything near it, and the whole room it stands in
 function dvReveal(snap) {
   const m = DV.map;
@@ -244,7 +250,7 @@ function dvReveal(snap) {
 // a tap on the map: walk there along the corridors
 function dvTap(tx, ty) {
   const m = DV.map;
-  if (!m || DV.fight) return;
+  if (!m || DV.fight || DV.over) return;
   if (DV.offer) return dvOfferShow();
   if (tx < 0 || ty < 0 || tx >= DV_W || ty >= DV_H || !m.grid[dvIdx(tx, ty)] || !m.seen[dvIdx(tx, ty)])
     return;
@@ -264,7 +270,7 @@ function dvStep() {
   dvReveal();
   // walking into a monster room stops you until the room is cleared
   const r = dvRoomAt(m, m.px, m.py);
-  if (r && r.type === 'fight' && !r.done) {
+  if (r && (r.type === 'fight' || r.boss) && !r.done) {
     DV.path = [];
     dvFightStart(r);
     return;
@@ -277,8 +283,7 @@ function dvArrive() {
   DV.msg = '';
   if (r && (r.type === 'chest' || r.type === 'shrine') && !r.done && m.px === r.cx && m.py === r.cy) {
     r.done = true;
-    DV.msg =
-      r.type === 'chest' ? '💰 A treasure chest (rewards come later)' : '✨ A shrine (blessings come later)';
+    DV.msg = r.type === 'chest' ? dvOpenChest() : dvUseShrine();
     sfx.chime && sfx.chime(2);
   }
   if (m.px === m.stair.x && m.py === m.stair.y)
@@ -302,6 +307,7 @@ function dvDown() {
   if (dvLeft(m) || m.px !== m.stair.x || m.py !== m.stair.y) return;
   sfx.swipe && sfx.swipe();
   if (dvHero()) dvHero().stood = false; // Last Stand comes back on every floor
+  DV.might = 0; // a shrine's Might lasts one floor
   dvNew(DV.floor + 1);
   render();
   // every 5 floors: a boon
@@ -322,16 +328,16 @@ function dvHud() {
     hud = document.getElementById('dvhud'),
     act = document.getElementById('dvact');
   if (!m || !hud) return;
-  const fights = m.rooms.filter(r => r.type === 'fight'),
+  const fights = m.rooms.filter(r => r.type === 'fight' || r.boss),
     left = dvLeft(m);
-  hud.innerHTML = `<div class="dvbar"><b>Floor ${DV.floor}</b><span class="dvchip lock" title="Monster power on this floor">👹 ⚔ ${dvFoePow(DV.floor)}+</span><span class="dvchip ${left ? '' : 'ok'}">⚔ Monster rooms ${fights.length - left} / ${fights.length}</span><span class="dvchip ${left ? 'lock' : 'ok'}">${left ? '🔒 Stairs sealed' : '⬇ Stairs open'}</span><span class="mute dvseed">seed ${m.seed.toString(36)}</span><button class="ghost dvnew" data-a="dvnew">⟳ New floor</button></div>${dvBoonsHTML()}${DV.offer ? '<button class="gold dvpend" data-a="dvoffer">✦ Choose your boon</button>' : ''}`;
-  act.innerHTML = DV.dead
-    ? `<div class="dvpanel fight"><b>☠ You fell on floor ${DV.floor}</b><span class="mute">Your hero has fallen. Start a new run.</span><button class="gold" data-a="dvreset">New run</button></div>`
+  hud.innerHTML = `<div class="dvbar"><b>Floor ${DV.floor}</b><span class="dvchip lock" title="Monster power on this floor">👹 ⚔ ${dvFoePow(DV.floor)}+</span><span class="dvchip ${left ? '' : 'ok'}">⚔ Monster rooms ${fights.length - left} / ${fights.length}</span><span class="dvchip ${left ? 'lock' : 'ok'}">${left ? '🔒 Stairs sealed' : '⬇ Stairs open'}</span><span class="dvchip ok" title="Loot this run">💰 ${fmt(DV.loot || 0)}${DV.lpk ? ` · 🎴 ${DV.lpk}` : ''}</span>${DV.floor % 5 === 0 ? '<span class="dvchip boss">👑 Boss floor</span>' : ''}<span class="mute dvseed">seed ${m.seed.toString(36)}</span><button class="ghost dvnew" data-a="dvnew">⟳ New floor</button></div>${dvBoonsHTML()}${DV.offer ? '<button class="gold dvpend" data-a="dvoffer">✦ Choose your boon</button>' : ''}`;
+  act.innerHTML = DV.over
+    ? dvOverHTML()
     : DV.fight
       ? dvFightHTML()
       : dvPartyHTML() +
         (DV.msg === 'stairs'
-          ? `<div class="dvpanel"><b>⬇ Stairs to floor ${DV.floor + 1}</b><button class="gold" data-a="dvdown">Descend</button></div>`
+          ? `<div class="dvpanel"><b>⬇ Stairs to floor ${DV.floor + 1}</b><span class="mute">${tf('Go deeper, or leave now with your loot ({@}).', `💰 ${fmt(DV.loot || 0)}`)}</span><button data-a="dvleave">Leave with loot</button><button class="gold" data-a="dvdown">Descend</button></div>`
           : DV.msg
             ? `<div class="dvpanel"><b>${DV.msg}</b></div>`
             : `<div class="dvpanel"><span class="mute">Tap the map to walk. Clear every monster room (red), then take the stairs.</span></div>`);
@@ -503,7 +509,11 @@ function dvDraw(cv, time, dt) {
       Y = sy(r.cy + 0.5);
     if (r.type === 'fight') {
       // the room glows red until it is cleared
-      g.fillStyle = r.done ? 'rgba(63,224,192,.06)' : `rgba(255,60,60,${0.08 + 0.04 * Math.sin(time * 3)})`;
+      g.fillStyle = r.done
+        ? 'rgba(63,224,192,.06)'
+        : r.elite
+          ? `rgba(255,200,60,${0.1 + 0.05 * Math.sin(time * 3)})`
+          : `rgba(255,60,60,${0.08 + 0.04 * Math.sin(time * 3)})`;
       g.fillRect(sx(r.x), sy(r.y), r.w * t, r.h * t);
       if (!r.done)
         for (let k = 0, n = DV.fight && DV.fight.room === r ? DV.fight.foes.length : r.foes; k < n; k++)
@@ -514,6 +524,21 @@ function dvDraw(cv, time, dt) {
     else if (r.type === 'start') dvPortal(g, X, Y, t, time);
   }
   if (m.seen[dvIdx(m.stair.x, m.stair.y)]) dvStairs(g, sx(m.stair.x), sy(m.stair.y), t, !dvLeft(m), time);
+  // the boss stands guard in front of the stairs
+  const br = m.rooms.find(r => r.boss && !r.done);
+  if (br && m.seen[dvIdx(br.cx, br.cy)] && !(DV.fight && DV.fight.room === br)) {
+    g.fillStyle = `rgba(255,60,60,${0.1 + 0.05 * Math.sin(time * 3)})`;
+    g.fillRect(sx(br.x), sy(br.y), br.w * t, br.h * t);
+    g.save();
+    g.translate(sx(br.cx - 1.2 + 0.5), sy(br.cy + 0.5));
+    g.scale(1.6, 1.6);
+    dvFoe(g, 0, 0, t, time);
+    g.fillStyle = '#ffd76a';
+    g.font = `${Math.round(t * 0.45)}px sans-serif`;
+    g.textAlign = 'center';
+    g.fillText('👑', 0, -t * 0.42);
+    g.restore();
+  }
   // the planned walk
   if (DV.path.length) {
     g.fillStyle = 'rgba(255,215,106,.35)';
@@ -800,10 +825,16 @@ function dvGo() {
   DV.boons = [];
   DV.offer = null;
   DV.dead = false;
+  DV.over = null;
+  DV.loot = 0;
+  DV.lpk = 0;
+  DV.kills = 0;
+  DV.might = 0;
   dvNew(1);
   render();
 }
 function dvReset() {
+  DV.over = null;
   DV.party = null;
   DV.map = null;
   DV.fight = null;
@@ -841,11 +872,24 @@ function dvFightStart(room) {
   const f = DV.floor,
     n = room.foes,
     foes = [];
-  for (let k = 0; k < n; k++) {
+  if (room.boss) {
+    // the boss: one big monster that gets angrier (+1 power) after every clash
     const el = DG_ELS[ri(0, 5)],
-      hp = Math.min(8, 2 + Math.floor(f / 4) + ri(0, 1));
-    foes.push({ el, ni: ri(0, FOE_N[el].length - 1), p: dvFoePow(f) + ri(0, 4), hp, mx: hp });
-  }
+      hp = 5 + 2 * Math.floor(f / 5);
+    foes.push({ el, boss: true, rule: 'rage', p: dvFoePow(f) + 4, hp, mx: hp });
+  } else
+    for (let k = 0; k < n; k++) {
+      const el = DG_ELS[ri(0, 5)],
+        hp = Math.min(8, 2 + Math.floor(f / 4) + ri(0, 1)) + (room.elite ? 2 : 0);
+      foes.push({
+        el,
+        ni: ri(0, FOE_N[el].length - 1),
+        p: dvFoePow(f) + ri(0, 4) + (room.elite ? 6 : 0),
+        hp,
+        mx: hp,
+        elite: room.elite,
+      });
+    }
   DV.fight = { room, foes, all: [...foes], free: dvHas('free') };
   DV.clash = null;
   sfx.riser && sfx.riser();
@@ -860,7 +904,7 @@ function dvSums(f) {
   return {
     base: dgPow(x),
     adv: adv ? 8 : 0,
-    bf: wk + 3 * dvHas('sharp') + 10 * dvHas('berserk') + (adv ? 5 * dvHas('hunter') : 0),
+    bf: wk + 3 * dvHas('sharp') + 10 * dvHas('berserk') + (adv ? 5 * dvHas('hunter') : 0) + (DV.might || 0),
     wk,
     fadv: hits(f.el, k) ? 8 : 0,
   };
@@ -904,7 +948,7 @@ async function dvAct(skill) {
   const f = F.foes[0],
     s = dvSums(f),
     ca = dvCritAt(),
-    hit = dvFoeDmg(DV.floor);
+    hit = dvFoeDmg(DV.floor) + (f.elite ? 1 : 0);
   let c;
   if (skill == null) {
     const { sg, fsg, pp, fp, d } = dvRoll(f, s);
@@ -970,17 +1014,21 @@ async function dvAct(skill) {
   c.foe = foeName(f);
   c.me = dgCard(dvHero()).name;
   c.kill = f.hp <= 0;
+  if (f.rule === 'rage' && !c.kill) f.p++;
   // the dice first: the HP bars, the result and the hit animation wait until the throw is closed
   DV.busy = true;
   if (c.sg) await diceRoll(c, DV.party);
   DV.busy = false;
   DV.clash = c;
   if (c.stand) toast(c.stand);
-  // a defeated monster leaves once the dice have landed
-  if (c.kill) F.foes.shift();
+  // a defeated monster leaves once the dice have landed, and drops its loot
+  if (c.kill) {
+    F.foes.shift();
+    dvKill(f);
+  }
+  if (c.kills2) dvKill({});
   if (dvHero().hp <= 0) {
-    DV.dead = true;
-    DV.fight = null;
+    dvEnd(false);
     sfx.swipe && sfx.swipe();
   } else if (!F.foes.length) {
     // Regeneration: heal after every cleared room
@@ -1004,7 +1052,7 @@ function dvFightHTML() {
   // your hero on the left
   const me = `<div class="dvside me ${hurt ? 'hit' : ''}" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}"><div class="dvcard">${cardHTML(k, x.g)}</div><b>${k.name}</b>${dvBar(x.hp, x.mx)}<small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">⚔ ${pw}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}</small></div>`;
   // the monster you face on the right, the rest of the room waiting smaller beside it
-  const them = `<div class="dvside mon ${c && c.df > 0 ? 'hit' : ''}" style="--c1:${EL[f.el].c1};--c2:${EL[f.el].c2}"><div class="dvfoe">${foeArt(f.el, true)}</div><b>${foeName(f)}</b>${dvBar(f.hp, f.mx)}<small>${EL[f.el].n} · ⚔ ${f.p}+ · hits ${dvFoeDmg(DV.floor)}</small>${
+  const them = `<div class="dvside mon ${c && c.df > 0 ? 'hit' : ''}" style="--c1:${EL[f.el].c1};--c2:${EL[f.el].c2}"><div class="dvfoe">${foeArt(f.el, true)}</div>${f.boss ? '<span class="dvtag boss">👑 Boss</span>' : f.elite ? '<span class="dvtag elite">★ Elite</span>' : ''}<b>${foeName(f)}</b>${dvBar(f.hp, f.mx)}<small>${EL[f.el].n} · ⚔ ${f.p}+ · hits ${dvFoeDmg(DV.floor) + (f.elite ? 1 : 0)}</small>${f.boss ? '<small class="mute">Rage: +1 power after every clash</small>' : ''}${
     F.foes.length > 1
       ? `<div class="dvq">${F.foes
           .slice(1)
@@ -1133,3 +1181,55 @@ const dvBoonsHTML = () =>
         )
         .join('')}</div>`
     : '';
+
+// ---- loot and the end of a run (test: counted for the run, not paid into your coins) ----
+// a monster's loot: more on deeper floors, double from an elite, five times from a boss
+function dvKill(f) {
+  DV.kills = (DV.kills || 0) + 1;
+  DV.loot = (DV.loot || 0) + Math.round((10 + 3 * DV.floor) * (f.boss ? 5 : f.elite ? 2 : 1));
+  if (f.boss) DV.lpk = (DV.lpk || 0) + 1;
+}
+function dvOpenChest() {
+  const c = 40 + 15 * DV.floor + ri(0, 10 * DV.floor);
+  DV.loot = (DV.loot || 0) + c;
+  if (ri(1, 100) <= 15) {
+    DV.lpk = (DV.lpk || 0) + 1;
+    return `💰 The chest holds ${fmt(c)} coins and a pack!`;
+  }
+  return `💰 The chest holds ${fmt(c)} coins.`;
+}
+// a shrine: a full-ish heal, power for this floor, or your skill ready at once
+function dvUseShrine() {
+  const x = dvHero(),
+    k = ri(0, 2);
+  if (k === 0 || x.hp <= x.mx / 2) {
+    const h = Math.max(2, Math.round(x.mx / 2));
+    x.hp = Math.min(x.mx, x.hp + h);
+    return `✨ Shrine of Mending: you heal ${h} HP.`;
+  }
+  if (k === 1) {
+    DV.might = 6;
+    return '✨ Shrine of Might: +6 power until you leave this floor.';
+  }
+  DV.sk = {};
+  return '✨ Shrine of Focus: your skill is ready now.';
+}
+// a run ends when you leave on the stairs (all the loot) or fall (half of it)
+function dvEnd(left) {
+  DV.fight = null;
+  DV.over = {
+    left,
+    floor: DV.floor,
+    kills: DV.kills || 0,
+    loot: left ? DV.loot || 0 : Math.floor((DV.loot || 0) / 2),
+    lost: left ? 0 : Math.ceil((DV.loot || 0) / 2),
+    lpk: left ? DV.lpk || 0 : 0,
+  };
+  DV.best = Math.max(DV.best || 0, DV.floor);
+  dvHud();
+}
+function dvOverHTML() {
+  const o = DV.over,
+    k = dgCard(dvHero());
+  return `<div class="panel dvover ${o.left ? 'won' : 'fell'}"><h3>${o.left ? '🏆 You left the Delve' : '☠ You fell'}</h3><p class="mute">${k.name} · ${o.left ? tf('made it out from floor {#}', o.floor) : tf('fell on floor {#}', o.floor)}</p><div class="dvsum"><div><b>${o.floor}</b><span class="mute">Floor reached</span></div><div><b>${o.kills}</b><span class="mute">Monsters defeated</span></div><div><b>💰 ${fmt(o.loot)}</b><span class="mute">Loot kept</span></div>${o.lpk ? `<div><b>🎴 ${o.lpk}</b><span class="mute">Packs</span></div>` : ''}</div>${o.lost ? `<p class="mute">${tf('Falling cost half your loot: {#} coins lost.', o.lost)}</p>` : ''}<p class="mute">${tf('Best floor this session: {#}', DV.best)} · Test mode: loot is not added to your coins yet.</p><button class="gold" data-a="dvreset">New run</button></div>`;
+}

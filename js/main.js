@@ -242,6 +242,7 @@ const A = {
   dvreset: () => dvReset(),
   dvboon: v => dvBoon(v),
   dvoffer: () => dvOfferShow(),
+  dvleave: () => dvEnd(true),
   dvdown: () => dvDown(),
   revall: () => skipReveal(),
   frload: () => loadFriends(),
