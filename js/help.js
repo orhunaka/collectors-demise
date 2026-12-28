@@ -22,7 +22,7 @@ function helpTopics() {
         'Zenith has three <b>Fusion</b> cards (marked ⟡) with two elements. They count as both: strong against what either element beats, and weak to what beats either one.',
         `<span>Every card has a <b>rarity</b>:</span> ${RAR.map(r => `<span class="hrar" style="--rc:${r.col}">${r.n}</span>`).join(' ')}`,
         'Every copy you pull also gets a <b>grade</b> from 1 to 100: 80 and up is Near Mint, 90 Mint, 95 Gem Mint, and a perfect 100 is Pristine, the rarest thing in the game.',
-        'Your <b>collection score</b> (★ at the top) counts the best copy of every card you own by rarity and grade, plus bonuses for finishing sets and element groups. Your score sets your rank, from Novice upward.',
+        'Your <b>collection score</b> (★ at the top) counts the best copy of every card you own by rarity and grade (your best Holo and Alt Art of a card count too), plus bonuses for finishing sets and element groups. Your score sets your rank, from Novice upward.',
         'Coins (● at the top) buy packs and power everything else. Your binder earns coins every hour, even while you are away.',
       ],
     ],

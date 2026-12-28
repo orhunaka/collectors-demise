@@ -85,6 +85,19 @@ function scoreParts(si) {
     base += RAR[c.ri].pts * st.pts * (0.4 + (0.6 * b) / 100);
     if (b === 100) pr += 50 * st.pts;
   }
+  // every Holo and Alt Art version is its own slot too: its best copy scores like a card (v7.0.1)
+  let vr = 0,
+    vpr = 0;
+  for (const c of setCards(si))
+    for (const v of [1, 2]) {
+      const vs = copies(c.id).filter(x => (x.v || 0) === v);
+      if (!vs.length) continue;
+      const g = Math.max(...vs.map(x => x.g));
+      vr += RAR[c.ri].pts * st.pts * (0.4 + (0.6 * g) / 100);
+      if (g === 100) vpr += 50 * st.pts;
+    }
+  base += Math.round(vr);
+  pr += vpr;
   for (const k of ELK) if (setDone(si, k)) sets += 150 * st.pts;
   const full = uniqIn(si) === setCards(si).length ? 1000 * st.pts : 0;
   // Perfect-set badge (every card at Pristine 100): a big bonus that stays once earned

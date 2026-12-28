@@ -593,8 +593,15 @@ create or replace function game.player_score(u uuid) returns int language sql st
            sum(case when g = 100 then 50 * game.set_pts(set_idx) else 0 end) pr,
            count(*) n
       from per group by set_idx),
-  el as (select set_idx, element, count(*) cnt from per group by 1, 2)
+  el as (select set_idx, element, count(*) cnt from per group by 1, 2),
+  -- every Holo and Alt Art version is its own slot too: its best copy scores like a card (v7.0.1)
+  vs as (
+    select k.set_idx, k.rarity, max(c.grade) g
+      from game.copies c join game.cards k on k.id = c.card_id
+     where c.user_id = u and c.v > 0 group by k.id, c.v, k.set_idx, k.rarity)
   select (round((coalesce((select sum(b + pr + case when n = game.set_size(set_idx) then 1000 * game.set_pts(set_idx) else 0 end) from sb), 0)
+        + coalesce((select sum(x) from (select round(sum((array[10,20,40,80,160,400])[rarity + 1] * game.set_pts(set_idx) * (0.4 + 0.6 * g / 100.0)))
+                             + sum(case when g = 100 then 50 * game.set_pts(set_idx) else 0 end) x from vs group by set_idx) vx), 0)
         + coalesce((select sum(150 * game.set_pts(el.set_idx)) from el
                      where el.cnt = (select count(*) from game.cards k2 where k2.set_idx = el.set_idx and k2.element = el.element)), 0)
         + game.perf_bonus((select badges from game.players where user_id = u)))
@@ -1949,6 +1956,14 @@ declare u uuid := game.me(); v_kind text := case when p_kind in ('score','cards'
 begin
   with best as (
     select c.user_id, c.card_id, max(c.grade) g from game.copies c group by 1, 2),
+  vbest as (
+    select c.user_id, k.set_idx, k.rarity, max(c.grade) g from game.copies c join game.cards k on k.id = c.card_id
+     where c.v > 0 group by c.user_id, c.card_id, c.v, k.set_idx, k.rarity),
+  vsum as (
+    select user_id, sum(x) vp from (
+      select user_id, round(sum((array[10,20,40,80,160,400])[rarity + 1] * game.set_pts(set_idx) * (0.4 + 0.6 * g / 100.0)))
+                      + sum(case when g = 100 then 50 * game.set_pts(set_idx) else 0 end) x
+        from vbest group by user_id, set_idx) vx group by user_id),
   per as (
     select b.user_id, k.set_idx, k.element, k.rarity, b.g from best b join game.cards k on k.id = b.card_id),
   set_base as (
@@ -1965,6 +1980,7 @@ begin
     select pl.user_id, pl.name,
            (round((coalesce((select sum(b + pr + case when n = game.set_size(set_idx) then 1000 * game.set_pts(set_idx) else 0 end) from set_base sb where sb.user_id = pl.user_id), 0)
           + coalesce((select sum(150 * game.set_pts(set_idx)) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0)
+          + coalesce((select vp from vsum where vsum.user_id = pl.user_id), 0)
           + game.perf_bonus(pl.badges)) * (1 + 0.1 * pl.asc_level)) + pl.legacy)::int score,
            coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
            pl.asc_level ascn, pl.legacy lgc, pl.dv_best depth,

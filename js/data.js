@@ -533,7 +533,13 @@ const UPDATES = [
           'The Wandering Merchant opens in its own window.',
         ],
       ],
-      ['Fixes', ['Alt Art pack openings no longer flicker.']],
+      [
+        'Fixes',
+        [
+          'Alt Art pack openings no longer flicker.',
+          'Holo and Alt Art cards now add to your collection score: the best copy of each version counts, so a Holo or Alt Art upgrade raises your score.',
+        ],
+      ],
     ],
   },
   {
