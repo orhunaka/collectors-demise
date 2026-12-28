@@ -122,7 +122,11 @@ function dvGen(seed, floor) {
     const r = rooms[ri2];
     if (k < nFight) {
       r.type = 'fight';
-      r.foes = 1 + Math.floor(R() * 3);
+      // 1-3 monsters: one fewer before floor 5, one more from floor 10 (the map and the fight use this same number)
+      r.foes = Math.max(
+        1,
+        Math.min(3, 1 + Math.floor(R() * 3) + (floor >= 10 ? 1 : 0) - (floor < 5 ? 1 : 0)),
+      );
     } else if (k === nFight) r.type = 'chest';
     else if (k === nFight + 1) r.type = 'shrine';
   });
@@ -502,7 +506,8 @@ function dvDraw(cv, time, dt) {
       g.fillStyle = r.done ? 'rgba(63,224,192,.06)' : `rgba(255,60,60,${0.08 + 0.04 * Math.sin(time * 3)})`;
       g.fillRect(sx(r.x), sy(r.y), r.w * t, r.h * t);
       if (!r.done)
-        for (let k = 0; k < r.foes; k++) dvFoe(g, X + (k - (r.foes - 1) / 2) * t * 1.1, Y, t, time + k);
+        for (let k = 0, n = DV.fight && DV.fight.room === r ? DV.fight.foes.length : r.foes; k < n; k++)
+          dvFoe(g, X + (k - (n - 1) / 2) * t * 1.1, Y, t, time + k);
       else dvMark(g, X, Y, t, '#3fe0c0');
     } else if (r.type === 'chest') dvChest(g, X, Y, t, r.done, time);
     else if (r.type === 'shrine') dvShrine(g, X, Y, t, r.done, time);
@@ -834,7 +839,7 @@ const dvSkTxt = el =>
   })[el];
 function dvFightStart(room) {
   const f = DV.floor,
-    n = Math.max(1, Math.min(3, room.foes + (f >= 10 ? 1 : 0) - (f < 5 ? 1 : 0))),
+    n = room.foes,
     foes = [];
   for (let k = 0; k < n; k++) {
     const el = DG_ELS[ri(0, 5)],
