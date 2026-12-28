@@ -140,6 +140,24 @@ const sfx = {
     tone({ t, m: 55, glide: 79, dur: 1.05, type: 'triangle', vol: 0.07, a: 0.9 });
     noiseHit({ t, dur: 1.05, type: 'bandpass', f0: 400, f1: 5000, q: 2, vol: 0.06 });
   },
+  // a d20 tumbling across the table, then landing
+  dice() {
+    const c = ac();
+    if (!c) return;
+    const t = c.currentTime;
+    [0, 0.09, 0.17, 0.26, 0.37, 0.5, 0.66, 0.86].forEach((d, i) =>
+      noiseHit({
+        t: t + d,
+        dur: 0.05,
+        type: 'bandpass',
+        f0: 1400 + (i % 3) * 600,
+        q: 2,
+        vol: 0.2 - i * 0.015,
+      }),
+    );
+    tone({ t: t + 1.02, m: 45, glide: 38, dur: 0.12, vol: 0.25 });
+    noiseHit({ t: t + 1.02, dur: 0.08, type: 'lowpass', f0: 1200, vol: 0.25 });
+  },
   chime(r) {
     const c = ac();
     if (!c) return;

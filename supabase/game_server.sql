@@ -2348,8 +2348,8 @@ begin
   f := d.foes -> 0;
   v_fel := f ->> 'el';
   v_alive := array(select (i - 1)::int from jsonb_array_elements(d.party) with ordinality t(x, i) where (x ->> 'hp')::int > 0);
-  if p_skill is null then
-    for v_i in select unnest(v_alive) loop
+  -- the squad's power against the first monster (used by Attack, and when the monster strikes back after a skill)
+  for v_i in select unnest(v_alive) loop
       c := d.party -> v_i;
       v_cel := game.dg_el(c);
       -- the boss's Ward: cards of the warded element add nothing
@@ -2370,6 +2370,7 @@ begin
       v_base := round(v_sum::numeric / v_n); v_adv := round(v_advs::numeric / v_n);
       v_bf := round(v_bfs::numeric / v_n); v_wk := round(v_wks::numeric / v_n);
     end if;
+  if p_skill is null then
     v_sg := 1 + floor(random() * 20)::int;
     v_pp := v_base + v_adv + v_bf + v_sg;
     v_fsg := 1 + floor(random() * 20)::int;
@@ -2435,9 +2436,34 @@ begin
       d.bulwark := true; -- Bulwark: blocks the monster's next hit
     end if;
     f := f || jsonb_build_object('hp', greatest(0, (f ->> 'hp')::int - v_df));
-    d.sk := d.sk || jsonb_build_object(p_skill::text, d.turn + 3);
+    -- one shared cooldown: after any skill, every card's skills rest for 3 turns
+    select coalesce(jsonb_object_agg(i::text, d.turn + 4), '{}'::jsonb) into d.sk
+      from generate_series(0, jsonb_array_length(d.party) - 1) i;
     v_clash := jsonb_build_object('skill', v_sk, 'el', v_cel, 'slot', p_skill, 'df', v_df, 'dc', 0, 'heal', v_heal,
                                   'kills2', v_kills, 'wk', v_wk);
+    -- the monster still takes its turn: a d20 roll against the squad, and if it wins, one card is hit
+    if (f ->> 'hp')::int > 0 then
+      v_sg := 1 + floor(random() * 20)::int;
+      v_pp := v_base + v_adv + v_bf + v_sg;
+      v_fsg := 1 + floor(random() * 20)::int;
+      v_fp := (f ->> 'p')::int + round(v_fadvs::numeric / v_n)::int + v_fsg;
+      v_d := v_pp - v_fp;
+      v_dc := case when v_d <= -15 then 2 when v_d < 0 then 1 else 0 end;
+      if v_fsg = 20 and v_sg <> 20 then v_crit := 'fcrit'; v_dc := 2;
+      elsif v_sg = 20 and v_fsg <> 20 then v_crit := 'crit'; v_dc := 0;
+      elsif v_sg = 1 and v_fsg <> 1 then v_crit := 'fumble'; v_dc := greatest(v_dc, 1);
+      elsif v_fsg = 1 and v_sg <> 1 then v_crit := 'ffumble'; v_dc := 0;
+      end if;
+      if v_dc > 0 and d.bulwark then v_dc := 0; v_blk := true; d.bulwark := false; end if;
+      v_hit := v_alive[1 + floor(random() * array_length(v_alive, 1))::int];
+      if v_dc > 0 then
+        d.party := jsonb_set(d.party, array[v_hit::text, 'hp'], to_jsonb(greatest(0, (d.party -> v_hit ->> 'hp')::int - v_dc)));
+      end if;
+      if (f ->> 'rule') = 'rage' then f := f || jsonb_build_object('p', (f ->> 'p')::int + 1); end if;
+      v_clash := v_clash || jsonb_build_object('counter', true, 'hit', v_hit, 'base', v_base, 'adv', v_adv, 'bf', v_bf,
+        'sg', v_sg, 'pp', v_pp, 'fbase', (f ->> 'p')::int - case when (f ->> 'rule') = 'rage' then 1 else 0 end,
+        'fadv', round(v_fadvs::numeric / v_n)::int, 'fsg', v_fsg, 'fp', v_fp, 'dc', v_dc, 'blk', v_blk, 'crit', v_crit);
+    end if;
   end if;
   d.turn := d.turn + 1;
   if v_kills > 0 then

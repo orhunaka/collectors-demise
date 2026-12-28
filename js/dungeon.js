@@ -166,7 +166,7 @@ function dgAfterLocal(r) {
     dgStat('dgf');
   }
 }
-// the element skills in a Dungeon fight (usable again after 2 turns)
+// the element skills in a Dungeon fight: one shared cooldown (after any skill, all rest 3 turns), and the monster still rolls back
 const DG_SK = {
   ember: 'Inferno',
   tide: 'Mending Wave',
@@ -314,37 +314,38 @@ const LOCAL = {
     let clash,
       wkAny = false,
       extraKills = 0;
-    if (p_skill == null) {
-      let n = 0,
-        sum = 0,
-        advs = 0,
-        bfs = 0,
-        wks = 0,
-        fadvs = 0,
-        ward = false;
-      for (const i of alive) {
-        const c = r.party[i],
-          k = dgCard(c);
-        if (f.rule === 'ward' && hits(k, f.el)) {
-          ward = true;
-          continue;
-        }
-        const wk = isWeekCard(k) ? 3 : 0;
-        if (wk) wkAny = true;
-        n++;
-        sum += dgPow(c);
-        advs += hits(k, f.el) ? 8 : 0;
-        bfs += r.buff + (r.ebuf[k.el] || 0) + wk;
-        wks += wk;
-        fadvs += hits(f.el, k) ? 8 : 0;
+    // the squad's power against the first monster (Attack, and the monster's roll back after a skill)
+    let n = 0,
+      sum = 0,
+      advs = 0,
+      bfs = 0,
+      wks = 0,
+      fadvs = 0,
+      ward = false;
+    for (const i of alive) {
+      const c = r.party[i],
+        k = dgCard(c);
+      if (f.rule === 'ward' && hits(k, f.el)) {
+        ward = true;
+        continue;
       }
-      const m = Math.max(1, n),
-        base = Math.round(sum / m),
-        adv = Math.round(advs / m),
-        bf = Math.round(bfs / m),
-        wk = Math.round(wks / m),
-        fadv = Math.round(fadvs / m),
-        sg = ri(1, 20),
+      const wk = isWeekCard(k) ? 3 : 0;
+      if (wk) wkAny = true;
+      n++;
+      sum += dgPow(c);
+      advs += hits(k, f.el) ? 8 : 0;
+      bfs += r.buff + (r.ebuf[k.el] || 0) + wk;
+      wks += wk;
+      fadvs += hits(f.el, k) ? 8 : 0;
+    }
+    const m = Math.max(1, n),
+      base = Math.round(sum / m),
+      adv = Math.round(advs / m),
+      bf = Math.round(bfs / m),
+      wk = Math.round(wks / m),
+      fadv = Math.round(fadvs / m);
+    if (p_skill == null) {
+      const sg = ri(1, 20),
         fsg = ri(1, 20),
         pp = base + adv + bf + sg,
         fp = f.p + fadv + fsg,
@@ -424,8 +425,48 @@ const LOCAL = {
         heal = 1;
       } else r.bulwark = true;
       f.hp = Math.max(0, f.hp - df);
-      r.sk[p_skill] = r.turn + 3;
+      // one shared cooldown: after any skill, every card's skills rest for 3 turns
+      r.party.forEach((_, i) => (r.sk[i] = r.turn + 4));
       clash = { skill: DG_SK[el], el, slot: p_skill, df, dc: 0, heal, kills2: extraKills };
+      // the monster still takes its turn: a d20 roll against the squad, and if it wins, one card is hit
+      if (f.hp > 0) {
+        const sg = ri(1, 20),
+          fsg = ri(1, 20),
+          pp = base + adv + bf + sg,
+          fp = f.p + fadv + fsg,
+          d = pp - fp;
+        let dc = d <= -15 ? 2 : d < 0 ? 1 : 0,
+          crit = null,
+          blk = false;
+        if (fsg === 20 && sg !== 20) [crit, dc] = ['fcrit', 2];
+        else if (sg === 20 && fsg !== 20) [crit, dc] = ['crit', 0];
+        else if (sg === 1 && fsg !== 1) [crit, dc] = ['fumble', Math.max(dc, 1)];
+        else if (fsg === 1 && sg !== 1) [crit, dc] = ['ffumble', 0];
+        if (dc > 0 && r.bulwark) {
+          dc = 0;
+          blk = true;
+          r.bulwark = false;
+        }
+        const hit = alive[ri(0, alive.length - 1)];
+        if (dc > 0) r.party[hit].hp = Math.max(0, r.party[hit].hp - dc);
+        if (f.rule === 'rage') f.p++;
+        Object.assign(clash, {
+          counter: true,
+          hit,
+          base,
+          adv,
+          bf,
+          sg,
+          pp,
+          fbase: f.p - (f.rule === 'rage' ? 1 : 0),
+          fadv,
+          fsg,
+          fp,
+          dc,
+          blk,
+          crit,
+        });
+      }
     }
     r.turn++;
     for (let i = 0; i < extraKills; i++) {
@@ -563,6 +604,7 @@ async function dgAct(skill) {
   if (!res) return render();
   DGU.clash = { ...res.clash, foe };
   render();
+  if (res.clash.sg) await diceRoll(DGU.clash);
   $$('.dgclash .pw').forEach(el => countUp(el, +el.dataset.to, 450, 300));
   const c = res.clash,
     r = DGS().run;
@@ -686,7 +728,8 @@ function partyHTML(r, fight) {
         adv = f && hits(c, f.el),
         weak = f && hits(f.el, c),
         warded = f && f.rule === 'ward' && hits(c, f.el),
-        hit = DGU.clash && DGU.clash.slot === i;
+        hit =
+          DGU.clash && (DGU.clash.counter ? DGU.clash.dc > 0 && DGU.clash.hit === i : DGU.clash.slot === i);
       const pw = dgPow(x) + bf + (adv ? 8 : 0);
       const inner = `${cardHTML(c, x.g)}<small>${hpPips(x.hp, x.mx)}</small><small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">${dead ? 'Fallen' : `⚔ ${pw}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}${warded ? ' 🛡' : ''}`}</small>`;
       if (!fight || dead) return `<div class="dgslot pc ${dead ? 'dead' : ''}">${inner}</div>`;
@@ -777,30 +820,18 @@ function clashHTML(r, c, small) {
   const x = r.party[c.slot],
     card = dgCard(x);
   if (c.skill)
-    return `<div class="dgclash skill ${small ? 'small' : ''}"><p class="dgcres good" style="--c1:${EL[c.el].c1}">✦ <b>${c.skill}</b> · ${
-      c.kill
-        ? 'Defeated!'
-        : c.df
-          ? `Hit! −${c.df} HP`
-          : c.heal
-            ? 'Every living card heals 1 HP'
-            : c.el === 'grove'
-              ? 'The monster loses 4 power'
-              : c.el === 'stone'
-                ? "The monster's next hit is blocked"
-                : 'Warded: no damage'
-    }${c.kills2 ? ' · the second monster falls' : ''}</p></div>`;
-  const res = c.kill
-    ? 'Defeated!'
-    : c.df && c.dc
-      ? 'Both hit'
-      : c.df
-        ? `Hit! −${c.df} HP`
-        : c.blk && !c.dc
-          ? 'Bulwark blocked the hit'
-          : c.ward
-            ? 'Warded: no damage'
-            : `${card.name} takes ${c.dc} damage`;
+    return `<div class="dgclash skill ${small ? 'small' : ''}"><p class="dgcres good" style="--c1:${EL[c.el].c1}">✦ <b>${c.skill}</b> · ${skillRes(c)}</p>${
+      c.counter
+        ? `<p class="dgcres ${c.dc ? 'bad' : 'good'}">${tf('The monster strikes back: 🎲 {#} against 🎲 {#}', c.fsg, c.sg)} · ${
+            c.blk
+              ? 'Bulwark blocked the hit'
+              : c.dc
+                ? tf('{@} takes {#} damage', dgCard(r.party[c.hit]).name, c.dc)
+                : 'it misses'
+          }</p>`
+        : ''
+    }</div>`;
+  const res = clashRes(c, card.name);
   // the d20s: gold on a natural 20, red on a natural 1 (older clashes may still carry a 0-6 surge)
   const die = n =>
     `<span class="d20 ${n === 20 ? 'nat20' : n === 1 ? 'nat1' : ''}" title="d20 roll">🎲 ${n}</span>`;
@@ -811,6 +842,126 @@ function clashHTML(r, c, small) {
     ffumble: '🍀 The monster fumbles: natural 1',
   }[c.crit];
   return `<div class="dgclash ${small ? 'small' : ''}"><div class="side"><b>${c.squad ? t('Your party') : card.name}</b><div class="pw" data-to="${c.pp}">${c.pp}</div>${die(c.sg)}<small>base ${c.base}${c.adv ? ` · element +${c.adv}` : ''}${c.bf - (c.wk || 0) ? ` · blessings +${c.bf - (c.wk || 0)}` : ''}${c.wk ? ` · ${EL[weekEl()].n} Week +${c.wk}` : ''}</small></div><span class="vs">VS</span><div class="side foeside"><b>${c.foe || 'Monster'}</b><div class="pw" data-to="${c.fp}">${c.fp}</div>${die(c.fsg)}<small>base ${c.fbase}${c.fadv ? ` · element +${c.fadv}` : ''}</small></div>${crit ? `<p class="dgcrit ${c.crit === 'crit' || c.crit === 'ffumble' ? 'good' : 'bad'}">${crit}</p>` : ''}<p class="dgcres ${c.df > 0 ? 'good' : 'bad'}">${res}${c.thorn ? ' · thorns cost 1 HP' : ''}${c.dc && c.df ? (c.squad ? ` · ${card.name} −${c.dc} HP` : ` · your card −${c.dc} HP`) : ''}${c.blk && c.df ? ' · Bulwark blocked the hit' : ''}</p></div>`;
+}
+
+// ---- the d20 throw: every roll of the dice (Attack, and the monster's roll back after a skill) ----
+// a d20 seen face-on: the outline, the faces around the top one, and the number on top
+function d20SVG(n, foe) {
+  const H = [
+      [50, 3],
+      [91, 26],
+      [91, 74],
+      [50, 97],
+      [9, 74],
+      [9, 26],
+    ],
+    T = [
+      [50, 27],
+      [73, 67],
+      [27, 67],
+    ],
+    poly = (pts, cls) => `<polygon class="${cls}" points="${pts.map(p => p.join(',')).join(' ')}"/>`,
+    faces = [
+      [H[0], H[1], T[0], 'f2'],
+      [H[1], T[1], T[0], 'f1'],
+      [H[1], H[2], T[1], 'f3'],
+      [H[2], H[3], T[1], 'f2'],
+      [H[3], T[2], T[1], 'f1'],
+      [H[3], H[4], T[2], 'f3'],
+      [H[4], H[5], T[2], 'f2'],
+      [H[5], T[0], T[2], 'f1'],
+      [H[5], H[0], T[0], 'f3'],
+    ];
+  return `<svg viewBox="0 0 100 100" class="d20svg ${foe ? 'mon' : ''}" aria-hidden="true">${faces.map(f => poly(f.slice(0, 3), f[3])).join('')}${poly(T, 'top')}<text x="50" y="57" class="dnum">${n}</text></svg>`;
+}
+// throw both dice, land them on the server's numbers, then show the sums and what happened
+function diceRoll(c) {
+  return new Promise(done => {
+    const r = DGS().run,
+      card = r && r.party[c.counter ? c.hit : c.slot] ? dgCard(r.party[c.counter ? c.hit : c.slot]) : null,
+      name = card ? card.name : '',
+      me = c.base + c.adv + c.bf,
+      them = c.fbase + c.fadv;
+    const res = c.counter
+      ? c.blk
+        ? 'Bulwark blocked the hit'
+        : c.dc
+          ? tf('{@} takes {#} damage', name, c.dc)
+          : 'The monster misses'
+      : clashRes(c, name);
+    const good = c.counter ? !c.dc : c.df > 0 && !c.dc;
+    const crit = {
+      crit: '✨ CRITICAL! Natural 20',
+      fcrit: '💀 The monster rolls a natural 20!',
+      fumble: '💥 FUMBLE! Natural 1',
+      ffumble: '🍀 The monster fumbles: natural 1',
+    }[c.crit];
+    modal(
+      `<div class="dice">${
+        c.counter
+          ? `<h2>✦ ${c.skill}</h2><p class="dgcres good dskill">${skillRes(c)}</p><p class="mute">The monster strikes back</p>`
+          : `<h2>⚔ Attack</h2><p class="mute">${tf('Your party against {@}', c.foe || 'the monster')}</p>`
+      }<div class="drow"><div class="dside"><b>${t('Your party')}</b><div class="dthrow">${d20SVG(1)}</div><p class="dsum">🎲 ${c.sg} + ⚔ ${me} = <b>${c.pp}</b></p></div><span class="vs">VS</span><div class="dside"><b>${c.foe || 'Monster'}</b><div class="dthrow mon">${d20SVG(1, true)}</div><p class="dsum">🎲 ${c.fsg} + ⚔ ${them} = <b>${c.fp}</b></p></div></div>${
+        crit
+          ? `<p class="dgcrit dlate ${c.crit === 'crit' || c.crit === 'ffumble' ? 'good' : 'bad'}">${crit}</p>`
+          : ''
+      }<p class="dgcres dlate ${good ? 'good' : 'bad'}">${res}</p><button class="pri dlate" data-a="close">Continue</button></div>`,
+    );
+    sfx.dice && sfx.dice();
+    const nums = $$('#mbox .dnum'),
+      final = [c.sg, c.fsg],
+      t0 = performance.now();
+    // the numbers flicker while the dice tumble, then settle on the real rolls
+    const flick = setInterval(() => {
+      const el = performance.now() - t0;
+      nums.forEach((n, i) => {
+        if (el < 950 + i * 160) n.textContent = 1 + Math.floor(Math.random() * 20);
+      });
+    }, 70);
+    setTimeout(() => {
+      clearInterval(flick);
+      const box = $('#mbox .dice');
+      if (!box) return done();
+      nums.forEach((n, i) => {
+        n.textContent = final[i];
+        const th = n.closest('.dthrow');
+        th.classList.add(final[i] === 20 ? 'nat20' : final[i] === 1 ? 'nat1' : 'land');
+      });
+      box.classList.add('landed');
+      if (c.sg === 20 || c.fsg === 20) sfx.chime && sfx.chime(c.sg === 20 ? 4 : 1);
+      done();
+    }, 1150);
+  });
+}
+// what a skill did, in a few words
+function skillRes(c) {
+  return (
+    (c.kill
+      ? 'Defeated!'
+      : c.df
+        ? `Hit! −${c.df} HP`
+        : c.heal
+          ? 'Every living card heals 1 HP'
+          : c.el === 'grove'
+            ? 'The monster loses 4 power'
+            : c.el === 'stone'
+              ? "The monster's next hit is blocked"
+              : 'Warded: no damage') + (c.kills2 ? ' · the second monster falls' : '')
+  );
+}
+// what an Attack did, in a few words (the clash panel and the dice say the same)
+function clashRes(c, name) {
+  return c.kill
+    ? 'Defeated!'
+    : c.df && c.dc
+      ? 'Both hit'
+      : c.df
+        ? `Hit! −${c.df} HP`
+        : c.blk && !c.dc
+          ? 'Bulwark blocked the hit'
+          : c.ward
+            ? 'Warded: no damage'
+            : tf('{@} takes {#} damage', name, c.dc);
 }
 
 function restTxt(r) {

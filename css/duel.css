@@ -1014,3 +1014,203 @@ button.dgslot.pc:not(:disabled):hover .card {
     width: 100%;
   }
 }
+
+/* The d20 throw (Dungeon Attack, and the monster's roll back after a skill) */
+.dice {
+  text-align: center;
+  padding: 6px 4px 2px;
+}
+.dice h2 {
+  margin: 0 0 2px;
+}
+.dice > .mute {
+  margin: 0 0 14px;
+}
+.drow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.dside {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.dside > b {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.drow .vs {
+  font-weight: 900;
+  color: var(--mute);
+}
+.dthrow {
+  width: 118px;
+  height: 118px;
+  animation: dthrow 1.15s cubic-bezier(0.25, 0.9, 0.3, 1) both;
+}
+.dthrow.mon {
+  animation-name: dthrowf;
+  animation-delay: 0.05s;
+}
+.d20svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 10px 14px #0009);
+}
+.d20svg polygon {
+  stroke: #fff6;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.d20svg .top {
+  fill: #9b6bff;
+}
+.d20svg .f1 {
+  fill: #7a4ae6;
+}
+.d20svg .f2 {
+  fill: #5a33b8;
+}
+.d20svg .f3 {
+  fill: #43248c;
+}
+.d20svg.mon .top {
+  fill: #ff6b5c;
+}
+.d20svg.mon .f1 {
+  fill: #e0473c;
+}
+.d20svg.mon .f2 {
+  fill: #b0302a;
+}
+.d20svg.mon .f3 {
+  fill: #84201d;
+}
+.dnum {
+  fill: #fff;
+  font-size: 21px;
+  font-weight: 900;
+  font-family: inherit;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #0006;
+  stroke-width: 2px;
+}
+/* tumbling in from above, bouncing once, then resting */
+@keyframes dthrow {
+  0% {
+    transform: translate(-90px, -170px) rotate(-560deg) scale(0.55);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  62% {
+    transform: translate(6px, 8px) rotate(-30deg) scale(1.04);
+  }
+  80% {
+    transform: translate(-2px, -10px) rotate(8deg) scale(1);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes dthrowf {
+  0% {
+    transform: translate(90px, -170px) rotate(560deg) scale(0.55);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  62% {
+    transform: translate(-6px, 8px) rotate(30deg) scale(1.04);
+  }
+  80% {
+    transform: translate(2px, -10px) rotate(-8deg) scale(1);
+  }
+  100% {
+    transform: none;
+  }
+}
+.dthrow.land,
+.dthrow.nat20,
+.dthrow.nat1 {
+  animation: dland 0.35s ease-out;
+}
+.dthrow.nat20 .d20svg {
+  filter: drop-shadow(0 0 14px #ffd76a) drop-shadow(0 0 30px #ffb300);
+}
+.dthrow.nat20 .d20svg polygon {
+  stroke: #ffe9a8;
+  stroke-width: 2.2;
+}
+.dthrow.nat1 .d20svg {
+  filter: drop-shadow(0 0 12px #ff3b3b) grayscale(0.35);
+}
+@keyframes dland {
+  40% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* the sums, the result and Continue appear once the dice land */
+.dice .dsum,
+.dice .dlate {
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+.dice .dsum {
+  margin: 0;
+  font-size: 15px;
+}
+.dice .dsum b {
+  font-size: 20px;
+  color: var(--gold, #ffd76a);
+}
+.dice.landed .dsum,
+.dice.landed .dlate {
+  opacity: 1;
+  transform: none;
+}
+.dice.landed .dgcres {
+  transition-delay: 0.15s;
+}
+.dice.landed button.dlate {
+  transition-delay: 0.3s;
+}
+.dice .dgcres {
+  font-size: 18px;
+  margin: 14px 0 10px;
+}
+.dice .dgcrit {
+  margin: 12px 0 0;
+}
+.dice button.dlate {
+  min-width: 160px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dthrow,
+  .dthrow.mon {
+    animation-duration: 0.01s;
+  }
+}
+
+.dice .dskill {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
