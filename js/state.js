@@ -17,9 +17,9 @@ const best = id => {
 const uniqIn = si => setCards(si).filter(c => copies(c.id).length).length;
 const uniq = () => CARDS.filter(c => copies(c.id).length).length;
 const unlocked = si => si === 0 || uniqIn(si - 1) >= UNLOCK_AT;
-// v6.1 a set's Holo and Alt Art packs: its variants unlocked by Ascension and a normal copy of every one of its cards
+// v6.1 a set's Holo and Alt Art packs: open once you own a normal copy of every one of its cards (no Ascension needed)
 const normIn = si => setCards(si).filter(c => copies(c.id).some(x => !x.v)).length;
-const varPackOk = si => ascLevel() >= varAsc(si) && normIn(si) >= setCards(si).length;
+const varPackOk = si => normIn(si) >= setCards(si).length;
 const packOk = k => unlocked(PACKS[k].set) && (!PACKS[k].var || varPackOk(PACKS[k].set));
 const sorted = id => [...copies(id)].sort((a, b) => b.g - a.g);
 // The copy to show off: an Alt Art first, then a Holo, then the best grade
@@ -45,8 +45,8 @@ const fodder = id => {
   const k = kept(id);
   return sorted(id).filter(x => !x.v && !k.has(x.u));
 };
-// Once Ascension unlocks the set's variants (or once one is found) the binder has Holo and Alt Art slots too
-const vOn = si => ascLevel() >= varAsc(si) || varIn(si, 1)[0] > 0 || varIn(si, 2)[0] > 0;
+// Once the set's variants can be found (Ascension, its Holo and Alt Art packs, or one already found) the binder has their slots too
+const vOn = si => ascLevel() >= varAsc(si) || varPackOk(si) || varIn(si, 1)[0] > 0 || varIn(si, 2)[0] > 0;
 // Binder slots filled / total: regular versions, plus Holo and Alt Art when they are on
 const binderN = si => {
   const cs = setCards(si);

@@ -253,9 +253,9 @@ function vCol() {
      })
      .join('')}</div>
    ${
-     ascLevel() >= varAsc(si)
+     vOn(si)
        ? `<div class="vcount"><span><b class="vtag">Holo</b> ${varIn(si, 1)[0]} / ${varIn(si, 1)[1]}</span><span><b class="vtag alt">Alt Art</b> ${varIn(si, 2)[0]} / ${varIn(si, 2)[1]}</span><small class="mute">Epic, Legendary and Mythic cards</small></div>`
-       : `<div class="vcount vlock" aria-label="Holo and Alt Art cards are locked until Ascension ${varAsc(si)}"><span><b class="vtag">Holo</b> <span class="vx" aria-hidden="true">✕</span></span><span><b class="vtag alt">Alt Art</b> <span class="vx" aria-hidden="true">✕</span></span><small class="mute">Unlock at Ascension ${varAsc(si)}</small></div>`
+       : `<div class="vcount vlock" aria-label="Holo and Alt Art cards are locked: collect every normal card of the set"><span><b class="vtag">Holo</b> <span class="vx" aria-hidden="true">✕</span></span><span><b class="vtag alt">Alt Art</b> <span class="vx" aria-hidden="true">✕</span></span><small class="mute">Collect every normal card to unlock</small></div>`
    }</div>
   <div class="panel els">${ELK.map(k => {
     const all = setCards(si).filter(c => c.el === k),
@@ -360,18 +360,13 @@ function packBtns(k) {
 // v6.1 a set's Holo and Alt Art packs, or what is still needed to open them
 function varPacksHTML(si) {
   const st = SETS[si],
-    need = varAsc(si),
-    lv = ascLevel(),
     have = normIn(si),
     all = setCards(si).length;
   if (varPackOk(si))
     return `<h3 class="vph">Holo &amp; Alt Art packs</h3><div class="packs">${VTIERS.map(t => packPanel(PK(si, t))).join('')}</div>`;
   const row = (done, txt) =>
     `<li class="${done ? 'ok' : ''}"><span class="vpck">${done ? '✓' : ''}</span>${txt}</li>`;
-  return `<h3 class="vph">Holo &amp; Alt Art packs</h3><div class="panel vplock"><div class="vpbox">${VTIERS.map(t => pbox(PK(si, t))).join('')}</div><div><b>🔒 ${st.n} Holo Pack and Alt Art Pack</b><p class="mute">3 cards, all Epic or better, every card a Holo or an Alt Art. To open them:</p><ul class="vpreq">${row(
-    lv >= need,
-    `Reach Ascension ${need}${lv >= need ? '' : ` <span class="mute">(you're at ${lv})</span>`}`,
-  )}${row(have >= all, `Collect every normal ${st.n} card <span class="mute">(${have} / ${all})</span>`)}</ul></div></div>`;
+  return `<h3 class="vph">Holo &amp; Alt Art packs</h3><div class="panel vplock"><div class="vpbox">${VTIERS.map(t => pbox(PK(si, t))).join('')}</div><div><b>🔒 ${st.n} Holo Pack and Alt Art Pack</b><p class="mute">3 cards, all Epic or better, every card a Holo or an Alt Art. To open them:</p><ul class="vpreq">${row(have >= all, `Collect every normal ${st.n} card <span class="mute">(${have} / ${all})</span>`)}</ul></div></div>`;
 }
 // Creator's Pack (needs an account: creator cards live on the server)
 function crPackHTML() {

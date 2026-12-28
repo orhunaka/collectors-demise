@@ -45,7 +45,7 @@ function helpTopics() {
       'Open packs to find cards.',
       [
         'Each set has three packs. Pricier packs have better odds, and every pack lists its exact odds.',
-        "Each set also has a <b>Holo Pack</b> and an <b>Alt Art Pack</b>: 3 cards, all Epic or better, every one that version. They open once Ascension has unlocked that set's Holo and Alt Art and you own every normal card of the set.",
+        'Each set also has a <b>Holo Pack</b> and an <b>Alt Art Pack</b>: 3 cards, all Epic or better, every one that version. They open once you own every normal card of the set, no Ascension needed.',
         'Tap <b>Open</b> to swipe through the cards one by one. Pick a number with − and + (or <b>Max</b>) to buy many packs at once, <b>Buy &amp; Open</b> them straight away, or tap <b>Open all</b> to open every pack of that kind you own.',
         'Free packs wait at the top of the page: a basic pack every 10 minutes, a Premium every 2 hours and an Elite every 8 hours. Each one waits until you open it, and its cards come from every set you have unlocked.',
         'A card marked <b>New</b> is one you did not have; <b>Upgrade</b> means it beat your best grade.',
@@ -134,7 +134,7 @@ function helpTopics() {
         'It still pays to collect more before you ascend: every card adds to your score, and 20% of your score is banked forever as Legacy.',
         'Each time you ascend you pick one of three <b>perks</b> that last forever, like more coins an hour or better odds in packs. Not happy with the three on offer? A <b>Perk Reroll</b> shows three new ones for 50,000 coins, 15% more each time, back to 50,000 after you ascend.',
         'Each Ascension level adds 10% to your score, and 20% of your score is banked forever as <b>Legacy</b>.',
-        'Every Ascension unlocks <b>Holo</b> and sketchbook <b>Alt Art</b> cards for one more set: Genesis at Ascension 1, Eclipse at 2, Requiem at 3 and Zenith at 4. In an unlocked set, Epic and better pulls can come out as a Holo or an Alt Art.',
+        "Every Ascension unlocks <b>Holo</b> and sketchbook <b>Alt Art</b> cards for one more set: Genesis at Ascension 1, Eclipse at 2, Requiem at 3 and Zenith at 4. In an unlocked set, Epic and better pulls can come out as a Holo or an Alt Art. Before that, a set's Holo and Alt Art packs already bring them.",
       ],
     ],
     [

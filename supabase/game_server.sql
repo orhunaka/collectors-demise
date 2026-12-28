@@ -213,12 +213,11 @@ create or replace function game.uniq_in(u uuid, s int) returns int language sql 
 create or replace function game.unlocked(u uuid, s int) returns boolean language sql stable set search_path = '' as $$
   select s = 0 or game.uniq_in(u, s - 1) >= 15 $$;
 
--- v6.1 A set's Holo and Alt Art packs: its variants are unlocked by Ascension (set s at Ascension s + 1)
--- and the player owns a normal copy of every one of its cards.
+-- v6.1 A set's Holo and Alt Art packs open once the player owns a normal copy of every one of its cards
+-- (they no longer need an Ascension level; Holo and Alt Art from normal packs still do).
 create or replace function game.var_pack_ok(u uuid, s int) returns boolean language plpgsql stable set search_path = '' as $$
 begin
-  return (select asc_level from game.players where user_id = u) >= s + 1
-     and not exists (select 1 from game.cards c where c.set_idx = s
+  return not exists (select 1 from game.cards c where c.set_idx = s
                       and not exists (select 1 from game.copies x where x.user_id = u and x.card_id = c.id and x.v = 0));
 end $$;
 -- the checks every way of buying or opening a pack goes through
@@ -226,7 +225,7 @@ create or replace function game.pack_check(u uuid, pk game.packs) returns void l
 begin
   if not game.unlocked(u, pk.set_idx) then raise exception 'That set is still locked.'; end if;
   if pk.var is not null and not game.var_pack_ok(u, pk.set_idx) then
-    raise exception 'Collect every normal % card and reach Ascension % to open these packs.', game.set_name(pk.set_idx), pk.set_idx + 1;
+    raise exception 'Collect every normal % card to open these packs.', game.set_name(pk.set_idx);
   end if;
 end $$;
 
@@ -491,12 +490,15 @@ begin
     if not pl.badges ? k and game.uniq_in(u, s) >= (select count(*) from game.cards where set_idx = s) then
       v_new := v_new || jsonb_build_object(k, v_now); end if;
   end loop;
-  -- Perfect set: every card of the set owned at Pristine 100
+  -- Perfect set: every card of the set at Pristine 100, and every Epic, Legendary and Mythic
+  -- also as a Pristine 100 Holo and a Pristine 100 Alt Art
   for s in 0 .. game.set_count() - 1 loop
     k := 'perf' || s;
-    if not pl.badges ? k and (select count(distinct c.card_id) from game.copies c join game.cards g on g.id = c.card_id
-                               where c.user_id = u and g.set_idx = s and c.grade = 100)
-                              >= (select count(*) from game.cards where set_idx = s) then
+    if not pl.badges ? k and not exists (
+         select 1 from game.cards g cross join generate_series(0, 2) t(vn)
+          where g.set_idx = s and (t.vn = 0 or g.rarity >= 3)
+            and not exists (select 1 from game.copies c where c.user_id = u and c.card_id = g.id
+                             and coalesce(c.v, 0) = t.vn and c.grade = 100)) then
       v_new := v_new || jsonb_build_object(k, v_now); end if;
   end loop;
   -- Holo and Alt Art collections (v5.2): every Epic, Legendary and Mythic of a set in that version

@@ -41,10 +41,34 @@ const BADGES = [
   ['set2', 'Requiem Complete', 'Collected every Requiem card', '#ff3b5c', 'set'],
   ['set3', 'Zenith Complete', 'Collected every Zenith card', '#ffe08a', 'set'],
   ['asc', 'Ascended', 'Gave up a full collection to ascend', '#b8a4ff', 'asc'],
-  ['perf0', 'Genesis Absolute', 'Every Genesis card at Pristine 100', '#3fe0c0', 'perf'],
-  ['perf1', 'Total Eclipse', 'Every Eclipse card at Pristine 100', '#c9d2ff', 'perf'],
-  ['perf2', 'Requiem Eternal', 'Every Requiem card at Pristine 100', '#ff3b5c', 'perf'],
-  ['perf3', 'Highest Light', 'Every Zenith card at Pristine 100', '#ffe08a', 'perf'],
+  [
+    'perf0',
+    'Genesis Absolute',
+    'Every Genesis card at Pristine 100, plus its Holo and Alt Art',
+    '#3fe0c0',
+    'perf',
+  ],
+  [
+    'perf1',
+    'Total Eclipse',
+    'Every Eclipse card at Pristine 100, plus its Holo and Alt Art',
+    '#c9d2ff',
+    'perf',
+  ],
+  [
+    'perf2',
+    'Requiem Eternal',
+    'Every Requiem card at Pristine 100, plus its Holo and Alt Art',
+    '#ff3b5c',
+    'perf',
+  ],
+  [
+    'perf3',
+    'Highest Light',
+    'Every Zenith card at Pristine 100, plus its Holo and Alt Art',
+    '#ffe08a',
+    'perf',
+  ],
   ['fusion', 'Fusion Master', 'Found all three Zenith Fusion cards', '#ffb86b', 'fusion'],
   ['pantheon', 'Zenith Pantheon', 'Found all six Zenith Mythics', '#ffe08a', 'sun'],
   ['dgc2', 'Abyss Sovereign', 'Cleared the Dungeon on Abyss', '#ff3b5c', 'skull'],
@@ -127,8 +151,8 @@ function badgesHTML() {
       b =>
         !got[b[0]] &&
         b[0] !== 'reis' &&
-        // the Holo and Alt Art badges appear once variants can drop (Ascension 3)
-        !(/^(holo|alt)\d$/.test(b[0]) && ascLevel() < varAsc(+b[0].slice(-1))) &&
+        // a set's Holo and Alt Art badges appear once its variants can be found
+        !(/^(holo|alt)\d$/.test(b[0]) && !vOn(+b[0].slice(-1))) &&
         (ONLINE() || LOCAL_BADGES.includes(b[0])),
     );
   const when = id => new Date(got[id]).toLocaleDateString(LOCALE());
@@ -213,7 +237,10 @@ function awardLocal() {
   };
   SETS.forEach((_, si) => {
     earned['set' + si] = uniqIn(si) >= setCards(si).length;
-    earned['perf' + si] = setCards(si).every(c => best(c.id) === 100);
+    // every card at 100, and every Epic or better also as a Holo and an Alt Art at 100
+    earned['perf' + si] = setCards(si).every(c =>
+      [0, 1, 2].every(v => (v && c.ri < 3) || copies(c.id).some(x => (x.v || 0) === v && x.g === 100)),
+    );
     earned['holo' + si] = varIn(si, 1)[0] === varIn(si, 1)[1];
     earned['alt' + si] = varIn(si, 2)[0] === varIn(si, 2)[1];
   });
