@@ -939,9 +939,24 @@ button.dgslot.pc:not(:disabled):hover .card {
   font-size: 12px;
   margin-left: auto;
 }
-.dvnew {
-  padding: 6px 12px;
+/* Give up: a quiet pill like the chips, at the end of the row */
+.dvbar .dvnew {
+  margin-left: auto;
+  min-height: 0;
+  height: auto;
+  padding: 5px 12px;
+  border-radius: 20px;
   font-size: 13px;
+  font-weight: 800;
+  line-height: normal;
+  background: transparent;
+  border: 1px solid #ff6b6b55;
+  color: #ff9a9a;
+  box-shadow: none;
+}
+.dvbar .dvnew:hover {
+  background: #ff4d4d22;
+  border-color: #ff6b6b99;
 }
 #dvmap {
   display: block;
