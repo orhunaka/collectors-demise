@@ -1614,3 +1614,52 @@ button.dgslot.pc:not(:disabled):hover .card {
     white-space: nowrap;
   }
 }
+
+/* a skill in the Delve: its animation plays between the hero and the monster */
+.dvcast .dvcb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 14px 0 10px;
+  min-height: 200px;
+}
+.dvcast .dvcs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 120px;
+}
+.dvcast .dvcs b {
+  font-size: 13px;
+  text-align: center;
+}
+.dvcast .dvcc {
+  width: 110px;
+}
+.dvcast .dvcc.mon {
+  height: 150px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--c1) 50%, transparent);
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c1) 22%, transparent), #120e1a 75%);
+}
+.dvcast .dvcc.mon .foeart {
+  width: 86px;
+  height: 86px;
+}
+.dvcast .dlate,
+.dvcast .dlate2 {
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.dvcast.landed .dlate {
+  opacity: 1;
+}
+.dvcast.landed .dlate2 {
+  opacity: 1;
+  transition-delay: 0.25s;
+}

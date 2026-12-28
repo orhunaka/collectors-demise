@@ -1047,6 +1047,68 @@ function dvHurt(n, c) {
   x.hp = Math.max(0, x.hp - n);
   return n;
 }
+// ---- a skill: no dice. The skill's own animation (the Arena's) plays from the hero to the monster in its window,
+// then what it did, and the monster's strike back as numbers. HP changes wait until the window closes.
+let DvFx = null;
+function dvFxClass() {
+  if (DvFx) return DvFx;
+  DvFx = class extends ArFx {
+    constructor(board) {
+      super(board);
+      this.st = { seats: [0, 1].map(() => ({ cur: 0, cards: [{ hp: 0, mx: 1 }] })) };
+    }
+    seat(i) {
+      return this.board.querySelector(`.dvcs[data-s="${i}"]`);
+    }
+    card(i) {
+      return this.board.querySelector(`.dvcs[data-s="${i}"] .dvcc`);
+    }
+    setHp() {}
+    tag(i, txt, col) {
+      const keep = { Mended: 'Mended', Bulwark: 'Bulwark', Poisoned: 'Weakened' }[txt];
+      if (keep) super.tag(i, t(keep), col);
+    }
+    async land(e, d, h, cls) {
+      this.num(d, h.dmg ? `−${h.dmg}` : t('Blocked'), cls);
+      await this.shake(d, 1);
+    }
+  };
+  return DvFx;
+}
+function dvCast(c, foe, two, next) {
+  return new Promise(done => {
+    const x = dvHero(),
+      k = dgCard(x),
+      el = c.el || k.el,
+      counter = c.counter
+        ? `<p class="dgcres ${c.dc ? 'bad' : 'good'} dlate2">${tf('The monster strikes back: 🎲 {#} against 🎲 {#}', c.fsg, c.sg)} · ${
+            c.blk
+              ? t('Bulwark blocked the hit')
+              : c.dc
+                ? tf('{@} takes {#} damage', k.name, c.dc)
+                : t('it misses')
+          }</p>`
+        : '';
+    modal(
+      `<div class="dice dvcast" style="--c1:${EL[el].c1};--c2:${EL[el].c2}"><h2>✦ ${c.skill}</h2><p class="mute">${tf('{@} against {@}', k.name, foeName(foe))}</p><div class="dvcb"><div class="arfx"></div><div class="dvcs" data-s="0"><div class="dvcc">${cardHTML(k, x.g)}</div><b>${k.name}</b></div><span class="vs">VS</span><div class="dvcs" data-s="1"><div class="dvcc mon" style="--c1:${EL[foe.el].c1};--c2:${EL[foe.el].c2}">${foeArt(foe.el, true)}</div><b>${foeName(foe)}</b></div></div><p class="dgcres good dlate">${t(skillRes(c))}</p>${counter}${next ? `<div class="dnext dlate2">${next}<button class="ghost" data-a="close">Continue</button></div>` : '<button class="pri dlate2" data-a="close">Continue</button>'}</div>`,
+    );
+    closeModal.hook = done;
+    const box = $('#mbox .dvcb');
+    const fx = new (dvFxClass())(box);
+    const ev = { a: 0, d: 1, dmg: c.df, ko: c.kill, v: c.heal, el, hp: 0 };
+    if (el === 'tide') ev.d = 0;
+    if (el === 'stone') Object.assign(ev, { d: 0, v: dvHas('wall') ? 3 : 2 });
+    if (el === 'storm' && two) ev.h2 = { dmg: c.df };
+    sfx.riser && sfx.riser();
+    (fx[el] ? fx[el](ev) : Promise.resolve())
+      .catch(() => {})
+      .then(() => {
+        const b = $('#mbox .dvcast');
+        if (b) b.classList.add('landed');
+        sfx.chime && sfx.chime(3);
+      });
+  });
+}
 // the next move, offered in the dice window while the fight goes on
 const dvNextBtns = (k, wait) =>
   `<button class="gold" data-a="dvnext" data-v="atk">⚔ Attack</button><button class="arskbtn dgsk" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}" data-a="dvnext" data-v="sk" ${wait ? 'disabled' : ''}>✦ ${DG_SK[k.el]}${wait ? ` · ${tf('ready in {#}', wait)}` : ''}</button>`;
@@ -1063,7 +1125,9 @@ async function dvActOnline(skill) {
   DV.busy = true;
   DV.next = null;
   // the dice first: the HP bars, the result and the hit animation wait until the throw is closed
-  if (c.sg) await diceRoll(c, DV.party, goesOn ? dvNextBtns(hk, Math.max(0, run.sk - run.turn)) : '');
+  const nx0 = goesOn ? dvNextBtns(hk, Math.max(0, run.sk - run.turn)) : '';
+  if (c.skill) await dvCast(c, F.foes[0], F.foes.length > 1, nx0);
+  else if (c.sg) await diceRoll(c, DV.party, nx0);
   DV.busy = false;
   if (c.stand) toast(DV_STAND[c.stand] || c.stand);
   const room = F.room;
@@ -1089,6 +1153,7 @@ async function dvAct(skill) {
   if (!F || DV.busy) return;
   if (ONLINE()) return dvActOnline(skill);
   const f = F.foes[0],
+    two = F.foes.length > 1,
     s = dvSums(f),
     ca = dvCritAt(),
     hit = dvFoeDmg(DV.floor);
@@ -1176,7 +1241,8 @@ async function dvAct(skill) {
     wait = Math.max(0, (DV.sk[0] || 0) - DV.turn),
     hk = dgCard(dvHero());
   DV.next = null;
-  if (c.sg) await diceRoll(c, DV.party, goesOn ? dvNextBtns(hk, wait) : '');
+  if (c.skill) await dvCast(c, f, two, goesOn ? dvNextBtns(hk, wait) : '');
+  else if (c.sg) await diceRoll(c, DV.party, goesOn ? dvNextBtns(hk, wait) : '');
   DV.busy = false;
   DV.clash = c;
   if (c.stand) toast(c.stand);
