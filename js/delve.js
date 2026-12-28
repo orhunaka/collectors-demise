@@ -250,7 +250,7 @@ function dvReveal(snap) {
 // a tap on the map: walk there along the corridors
 function dvTap(tx, ty) {
   const m = DV.map;
-  if (!m || DV.fight || DV.over) return;
+  if (!m || DV.fight || DV.over || DV.shop) return;
   if (DV.offer) return dvOfferShow();
   if (tx < 0 || ty < 0 || tx >= DV_W || ty >= DV_H || !m.grid[dvIdx(tx, ty)] || !m.seen[dvIdx(tx, ty)])
     return;
@@ -300,6 +300,8 @@ function dvClear() {
   DV.clash = null;
   DV.msg = dvLeft(DV.map) ? '⚔ Room cleared' : '⚔ Room cleared. The stairs are open!';
   sfx.chime && sfx.chime(dvLeft(DV.map) ? 1 : 3);
+  // a beaten boss leaves a merchant behind
+  if (r.boss) DV.shop = true;
   dvHud();
 }
 function dvDown() {
@@ -333,14 +335,16 @@ function dvHud() {
   hud.innerHTML = `<div class="dvbar"><b>Floor ${DV.floor}</b><span class="dvchip lock" title="Monster power on this floor">👹 ⚔ ${dvFoePow(DV.floor)}+</span><span class="dvchip ${left ? '' : 'ok'}">⚔ Monster rooms ${fights.length - left} / ${fights.length}</span><span class="dvchip ${left ? 'lock' : 'ok'}">${left ? '🔒 Stairs sealed' : '⬇ Stairs open'}</span><span class="dvchip ok" title="Loot this run">💰 ${fmt(DV.loot || 0)}${DV.lpk ? ` · 🎴 ${DV.lpk}` : ''}</span>${DV.floor % 5 === 0 ? '<span class="dvchip boss">👑 Boss floor</span>' : ''}<span class="mute dvseed">seed ${m.seed.toString(36)}</span><button class="ghost dvnew" data-a="dvnew">⟳ New floor</button></div>${dvBoonsHTML()}${DV.offer ? '<button class="gold dvpend" data-a="dvoffer">✦ Choose your boon</button>' : ''}`;
   act.innerHTML = DV.over
     ? dvOverHTML()
-    : DV.fight
-      ? dvFightHTML()
-      : dvPartyHTML() +
-        (DV.msg === 'stairs'
-          ? `<div class="dvpanel"><b>⬇ Stairs to floor ${DV.floor + 1}</b><span class="mute">${tf('Go deeper, or leave now with your loot ({@}).', `💰 ${fmt(DV.loot || 0)}`)}</span><button data-a="dvleave">Leave with loot</button><button class="gold" data-a="dvdown">Descend</button></div>`
-          : DV.msg
-            ? `<div class="dvpanel"><b>${DV.msg}</b></div>`
-            : `<div class="dvpanel"><span class="mute">Tap the map to walk. Clear every monster room (red), then take the stairs.</span></div>`);
+    : DV.shop
+      ? dvShopHTML()
+      : DV.fight
+        ? dvFightHTML()
+        : dvPartyHTML() +
+          (DV.msg === 'stairs'
+            ? `<div class="dvpanel"><b>⬇ Stairs to floor ${DV.floor + 1}</b><span class="mute">${tf('Go deeper, or leave now with your loot ({@}).', `💰 ${fmt(DV.loot || 0)}`)}</span><button data-a="dvleave">Leave with loot</button><button class="gold" data-a="dvdown">Descend</button></div>`
+            : DV.msg
+              ? `<div class="dvpanel"><b>${DV.msg}</b></div>`
+              : `<div class="dvpanel"><span class="mute">Tap the map to walk. Clear every monster room (red), then take the stairs.</span></div>`);
   // while fighting, the map shrinks so the fight fits on the screen
   const wrap = hud.closest('.dvwrap');
   if (wrap) wrap.classList.toggle('fighting', !!DV.fight);
@@ -833,6 +837,8 @@ function dvGo() {
   DV.lpk = 0;
   DV.kills = 0;
   DV.might = 0;
+  DV.mk = {};
+  DV.shop = false;
   dvNew(1);
   render();
 }
@@ -909,14 +915,20 @@ function dvSums(f) {
   return {
     base: dgPow(x),
     adv: adv ? 8 : 0,
-    bf: wk + 3 * dvHas('sharp') + 10 * dvHas('berserk') + (adv ? 5 * dvHas('hunter') : 0) + (DV.might || 0),
+    bf:
+      wk +
+      3 * dvHas('sharp') +
+      10 * dvHas('berserk') +
+      (adv ? 5 * dvHas('hunter') : 0) +
+      (DV.might || 0) +
+      3 * dvMk('whet'),
     wk,
     fadv: hits(f.el, k) ? 8 : 0,
   };
 }
 // both d20s: Steady Hand and Lucky Die raise the lowest your die can land on
 function dvRoll(f, s) {
-  const sg = Math.max(dvHas('lucky') ? 6 : dvHas('steady') ? 3 : 1, ri(1, 20)),
+  const sg = Math.max(dvHas('lucky') ? 6 : dvHas('steady') ? 3 : 1, 1 + 3 * dvMk('charm'), ri(1, 20)),
     fsg = ri(1, 20),
     pp = s.base + s.adv + s.bf + sg,
     fp = f.p + s.fadv + fsg;
@@ -973,7 +985,7 @@ async function dvAct(skill) {
     if ((DV.sk[0] || 0) > DV.turn) return;
     const k = dgCard(x),
       el = k.el,
-      up = dvHas('empower') ? 1 : 0;
+      up = (dvHas('empower') ? 1 : 0) + dvMk('tome');
     let df = 0,
       heal = 0,
       kills2 = 0;
@@ -1253,4 +1265,69 @@ function dvOverHTML() {
   const o = DV.over,
     k = dgCard(dvHero());
   return `<div class="panel dvover ${o.left ? 'won' : 'fell'}"><h3>${o.left ? '🏆 You left the Delve' : '☠ You fell'}</h3><p class="mute">${k.name} · ${o.left ? tf('made it out from floor {#}', o.floor) : tf('fell on floor {#}', o.floor)}</p><div class="dvsum"><div><b>${o.floor}</b><span class="mute">Floor reached</span></div><div><b>${o.kills}</b><span class="mute">Monsters defeated</span></div><div><b>💰 ${fmt(o.loot)}</b><span class="mute">Loot kept</span></div>${o.lpk ? `<div><b>🎴 ${o.lpk}</b><span class="mute">Packs</span></div>` : ''}</div>${o.lost ? `<p class="mute">${tf('Falling cost half your loot: {#} coins lost.', o.lost)}</p>` : ''}<p class="mute">${tf('Best floor this session: {#}', DV.best)} · Test mode: loot is not added to your coins yet.</p><button class="gold" data-a="dvreset">New run</button></div>`;
+}
+
+// ---- the merchant: after every boss, spend the run's loot on upgrades (or walk on) ----
+// [id, icon, name, what it does, base price, most you can buy (0 = any)]. Each purchase of the same thing costs 50% more,
+// and prices grow with depth. Coins spent here are gone from the loot you would take home.
+const DV_SHOP = [
+  ['whet', '⚔', 'Whetstone', '+3 power for the rest of the run.', 120, 0],
+  ['heart', '♥', 'Heart Tonic', '+4 max HP, and heal 4.', 140, 0],
+  ['draught', '✚', 'Healing Draught', 'Heal to full.', 90, 0],
+  ['ward', '⬡', 'Ward Charm', 'Block the next 2 hits.', 100, 0],
+  [
+    'tome',
+    '✸',
+    'Skill Tome',
+    'Your skill gets stronger: +1 damage, +2 healing or 3 more power taken.',
+    180,
+    3,
+  ],
+  [
+    'charm',
+    '🎲',
+    'Lucky Charm',
+    'Your d20 rolls at least 3 higher at the bottom (never below 4, then 7).',
+    200,
+    2,
+  ],
+];
+const dvMk = id => (DV.mk && DV.mk[id]) || 0;
+const dvPrice = it => Math.round((it[4] * (1 + DV.floor / 10) * Math.pow(1.5, dvMk(it[0]))) / 5) * 5;
+function dvShopHTML() {
+  const x = dvHero(),
+    loot = DV.loot || 0;
+  return `<div class="panel dvshop"><div class="dvshh"><span class="dvshi">🧙</span><div><h3>The Wandering Merchant</h3><p class="mute">${tf('The boss is down. Spend your loot on the run, or keep it and move on. You have {@}.', `💰 ${fmt(loot)}`)}</p></div></div><div class="dvshl">${DV_SHOP.map(
+    it => {
+      const [id, ic, n, t, , max] = it,
+        p = dvPrice(it),
+        maxed = max && dvMk(id) >= max,
+        useless = (id === 'draught' && x.hp >= x.mx) || (id === 'tome' && dgCard(x).el === 'stone'),
+        can = !maxed && !useless && loot >= p;
+      return `<button class="dvit" data-a="dvbuy" data-v="${id}" ${can ? '' : 'disabled'}><span class="dvbi">${ic}</span><b>${n}</b><span>${t}</span><span class="dvpr">${maxed ? 'Sold out' : useless ? (id === 'draught' ? 'Already at full HP' : 'No effect on Bulwark') : `💰 ${fmt(p)}`}</span>${dvMk(id) ? `<small class="mute">${tf('Bought ×{#}', dvMk(id))}</small>` : ''}</button>`;
+    },
+  ).join(
+    '',
+  )}</div><div class="dvgo"><span class="mute">${dvBar(x.hp, x.mx)}</span><button class="gold" data-a="dvshopx">Leave the merchant</button></div></div>`;
+}
+function dvBuy(id) {
+  const it = DV_SHOP.find(i => i[0] === id),
+    x = dvHero();
+  if (!it || !DV.shop) return;
+  const p = dvPrice(it);
+  if ((DV.loot || 0) < p || (it[5] && dvMk(id) >= it[5])) return;
+  DV.loot -= p;
+  DV.mk[id] = dvMk(id) + 1;
+  if (id === 'heart') {
+    x.mx += 4;
+    x.hp = Math.min(x.mx, x.hp + 4);
+  } else if (id === 'draught') x.hp = x.mx;
+  else if (id === 'ward') DV.bulwark = (DV.bulwark || 0) + 2;
+  sfx.chime && sfx.chime(2);
+  toast(`${it[1]} ${it[2]}`);
+  dvHud();
+}
+function dvShopLeave() {
+  DV.shop = false;
+  dvHud();
 }

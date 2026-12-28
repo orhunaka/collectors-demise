@@ -1805,3 +1805,72 @@ button.dgslot.pc:not(:disabled):hover .card {
 .dice.landed .dnext {
   transition-delay: 0.3s;
 }
+
+/* Delve merchant */
+.dvshop {
+  margin: 0;
+}
+.dvshh {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.dvshh h3 {
+  margin: 0 0 4px;
+}
+.dvshh p {
+  margin: 0;
+}
+.dvshi {
+  font-size: 40px;
+}
+.dvshl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.dvit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 14px 10px 12px;
+  border-radius: 14px;
+  border: 1px solid #ffd76a44;
+  background: linear-gradient(170deg, #ffd76a12, #120e1a 70%);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.dvit:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 0 18px #ffd76a33;
+}
+.dvit:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.dvit b {
+  font-size: 16px;
+}
+.dvit > span:not(.dvbi):not(.dvpr) {
+  font-size: 13px;
+  color: #d8d0ee;
+}
+.dvpr {
+  margin-top: 4px;
+  font-weight: 900;
+  color: #ffd76a;
+}
+.dvshop .dvgo {
+  align-items: center;
+  justify-content: space-between;
+}
+.dvshop .dvgo .dvhp {
+  width: 200px;
+}
