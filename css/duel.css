@@ -1874,3 +1874,8 @@ button.dgslot.pc:not(:disabled):hover .card {
 .dvshop .dvgo .dvhp {
   width: 200px;
 }
+
+.dvenr {
+  color: #ff8a5c;
+  font-weight: 800;
+}

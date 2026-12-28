@@ -788,6 +788,8 @@ function dvMark(g, X, Y, t, c) {
 // HP comes from the grade: 25 at grade 50, 30 at grade 100.
 const dvHeroHP = x => 20 + Math.floor(x.g / 10);
 const dvHero = () => DV.party && DV.party[0];
+// a hero's power: the card's power, plus 1 for every 10 grades above 50 (better copies go deeper)
+const dvPow = x => dgPow(x) + Math.floor(Math.max(0, x.g - 50) / 10);
 // only Legendary cards can go down into the Delve
 const DV_RAR_OK = 4;
 const dvPool = () => pickPool().filter(x => dgCard(x).ri === DV_RAR_OK);
@@ -798,14 +800,14 @@ function dvPickHTML() {
   const hero = sel
     ? (() => {
         const k = dgCard(sel);
-        return `<div class="dvhero" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}"><div class="dvcard">${cardHTML(k, sel.g)}</div><div><span class="mute">Your hero</span><b>${k.name}</b><small>${EL[k.el].n} · ${RAR[k.ri].n} · grade ${sel.g}</small><div class="dvstats"><span>⚔ ${dgPow(sel)}</span><span>♥ ${dvHeroHP(sel)}</span><span>✦ ${DG_SK[k.el]}</span></div><small class="mute">${dvSkTxt(k.el)}</small></div></div>`;
+        return `<div class="dvhero" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}"><div class="dvcard">${cardHTML(k, sel.g)}</div><div><span class="mute">Your hero</span><b>${k.name}</b><small>${EL[k.el].n} · ${RAR[k.ri].n} · grade ${sel.g}</small><div class="dvstats"><span>⚔ ${dvPow(sel)}</span><span>♥ ${dvHeroHP(sel)}</span><span>✦ ${DG_SK[k.el]}</span></div><small class="mute">${dvSkTxt(k.el)}</small></div></div>`;
       })()
     : '<div class="dvhero empty"><span class="mute">Tap a card below to make it your hero.</span></div>';
   const list = pool
     .map(x => {
       const c = dgCard(x),
         on = DV.pick[0] === x.u;
-      return `<button class="dgc ${on ? 'on' : ''}" data-a="dvpick" data-v="${x.u}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${dgPow(x)} · ♥ ${dvHeroHP(x)}</small></button>`;
+      return `<button class="dgc ${on ? 'on' : ''}" data-a="dvpick" data-v="${x.u}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${dvPow(x)} · ♥ ${dvHeroHP(x)}</small></button>`;
     })
     .join('');
   return `<div class="dgwrap"><div class="panel"><h3 style="margin:0 0 6px">Choose your hero</h3><p class="mute" style="margin:0 0 12px">One Legendary card goes down alone. Its power is your Attack, its element gives you a skill, and its HP has to last the whole run.</p>${hero}<div class="dvgo"><button data-a="dvbest">Strongest</button><button class="gold" data-a="dvgo" ${sel ? '' : 'disabled'}>Enter the Delve</button></div></div><p class="mute" style="font-size:14px;margin:14px 0 8px">Your Legendary cards, strongest first.</p><div class="dglist">${list || '<p class="mute">You have no Legendary cards yet. Only Legendary cards can enter the Delve.</p>'}</div></div>`;
@@ -857,26 +859,26 @@ const dvBar = (hp, mx) =>
 const dvPartyHTML = () => {
   const x = dvHero(),
     k = dgCard(x);
-  return `<div class="dvparty"><div class="dvpm" style="--c1:${EL[k.el].c1}"><b>${k.name}</b>${dvBar(x.hp, x.mx)}<span class="mute">⚔ ${dgPow(x)}</span></div></div>`;
+  return `<div class="dvparty"><div class="dvpm" style="--c1:${EL[k.el].c1}"><b>${k.name}</b>${dvBar(x.hp, x.mx)}<span class="mute">⚔ ${dvPow(x)}</span></div></div>`;
 };
 
 // ---- fights: the room's monsters against your hero, with Attack, one skill and the d20 ----
 // Monsters depend only on the floor: weak on floor 1, a little stronger on every floor after it.
 // monster power: 22 on floor 1, +2.5 a floor (Legendary heroes start at about 51-56 power)
 const DV_FP = { a: 20, b: 2.5 },
-  dvFoePow = f => Math.round(DV_FP.a + DV_FP.b * f);
+  // past floor 20 monsters grow faster and faster, so no run lasts forever
+  dvFoePow = f => Math.round(DV_FP.a + DV_FP.b * f + 0.15 * Math.max(0, f - 20) ** 2);
 // how hard a monster hits: 1 HP, 2 from floor 10, 3 from floor 20, ... (a big loss or a natural 20 adds 1)
 const dvFoeDmg = f => 1 + Math.floor(f / 10);
-// the skills, tuned for one hero: damage skills grow every 5 floors, healing every 15
-const dvSkUp = () => Math.floor(DV.floor / 15),
-  dvSkHit = () => Math.floor(DV.floor / 5); // damage skills grow a little faster than healing
+// the skills, tuned for one hero: they grow every 5 floors
+const dvSkHit = () => Math.floor(DV.floor / 5);
 const dvSkTxt = el =>
   ({
     ember: `Inferno: ${3 + dvSkHit()} damage, +1 if Ember beats the monster.`,
-    tide: `Mending Wave: heal ${2 + dvSkUp()} HP (rests 1 turn longer).`,
-    grove: `Thornbind: 1 damage, and every monster in the room loses ${8 + 4 * dvSkHit()} power.`,
+    tide: `Mending Wave: heal ${3 + dvSkHit()} HP.`,
+    grove: `Thornbind: 1 damage, and the monster loses ${6 + 2 * dvSkHit()} power.`,
     storm: `Chain Lightning: ${2 + dvSkHit()} damage to the first two monsters.`,
-    stone: "Bulwark: block the monster's next hit.",
+    stone: "Bulwark: 1 damage, and block the monster's next 2 hits.",
     void: `Rift: ${3 + dvSkHit()} damage, through any Ward.`,
   })[el];
 function dvFightStart(room) {
@@ -913,7 +915,7 @@ function dvSums(f) {
     wk = isWeekCard(k) ? 3 : 0,
     adv = hits(k, f.el);
   return {
-    base: dgPow(x),
+    base: dvPow(x),
     adv: adv ? 8 : 0,
     bf:
       wk +
@@ -938,7 +940,9 @@ const dvCritAt = () => (dvHas('weighted') ? 19 : 20);
 // a hit on the hero: Bulwark blocks it; Last Stand (once a floor) and Phoenix (once a run) keep you standing
 function dvHurt(n, c) {
   if (n <= 0) return 0;
-  if (DV.bulwark > 0) {
+  // an enraged monster smashes straight through Bulwark
+  const F = DV.fight;
+  if (DV.bulwark > 0 && !(F && F.foes[0] && F.foes[0].enraged)) {
     DV.bulwark--;
     c.blk = true;
     return 0;
@@ -1004,14 +1008,17 @@ async function dvAct(skill) {
       }
     } else if (el === 'grove') {
       df = 1;
-      F.foes.forEach(m => (m.p = Math.max(1, m.p - (8 + 4 * lv + 3 * up))));
+      f.p = Math.max(1, f.p - (6 + 2 * lv + 3 * up));
     } else if (el === 'tide') {
-      heal = 2 + dvSkUp() + 2 * up;
+      heal = 3 + dvSkHit() + 2 * up;
       x.hp = Math.min(x.mx, x.hp + heal);
-    } else DV.bulwark = dvHas('wall') ? 2 : 1;
+    } else {
+      DV.bulwark = dvHas('wall') ? 3 : 2;
+      df = 1 + up; // Bulwark: a shield bash as well
+    }
     f.hp = Math.max(0, f.hp - df);
-    // the skill rests 3 turns (2 with Quick Hands); healing rests 1 turn longer
-    DV.sk[0] = DV.turn + 1 + (dvHas('quick') ? 2 : 3) + (el === 'tide' ? 1 : 0);
+    // the skill rests 3 turns (2 with Quick Hands)
+    DV.sk[0] = DV.turn + 1 + (dvHas('quick') ? 2 : 3) + 0;
     c = { skill: DG_SK[el], el, slot: 0, df, dc: 0, heal, kills2 };
     // the monster still takes its turn (Free Cast skips it once per fight)
     if (f.hp > 0 && F.free) F.free = false;
@@ -1032,6 +1039,12 @@ async function dvAct(skill) {
   c.me = dgCard(dvHero()).name;
   c.kill = f.hp <= 0;
   if (f.rule === 'rage' && !c.kill) f.p++;
+  // a fight that drags on: after 20 turns the monster is enraged and grows +3 power every turn
+  F.turns = (F.turns || 0) + 1;
+  if (F.turns > 20 && !c.kill) {
+    f.p += 3;
+    f.enraged = true;
+  }
   // the dice first: the HP bars, the result and the hit animation wait until the throw is closed
   DV.busy = true;
   // if the fight goes on, the dice window offers the next move straight away
@@ -1085,7 +1098,7 @@ function dvFightHTML() {
   // your hero on the left
   const me = `<div class="dvside me ${hurt ? 'hit' : ''}" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}"><div class="dvcard">${cardHTML(k, x.g)}</div><b>${k.name}</b>${dvBar(x.hp, x.mx)}<small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">⚔ ${pw}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}</small></div>`;
   // the monster you face on the right, the rest of the room waiting smaller beside it
-  const them = `<div class="dvside mon ${c && c.df > 0 ? 'hit' : ''}" style="--c1:${EL[f.el].c1};--c2:${EL[f.el].c2}"><div class="dvfoe">${foeArt(f.el, true)}</div>${f.boss ? '<span class="dvtag boss">👑 Boss</span>' : f.elite ? '<span class="dvtag elite">★ Elite</span>' : ''}<b>${foeName(f)}</b>${dvBar(f.hp, f.mx)}<small>${EL[f.el].n} · ⚔ ${f.p}+ · hits ${dvFoeDmg(DV.floor)}</small>${f.boss ? '<small class="mute">Rage: +1 power after every clash</small>' : ''}${
+  const them = `<div class="dvside mon ${c && c.df > 0 ? 'hit' : ''}" style="--c1:${EL[f.el].c1};--c2:${EL[f.el].c2}"><div class="dvfoe">${foeArt(f.el, true)}</div>${f.boss ? '<span class="dvtag boss">👑 Boss</span>' : f.elite ? '<span class="dvtag elite">★ Elite</span>' : ''}<b>${foeName(f)}</b>${dvBar(f.hp, f.mx)}<small>${EL[f.el].n} · ⚔ ${f.p}+ · hits ${dvFoeDmg(DV.floor)}</small>${f.boss ? '<small class="mute">Rage: +1 power after every clash</small>' : ''}${f.enraged ? '<small class="dvenr">🔥 Enraged: +3 power every turn</small>' : ''}${
     F.foes.length > 1
       ? `<div class="dvq">${F.foes
           .slice(1)
@@ -1097,7 +1110,7 @@ function dvFightHTML() {
       : ''
   }</div>`;
   const notes = [
-    DV.bulwark ? `⬡ Bulwark: the next ${DV.bulwark === 2 ? '2 hits are' : 'hit is'} blocked` : '',
+    DV.bulwark ? `⬡ Bulwark: the next ${DV.bulwark > 1 ? `${DV.bulwark} hits are` : 'hit is'} blocked` : '',
     F.free ? '✦ Free Cast: your next skill gets no strike back' : '',
   ]
     .filter(Boolean)
@@ -1136,7 +1149,7 @@ const DV_BOONS = [
     'Your skill is stronger: +1 damage, +2 healing, or 3 more power taken.',
     1,
   ],
-  ['wall', 1, '⬡', 'Iron Wall', 'Bulwark blocks the next 2 hits.', 1],
+  ['wall', 1, '⬡', 'Iron Wall', 'Bulwark blocks the next 3 hits.', 1],
   ['stand', 2, '⛨', 'Last Stand', 'Once on every floor, a hit that would end you leaves you at 1 HP.', 1],
   ['phoenix', 2, '🔥', 'Phoenix', 'Once this run, rise again at full HP when you fall.', 1],
   ['weighted', 2, '🎯', 'Weighted Die', 'A natural 19 is a Critical too.', 1],
@@ -1269,7 +1282,7 @@ function dvOverHTML() {
 
 // ---- the merchant: after every boss, spend the run's loot on upgrades (or walk on) ----
 // [id, icon, name, what it does, base price, most you can buy (0 = any)]. Each purchase of the same thing costs 50% more,
-// and prices grow with depth. Coins spent here are gone from the loot you would take home.
+// (Heart Tonic doubles), and prices grow quickly with depth. Coins spent here are gone from the loot you would take home.
 const DV_SHOP = [
   ['whet', '⚔', 'Whetstone', '+3 power for the rest of the run.', 120, 0],
   ['heart', '♥', 'Heart Tonic', '+4 max HP, and heal 4.', 140, 0],
@@ -1286,7 +1299,8 @@ const DV_SHOP = [
   ['charm', '🎲', 'Lucky Charm', 'Your d20 never rolls below 4 (below 7 with a second charm).', 200, 2],
 ];
 const dvMk = id => (DV.mk && DV.mk[id]) || 0;
-const dvPrice = it => Math.round((it[4] * (1 + DV.floor / 10) * Math.pow(1.5, dvMk(it[0]))) / 5) * 5;
+const dvPrice = it =>
+  Math.round((it[4] * (1 + DV.floor / 5) * Math.pow(it[0] === 'heart' ? 2 : 1.5, dvMk(it[0]))) / 5) * 5;
 function dvShopHTML() {
   const x = dvHero(),
     loot = DV.loot || 0;
