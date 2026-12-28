@@ -1307,3 +1307,35 @@ button.dgslot.pc:not(:disabled):hover .card {
 .dvpanel button {
   margin-left: auto;
 }
+.dvwrap.fighting #dvmap {
+  height: min(30vh, 260px);
+}
+.dvparty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.dvpm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: #ffffff0d;
+  border-left: 3px solid var(--c1);
+  font-size: 13px;
+}
+.dvpm.dead {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+.dvgo {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.dvfight {
+  margin: 0;
+}

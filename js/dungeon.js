@@ -875,9 +875,9 @@ function d20SVG(n, foe) {
   return `<svg viewBox="0 0 100 100" class="d20svg ${foe ? 'mon' : ''}" aria-hidden="true">${faces.map(f => poly(f.slice(0, 3), f[3])).join('')}${poly(T, 'top')}<text x="50" y="57" class="dnum">${n}</text></svg>`;
 }
 // throw both dice, land them on the server's numbers, then show the sums and what happened
-function diceRoll(c) {
+function diceRoll(c, party) {
   return new Promise(done => {
-    const r = DGS().run,
+    const r = party ? { party } : DGS().run,
       card = r && r.party[c.counter ? c.hit : c.slot] ? dgCard(r.party[c.counter ? c.hit : c.slot]) : null,
       name = card ? card.name : '',
       me = c.base + c.adv + c.bf,

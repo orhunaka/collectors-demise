@@ -234,7 +234,12 @@ const A = {
     dvNew(DV.floor);
     render();
   },
-  dvclear: () => dvClear(),
+  dvatk: () => dvAct(null),
+  dvsk: v => dvAct(+v),
+  dvpick: v => dvPick(v),
+  dvbest: () => dvBest(),
+  dvgo: () => dvGo(),
+  dvreset: () => dvReset(),
   dvdown: () => dvDown(),
   revall: () => skipReveal(),
   frload: () => loadFriends(),

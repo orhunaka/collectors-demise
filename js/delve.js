@@ -2,7 +2,19 @@
 // Rooms and corridors are carved on a tile grid, the map stays dark until you explore it, and the
 // stairs to the next floor open once every monster room on the floor is cleared.
 // Prototype only: nothing here touches the server, coins or cards yet.
-const DV = { floor: 1, map: null, path: [], step: 0, msg: '', cam: null, layer: null, loop: 0 };
+const DV = {
+  floor: 1,
+  map: null,
+  path: [],
+  step: 0,
+  msg: '',
+  cam: null,
+  layer: null,
+  loop: 0,
+  party: null,
+  pick: [],
+  turn: 0,
+};
 const DV_W = 46,
   DV_H = 32,
   DV_LIGHT = 6.5; // the party's torch, in tiles
@@ -249,9 +261,7 @@ function dvStep() {
   const r = dvRoomAt(m, m.px, m.py);
   if (r && r.type === 'fight' && !r.done) {
     DV.path = [];
-    DV.fight = r;
-    sfx.riser && sfx.riser();
-    dvHud();
+    dvFightStart(r);
     return;
   }
   if (!DV.path.length) dvArrive();
@@ -273,10 +283,11 @@ function dvArrive() {
   dvHud();
 }
 function dvClear() {
-  const r = DV.fight;
+  const r = DV.fight && DV.fight.room;
   if (!r) return;
   r.done = true;
   DV.fight = null;
+  DV.clash = null;
   DV.msg = dvLeft(DV.map) ? '⚔ Room cleared' : '⚔ Room cleared. The stairs are open!';
   sfx.chime && sfx.chime(dvLeft(DV.map) ? 1 : 3);
   dvHud();
@@ -292,9 +303,11 @@ function dvDown() {
 // ---- the page ----
 function vDelve() {
   if (!S.admin) return vCol();
+  const head = '<h2>Delve <span class="dvtest">Admin test</span></h2>';
+  if (!DV.party) return head + dvPickHTML();
   if (!DV.map) dvNew(1);
   setTimeout(dvStart, 0);
-  return `<h2>Delve <span class="dvtest">Admin test</span></h2><div class="dvwrap"><div id="dvhud"></div><canvas id="dvmap" aria-label="Dungeon map: tap a tile to walk there"></canvas><div id="dvact"></div></div>`;
+  return `${head}<div class="dvwrap"><div id="dvhud"></div><canvas id="dvmap" aria-label="Dungeon map: tap a tile to walk there"></canvas><div id="dvact"></div></div>`;
 }
 function dvHud() {
   const m = DV.map,
@@ -304,13 +317,20 @@ function dvHud() {
   const fights = m.rooms.filter(r => r.type === 'fight'),
     left = dvLeft(m);
   hud.innerHTML = `<div class="dvbar"><b>Floor ${DV.floor}</b><span class="dvchip ${left ? '' : 'ok'}">⚔ Monster rooms ${fights.length - left} / ${fights.length}</span><span class="dvchip ${left ? 'lock' : 'ok'}">${left ? '🔒 Stairs sealed' : '⬇ Stairs open'}</span><span class="mute dvseed">seed ${m.seed.toString(36)}</span><button class="ghost dvnew" data-a="dvnew">⟳ New floor</button></div>`;
-  act.innerHTML = DV.fight
-    ? `<div class="dvpanel fight"><b>⚔ ${DV.fight.foes} monster${DV.fight.foes === 1 ? '' : 's'} block the room</b><span class="mute">Fights come in the next step. For now, clear the room to test the floor.</span><button class="gold" data-a="dvclear">Clear room</button></div>`
-    : DV.msg === 'stairs'
-      ? `<div class="dvpanel"><b>⬇ Stairs to floor ${DV.floor + 1}</b><button class="gold" data-a="dvdown">Descend</button></div>`
-      : DV.msg
-        ? `<div class="dvpanel"><b>${DV.msg}</b></div>`
-        : `<div class="dvpanel"><span class="mute">Tap the map to walk. Clear every monster room (red), then take the stairs.</span></div>`;
+  act.innerHTML = DV.dead
+    ? `<div class="dvpanel fight"><b>☠ Your party fell on floor ${DV.floor}</b><span class="mute">Every card is down. Start a new run with a fresh party.</span><button class="gold" data-a="dvreset">New run</button></div>`
+    : DV.fight
+      ? dvFightHTML()
+      : dvPartyHTML() +
+        (DV.msg === 'stairs'
+          ? `<div class="dvpanel"><b>⬇ Stairs to floor ${DV.floor + 1}</b><button class="gold" data-a="dvdown">Descend</button></div>`
+          : DV.msg
+            ? `<div class="dvpanel"><b>${DV.msg}</b></div>`
+            : `<div class="dvpanel"><span class="mute">Tap the map to walk. Clear every monster room (red), then take the stairs.</span></div>`);
+  // while fighting, the map shrinks so the fight fits on the screen
+  const wrap = hud.closest('.dvwrap');
+  if (wrap) wrap.classList.toggle('fighting', !!DV.fight);
+  if (DV.fight) $$('#dvact .dgclash .pw').forEach(el => countUp(el, +el.dataset.to, 450, 300));
 }
 // the draw loop runs while the Delve page is open
 function dvStart() {
@@ -722,4 +742,238 @@ function dvMark(g, X, Y, t, c) {
   g.lineTo(X - t * 0.05, Y + t * 0.16);
   g.lineTo(X + t * 0.22, Y - t * 0.16);
   g.stroke();
+}
+
+// ---- the party: 5 cards from your binder, with HP that carries from room to room ----
+function dvPickHTML() {
+  const pool = pickPool().slice(0, 60);
+  DV.pick = DV.pick.filter(u => pool.some(x => x.u === u));
+  const slots = [0, 1, 2, 3, 4]
+    .map(i => {
+      const x = pool.find(y => y.u === DV.pick[i]);
+      return x
+        ? `<button class="dgslot on" data-a="dvpick" data-v="${x.u}">${cardHTML(dgCard(x), x.g)}<small>⚔ ${dgPow(x)} · ${hpPips(DG_HP[dgCard(x).ri], DG_HP[dgCard(x).ri])}</small></button>`
+        : `<div class="dgslot empty"><span>${i + 1}</span></div>`;
+    })
+    .join('');
+  const list = pool
+    .map(x => {
+      const c = dgCard(x),
+        on = DV.pick.includes(x.u);
+      return `<button class="dgc ${on ? 'on' : ''} ${!on && DV.pick.length >= 5 ? 'no' : ''}" data-a="dvpick" data-v="${x.u}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${dgPow(x)} · ♥ ${DG_HP[c.ri]}</small></button>`;
+    })
+    .join('');
+  return `<div class="dgwrap"><div class="panel"><h3 style="margin:0 0 6px">Pick your party</h3><p class="mute" style="margin:0 0 12px">Choose 5 cards. Their HP carries from room to room, and a card that falls stays down for the run.</p><div class="dgparty">${slots}</div><div class="dvgo"><button data-a="dvbest">Best 5</button><button class="gold" data-a="dvgo" ${DV.pick.length === 5 ? '' : 'disabled'}>Enter the Delve</button></div></div><p class="mute" style="font-size:14px;margin:14px 0 8px">Your best copy of each card, strongest first. Tap to add or remove.</p><div class="dglist">${list || '<p class="mute">Open some packs first.</p>'}</div></div>`;
+}
+function dvPick(u) {
+  u = +u;
+  const i = DV.pick.indexOf(u);
+  if (i >= 0) DV.pick.splice(i, 1);
+  else if (DV.pick.length < 5) DV.pick.push(u);
+  render();
+}
+function dvBest() {
+  DV.pick = pickPool()
+    .slice(0, 5)
+    .map(x => x.u);
+  render();
+}
+function dvGo() {
+  const pool = pickPool();
+  if (DV.pick.length !== 5) return;
+  DV.party = DV.pick.map(u => {
+    const x = pool.find(y => y.u === u),
+      hp = DG_HP[dgCard(x).ri];
+    return { id: x.id, g: x.g, hp, mx: hp };
+  });
+  DV.pow = Math.round(DV.party.reduce((a, x) => a + dgPow(x), 0) / 5);
+  DV.turn = 0;
+  DV.sk = {};
+  DV.bulwark = false;
+  DV.dead = false;
+  dvNew(1);
+  render();
+}
+function dvReset() {
+  DV.party = null;
+  DV.map = null;
+  DV.fight = null;
+  DV.clash = null;
+  DV.dead = false;
+  render();
+}
+const dvPartyHTML = () =>
+  `<div class="dvparty">${DV.party
+    .map(
+      x =>
+        `<div class="dvpm ${x.hp <= 0 ? 'dead' : ''}" style="--c1:${EL[dgCard(x).el].c1}"><b>${dgCard(x).name}</b>${hpPips(x.hp, x.mx)}</div>`,
+    )
+    .join('')}</div>`;
+
+// ---- fights: the room's monsters against your party, with the Dungeon's Attack, skills and d20 ----
+function dvFightStart(room) {
+  const f = DV.floor,
+    foes = [];
+  // monsters grow with the party you brought (prototype): about 85% of its power on floor 1, +5% a floor
+  for (let k = 0; k < room.foes; k++) {
+    const el = DG_ELS[ri(0, 5)];
+    foes.push({
+      el,
+      ni: ri(0, FOE_N[el].length - 1),
+      p: Math.round(DV.pow * (0.85 + 0.05 * (f - 1))) + ri(0, 4),
+      hp: Math.min(7, 3 + Math.floor(f / 3) + ri(0, 1)),
+    });
+    foes[k].mx = foes[k].hp;
+  }
+  DV.fight = { room, foes };
+  DV.clash = null;
+  sfx.riser && sfx.riser();
+  dvHud();
+}
+// the party's power against the first monster, the same sums as the Dungeon
+function dvSums(f) {
+  let n = 0,
+    sum = 0,
+    advs = 0,
+    bfs = 0,
+    wks = 0,
+    fadvs = 0;
+  for (const x of DV.party) {
+    if (x.hp <= 0) continue;
+    const k = dgCard(x),
+      wk = isWeekCard(k) ? 3 : 0;
+    n++;
+    sum += dgPow(x);
+    advs += hits(k, f.el) ? 8 : 0;
+    bfs += wk;
+    wks += wk;
+    fadvs += hits(f.el, k) ? 8 : 0;
+  }
+  const m = Math.max(1, n);
+  return {
+    base: Math.round(sum / m),
+    adv: Math.round(advs / m),
+    bf: Math.round(bfs / m),
+    wk: Math.round(wks / m),
+    fadv: Math.round(fadvs / m),
+  };
+}
+// the monster's d20 against the party; returns how many HP the hit card loses
+function dvRoll(f, s) {
+  const sg = ri(1, 20),
+    fsg = ri(1, 20),
+    pp = s.base + s.adv + s.bf + sg,
+    fp = f.p + s.fadv + fsg;
+  return { sg, fsg, pp, fp, d: pp - fp };
+}
+async function dvAct(skill) {
+  const F = DV.fight;
+  if (!F || DV.busy) return;
+  const f = F.foes[0],
+    alive = DV.party.map((x, i) => (x.hp > 0 ? i : -1)).filter(i => i >= 0),
+    s = dvSums(f),
+    hit = alive[ri(0, alive.length - 1)];
+  let c;
+  if (skill == null) {
+    const { sg, fsg, pp, fp, d } = dvRoll(f, s);
+    let df = d > 0 ? (d >= 15 ? 2 : 1) : d === 0 ? 1 : 0,
+      dc = d < 0 ? (d <= -15 ? 2 : 1) : d === 0 ? 1 : 0,
+      crit = null,
+      blk = false;
+    if (sg === 20 && fsg !== 20) [crit, df, dc] = ['crit', 2, 0];
+    else if (fsg === 20 && sg !== 20) [crit, df, dc] = ['fcrit', 0, 2];
+    else if (sg === 1 && fsg !== 1) [crit, df, dc] = ['fumble', 0, Math.max(dc, 1)];
+    else if (fsg === 1 && sg !== 1) [crit, df, dc] = ['ffumble', Math.max(df, 1), 0];
+    if (dc > 0 && DV.bulwark) [dc, blk, DV.bulwark] = [0, true, false];
+    if (dc > 0) DV.party[hit].hp = Math.max(0, DV.party[hit].hp - dc);
+    f.hp = Math.max(0, f.hp - df);
+    c = { squad: true, slot: hit, ...s, sg, pp, fbase: f.p, fsg, fp, df, dc, crit, blk };
+  } else {
+    const x = DV.party[skill];
+    if (!x || x.hp <= 0 || (DV.sk[skill] || 0) > DV.turn) return;
+    const k = dgCard(x),
+      el = k.el;
+    let df = 0,
+      heal = 0,
+      kills2 = 0;
+    if (el === 'ember') df = hits(k, f.el) ? 2 : 1;
+    else if (el === 'void') df = 1;
+    else if (el === 'storm') {
+      df = 1;
+      const f2 = F.foes[1];
+      if (f2) {
+        f2.hp = Math.max(0, f2.hp - 1);
+        if (!f2.hp) {
+          F.foes.splice(1, 1);
+          kills2 = 1;
+        }
+      }
+    } else if (el === 'grove') f.p = Math.max(1, f.p - 4);
+    else if (el === 'tide') {
+      for (const y of DV.party) if (y.hp > 0) y.hp = Math.min(y.mx, y.hp + 1);
+      heal = 1;
+    } else DV.bulwark = true;
+    f.hp = Math.max(0, f.hp - df);
+    // one shared cooldown: after any skill, every card's skills rest for 3 turns
+    DV.party.forEach((_, i) => (DV.sk[i] = DV.turn + 4));
+    c = { skill: DG_SK[el], el, slot: skill, df, dc: 0, heal, kills2 };
+    // the monster still takes its turn
+    if (f.hp > 0) {
+      const { sg, fsg, pp, fp, d } = dvRoll(f, s);
+      let dc = d <= -15 ? 2 : d < 0 ? 1 : 0,
+        crit = null,
+        blk = false;
+      if (fsg === 20 && sg !== 20) [crit, dc] = ['fcrit', 2];
+      else if (sg === 20 && fsg !== 20) [crit, dc] = ['crit', 0];
+      else if (sg === 1 && fsg !== 1) [crit, dc] = ['fumble', Math.max(dc, 1)];
+      else if (fsg === 1 && sg !== 1) [crit, dc] = ['ffumble', 0];
+      if (dc > 0 && DV.bulwark) [dc, blk, DV.bulwark] = [0, true, false];
+      if (dc > 0) DV.party[hit].hp = Math.max(0, DV.party[hit].hp - dc);
+      Object.assign(c, { counter: true, hit, ...s, sg, pp, fbase: f.p, fsg, fp, dc, blk, crit });
+    }
+  }
+  DV.turn++;
+  c.foe = foeName(f);
+  c.kill = f.hp <= 0;
+  DV.clash = c;
+  DV.busy = true;
+  dvHud();
+  if (c.sg) await diceRoll(c, DV.party);
+  DV.busy = false;
+  // a defeated monster leaves once the dice have landed
+  if (c.kill) F.foes.shift();
+  if (!DV.party.some(x => x.hp > 0)) {
+    DV.dead = true;
+    DV.fight = null;
+    sfx.swipe && sfx.swipe();
+  } else if (!F.foes.length) dvClear();
+  dvHud();
+}
+function dvFightHTML() {
+  const F = DV.fight,
+    f = F.foes[0],
+    c = DV.clash,
+    s = dvSums(f),
+    pw = s.base + s.adv + s.bf;
+  const foes = `<div class="dgfoes">${F.foes
+    .map(
+      (m, i) =>
+        `<div class="foe ${i === 0 ? 'front' : ''}" style="--c1:${EL[m.el].c1};--c2:${EL[m.el].c2}">${foeArt(m.el)}<b>${foeName(m)}</b><small>${EL[m.el].n} · ⚔ ${m.p}+</small>${hpPips(m.hp, m.mx)}${i === 0 ? '<span class="fr">Next</span>' : ''}</div>`,
+    )
+    .join('')}</div>`;
+  const party = `<div class="dgparty run">${DV.party
+    .map((x, i) => {
+      const k = dgCard(x),
+        dead = x.hp <= 0,
+        adv = hits(k, f.el),
+        weak = hits(f.el, k),
+        hit = c && (c.counter ? c.dc > 0 && c.hit === i : c.dc > 0 && c.slot === i),
+        wait = Math.max(0, (DV.sk[i] || 0) - DV.turn);
+      const inner = `${cardHTML(k, x.g)}<small>${hpPips(x.hp, x.mx)}</small><small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">${dead ? 'Fallen' : `⚔ ${dgPow(x) + (adv ? 8 : 0)}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}`}</small>`;
+      return dead
+        ? `<div class="dgslot pc dead">${inner}</div>`
+        : `<div class="dgslot pc ${hit ? 'hit' : ''}">${inner}<button class="arskbtn dgsk" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}" data-a="dvsk" data-v="${i}" ${DV.busy || wait ? 'disabled' : ''} title="${DG_SKD[k.el]}">✦ ${DG_SK[k.el]}${wait ? ` · ${wait}` : ''}</button></div>`;
+    })
+    .join('')}</div>`;
+  return `<div class="panel dvfight">${foes}${c ? clashHTML({ party: DV.party }, c) : `<p class="mute dghint">${tf('Attack {@} with your whole party, or use a card skill below. ▲ element advantage · ▼ it has the advantage over you.', foeName(f))}</p>`}<div class="dgsq"><button class="gold" data-a="dvatk" ${DV.busy ? 'disabled' : ''}>⚔ Attack <small>⚔ ${pw}+</small></button>${DV.bulwark ? '<span class="mute">⬡ Bulwark: the next hit is blocked</span>' : ''}</div></div><h3 class="frh">Your party</h3>${party}`;
 }
