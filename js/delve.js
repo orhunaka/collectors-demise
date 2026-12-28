@@ -841,7 +841,7 @@ function dvFightStart(room) {
       hp = Math.min(8, 2 + Math.floor(f / 4) + ri(0, 1));
     foes.push({ el, ni: ri(0, FOE_N[el].length - 1), p: dvFoePow(f) + ri(0, 4), hp, mx: hp });
   }
-  DV.fight = { room, foes, free: dvHas('free') };
+  DV.fight = { room, foes, all: [...foes], free: dvHas('free') };
   DV.clash = null;
   sfx.riser && sfx.riser();
   dvHud();
@@ -1018,7 +1018,16 @@ function dvFightHTML() {
     .map(t => `<span class="mute">${t}</span>`)
     .join('');
   const mid = `<div class="dvmid"><span class="vs">VS</span>${c ? clashHTML({ party: DV.party }, c, true) : `<p class="mute dghint">${tf('Attack {@}, or use your skill. ▲ element advantage · ▼ it has the advantage over you.', foeName(f))}</p>`}<button class="gold dvatk" data-a="dvatk" ${DV.busy ? 'disabled' : ''}>⚔ Attack <small>⚔ ${pw}+</small></button><button class="arskbtn dgsk dvskb" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}" data-a="dvsk" data-v="0" ${DV.busy || wait ? 'disabled' : ''} title="${dvSkTxt(k.el)}">✦ ${DG_SK[k.el]}${wait ? ` · ${tf('ready in {#}', wait)}` : ''}</button><small class="mute dvskt">${dvSkTxt(k.el)}</small>${notes}</div>`;
-  return `<div class="panel dvarena">${me}${mid}${them}</div>`;
+  // every monster in the room: beaten ones crossed out, the one you face lit up
+  const all = F.all || F.foes,
+    left = all.filter(m => m.hp > 0).length,
+    track = `<div class="dvtrack"><span class="mute">${tf('Monsters left: {#} of {#}', left, all.length)}</span>${all
+      .map(
+        m =>
+          `<span class="dvtm ${m.hp <= 0 ? 'gone' : m === f ? 'now' : ''}" style="--c1:${EL[m.el].c1};--c2:${EL[m.el].c2}" title="${foeName(m)}">${foeArt(m.el)}${m.hp <= 0 ? '<i>✕</i>' : ''}</span>`,
+      )
+      .join('')}</div>`;
+  return `<div class="panel dvarena">${track}${me}${mid}${them}</div>`;
 }
 
 // ---- boons: every 5 floors, pick 1 of 3. Common, Rare and Epic; deeper floors give better odds ----
