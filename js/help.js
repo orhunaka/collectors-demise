@@ -90,6 +90,11 @@ function helpTopics() {
         'Skills: Ember <b>Inferno</b> burns, Tide <b>Mending Wave</b> heals, Stone <b>Bulwark</b> shields, Storm <b>Chain Lightning</b> hits twice, Grove <b>Thornbind</b> poisons and Void <b>Rift</b> ignores guard and shields.',
         'Knock out all 9 enemy cards, or have more standing after 10 rounds. Matches pay coins (up to 10 a day) and change your Arena rating. If you miss 3 rounds in a row, a bot plays for you.',
         '<b>Binder Maker</b>: file shuffled cards into a binder in the right order (set, then card number). Every binder earns coins and raises your Bindermaker level, which boosts your hourly income.',
+        ...(IN_APP()
+          ? []
+          : [
+              '<b>Grave Six</b> (on a computer): a first-person shooter with bots. Finished matches pay souls for loot boxes with weapon looks. Souls and looks stay in your browser and are separate from your coins and cards.',
+            ]),
       ],
     ],
     [

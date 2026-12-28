@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grave Six | Collector's Demise</title>
+<meta name="description" content="A low-poly first-person shooter in the world of Collector's Demise. One revolver, one karambit and a chapel yard full of the dead.">
+<link rel="canonical" href="https://collectorsdemise.com/grave-six/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Collector's Demise">
+<meta property="og:title" content="Grave Six">
+<meta property="og:description" content="A low-poly first-person shooter in the world of Collector's Demise.">
+<meta property="og:url" content="https://collectorsdemise.com/grave-six/">
+<meta property="og:image" content="https://collectorsdemise.com/grave-six/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<meta name="claude:search" content="Grave Six is a dark low-poly first-person shooter prototype set in a ruined chapel yard under a huge moon. Horned skeletal reapers fight with one revolver and a karambit, bots join either team with a button, and team deathmatch runs to 20 kills. Reloading tosses the gun into a double backflip. Finished matches pay souls that open loot boxes with weapon skins. Browser FPS, demonic arena shooter, souls-like gothic look, mouse and keyboard.">
+<style>
+:root{color-scheme:dark;--ink:#e9dcc3;--dim:#b3a090;--night:#140910;--ember:#ff6a2a;--blood:#b3201a;--soul:#9be8b6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--night);color:var(--ink);font:400 18px/1.35 Grenze,Georgia,serif;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;outline:0;touch-action:none}
+h1,.num{font-family:'Grenze Gotisch',Grenze,Georgia,serif;font-weight:700;line-height:1}
+button,select,input{font:inherit;color:inherit}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@400;600&family=Grenze+Gotisch:wght@500;700&display=swap">
+</head><body>
+<canvas id="view" aria-label="Game view"></canvas>
+
+<style>
+#menu{position:fixed;inset:0 auto 0 0;width:min(430px,100%);padding:clamp(14px,3.4vh,34px) 28px;background:rgba(14,5,10,.86);overflow:auto;display:flex;flex-direction:column;gap:clamp(10px,2vh,18px)}
+#menu>*{flex:none}
+h1{font-size:clamp(50px,11vh,74px);line-height:.95;margin:2px 0 0}
+#lead{margin:6px 0 0;max-width:34ch}
+button{min-height:46px;border:0;border-radius:0;padding:8px 16px;background:rgba(233,220,195,.14);font-weight:600;cursor:pointer}
+button:hover{background:rgba(233,220,195,.24)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ember);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+#play{background:var(--blood);color:#fff3e2;font-size:25px;min-height:58px}#play:hover{background:#d02a20}
+.team{display:grid;grid-template-columns:1fr auto 46px;gap:8px;align-items:center}
+.team+.team{margin-top:8px}
+.team b{display:block;font-size:19px;line-height:1.15}.team small{font-size:14px;opacity:.85}
+.team .add{color:#04160c;background:var(--soul)}.team .add:hover{background:#c4f7d5}
+.team.red .add{color:#1f0700;background:var(--ember)}.team.red .add:hover{background:#ff8f5c}
+.set{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center}
+select{min-height:44px;border:0;border-radius:0;background:#33272b;padding:0 10px}input[type=range]{width:100%;height:44px;accent-color:var(--ember);margin:0}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0;font-size:15px}.keys dt{font-weight:700;color:var(--ember)}.keys dd{margin:0}
+h2{margin:0;font-size:22px;line-height:1.1;font-weight:600}
+#spoils{border-block:1px solid rgba(233,220,195,.28);padding:10px 0}#spoils h2{color:var(--soul);font-size:25px}
+#spoilRows{display:grid;grid-template-columns:1fr auto;gap:1px 14px;margin:5px 0 0}#spoilRows dd{margin:0;text-align:right}
+#toArmory{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}
+.purse{display:inline-flex;align-items:center;gap:6px;color:var(--soul);white-space:nowrap}.purse i{width:12px;height:16px;background:var(--soul);clip-path:polygon(50% 0,85% 45%,100% 70%,75% 100%,25% 100%,0 70%,15% 45%)}
+#home{display:flex;align-items:center;justify-content:center;min-height:44px;color:var(--ink);text-underline-offset:4px}#home:focus-visible{outline:3px solid var(--ember)}
+#note{margin:0;font-size:15px;color:var(--ember)}
+</style>
+<main id="menu">
+  <header><h1 id="title">Grave Six</h1><p id="lead">Six rounds, one claw, and a chapel yard full of the dead. The first side to reap 20 takes the night.</p></header>
+  <button id="play" disabled>Waking the dead…</button>
+  <p id="note" role="status" hidden></p>
+  <section id="spoils" hidden><h2>Souls earned: <span id="spoilSum">0</span></h2><dl id="spoilRows"></dl></section>
+  <button id="toArmory"><span>Armory and loot boxes</span><span class="purse"><i></i><b class="souls">0</b> souls</span></button>
+  <section aria-label="Bots">
+    <div class="team red"><div><b>The Embers</b><small id="n1">No bots yet</small></div><button class="add" id="add1">Add enemy bot</button><button id="del1" aria-label="Remove an enemy bot">−</button></div>
+    <div class="team"><div><b>The Graves</b><small id="n0">Just you</small></div><button class="add" id="add0">Add ally bot</button><button id="del0" aria-label="Remove an ally bot">−</button></div>
+  </section>
+  <section class="set">
+    <label for="level">Bot skill</label><select id="level"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select>
+    <label for="sens">Mouse speed</label><input id="sens" type="range" min="0.2" max="3" step="0.05" value="1">
+    <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.7">
+  </section>
+  <dl class="keys">
+    <dt>W A S D, Space</dt><dd>Move, jump</dd><dt>Left click</dt><dd>Shoot or slash</dd><dt>Right click</dt><dd>Fan the hammer, or heavy stab</dd>
+    <dt>R</dt><dd>Flip reload</dd><dt>1, 2, Q, wheel</dt><dd>Revolver, karambit, swap</dd><dt>F</dt><dd>Show off your weapon</dd><dt>B, N</dt><dd>Add enemy bot, add ally bot</dd><dt>Tab, Esc</dt><dd>Scores, pause</dd>
+  </dl>
+  <button id="restart">Restart match</button>
+  <a id="home" href="../">Back to Collector's Demise</a>
+</main>
+
+<style>
+#armory{position:fixed;inset:0 auto 0 0;width:min(430px,100%);padding:clamp(14px,3vh,28px) 28px;background:rgba(14,5,10,.9);overflow:auto;display:flex;flex-direction:column;gap:13px}#armory>*{flex:none}
+#armory h1{font-size:46px}#armory .top{display:flex;justify-content:space-between;align-items:center;gap:12px}#armory .purse{font-size:22px}
+#openBox,#again{background:#24784a;color:#f2fff6;font-size:20px;min-height:54px}#openBox:hover,#again:hover{background:#2f9a5f}#short{margin:-6px 0 0;color:#b3a090;font-size:16px}#short:empty{display:none}
+.rack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:7px}.rack button{text-align:left;padding:8px 12px;border:2px solid transparent;line-height:1.15}.rack b{display:block;font-size:19px;font-weight:600}.rack small{font-size:15px;font-weight:400}
+.rack .locked b{color:#b3a090}.rack .seen{background:rgba(233,220,195,.26)}.rack [aria-pressed=true]{border-color:var(--soul)}
+#about{margin:0;min-height:2.7em;font-style:italic}#odds{margin:0;font-size:15px;color:#b3a090}
+@media(max-width:639px){#armory{inset:auto 0 0;width:100%;height:64%;padding:14px 16px}}
+#prize{position:fixed;left:0;right:0;bottom:0;padding:70px 20px clamp(18px,5vh,44px);text-align:center;background:linear-gradient(transparent,rgba(14,5,10,.92) 45%)}
+#prize p{margin:4px auto;max-width:34em;font-size:20px}#prizeTier{font-size:22px;font-weight:600}#prize h1{font-size:clamp(44px,9vh,72px)}#prize .row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:12px}#prize button{background:#33272b}#prize #use{background:var(--blood);color:#fff3e2}#prize #again{background:#24784a}
+</style>
+<section id="armory" aria-label="Armory" hidden>
+  <div class="top"><button id="back">Back</button><span class="purse"><i></i><b class="souls">0</b> souls</span></div>
+  <h1>Armory</h1>
+  <button id="openBox">Open a loot box</button><p id="short"></p>
+  <p id="odds">In each box: rare skin 42%, epic 22%, legendary 8%, soul cache 28%. Skins never repeat, and a tier you have finished gives 60 to 180 souls instead. Skins only change looks.</p>
+  <div><h2>Revolver</h2><div class="rack" id="gunRack"></div></div>
+  <div><h2>Karambit</h2><div class="rack" id="knifeRack"></div></div>
+  <p id="about" role="status"></p>
+</section>
+<section id="prize" aria-label="Loot box" hidden><div id="prizeTier" role="status"></div><h1 id="prizeName"></h1><p id="prizeAbout"></p><div class="row"><button id="use">Use it</button><button id="again">Open another</button><button id="back2">Back to the armory</button></div></section>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #0009}
+#score{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;text-shadow:none}
+#score div{min-width:64px;padding:8px 12px;text-align:center;font-size:26px;background:var(--soul);color:#04160c;border-radius:0}#score div+div{background:var(--ember);color:#1f0700}
+#feed{position:absolute;top:12px;right:14px;display:grid;gap:4px;justify-items:end;font-size:15px}
+#feed p{margin:0;padding:3px 9px;background:rgba(10,4,8,.76);border-radius:0}#feed .t0{color:#9be8b6}#feed .t1{color:#ff9a6a}
+#cross{position:absolute;left:50%;top:50%;--g:7px}
+#cross i{position:absolute;background:#f6ead2;box-shadow:0 0 2px #000}
+#cross i:nth-child(1),#cross i:nth-child(2){width:8px;height:2px;top:-1px}#cross i:nth-child(1){right:var(--g)}#cross i:nth-child(2){left:var(--g)}
+#cross i:nth-child(3),#cross i:nth-child(4){width:2px;height:8px;left:-1px}#cross i:nth-child(3){bottom:var(--g)}#cross i:nth-child(4){top:var(--g)}
+#mark{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;opacity:0}#mark path{stroke:#fff;stroke-width:3;fill:none}
+#from{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px;opacity:0}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 56%,rgba(12,3,9,.6))}#red{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,#0000 35%,rgba(160,14,4,.7))}
+#bar{position:absolute;left:24px;bottom:28px;width:min(320px,38vw);height:16px;background:rgba(10,4,8,.72);border:1px solid rgba(233,220,195,.42);overflow:hidden}#bar i{display:block;height:100%;background:var(--blood)}
+#ammo{position:absolute;right:16px;bottom:14px;width:104px;height:104px}#blade{position:absolute;right:20px;bottom:18px;font-size:22px}
+#hint{position:absolute;left:50%;bottom:20%;transform:translateX(-50%);width:max-content;max-width:90%;padding:8px 14px;border-radius:0;background:rgba(10,4,8,.76);text-align:center;font-size:21px}
+#board{position:absolute;left:50%;top:84px;transform:translateX(-50%);width:min(520px,92%);background:rgba(14,5,10,.94);border-radius:0;padding:10px 18px 14px;text-shadow:none}
+#board table{width:100%;border-collapse:collapse}#board th,#board td{text-align:right;padding:4px 0}#board th:first-child,#board td:first-child{text-align:left}#board .t0 td:first-child{color:#9be8b6}#board .t1 td:first-child{color:#ff9a6a}
+</style>
+<div id="hud" hidden>
+  <div id="vig"></div><div id="red"></div>
+  <div id="score" class="num"><div id="s0">0</div><div id="s1">0</div></div><div id="feed"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <svg id="mark" viewBox="0 0 34 34"><path d="M4 4l8 8M30 4l-8 8M4 30l8-8M30 30l-8-8"/></svg>
+  <svg id="from" viewBox="-110 -110 220 220"><path d="M-34 -92Q0 -106 34 -92L26 -80Q0 -91 -26 -80Z" fill="#ff6a2a"/></svg>
+  <div id="bar" role="img" aria-label="Health"><i></i></div>
+  <svg id="ammo" viewBox="-52 -52 104 104" role="img" aria-label="Rounds left"><circle r="49" fill="rgba(10,4,8,.82)"/><g id="drum"></g></svg><div id="blade" hidden>Karambit</div>
+  <div id="hint" role="status" hidden></div>
+  <div id="board" hidden><table><thead><tr><th>Fighter</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+<script src="tr.js?v=20261228213019"></script><script src="../js/i18n.js?v=20261228213019"></script>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js"></script>
+<script type="module" src="main.js?v=20261228213019"></script>
+</body></html>

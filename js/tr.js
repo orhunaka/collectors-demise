@@ -2002,4 +2002,10 @@ const TR_DICT = {"Collector's Demise":"Collector's Demise",
 "You are already at full HP.":"Canın zaten tam.",
 "The Skill Tome does nothing for Bulwark.":"Yetenek Kitabı Bulwark'a bir şey katmaz.",
 "Not enough coins from this run.":"Bu turdan yeterli altın yok.",
-"Clear the floor first, then leave by the stairs.":"Önce katı temizle, sonra merdivenden çık."};
+"Clear the floor first, then leave by the stairs.":"Önce katı temizle, sonra merdivenden çık.",
+"Grave Six":"Grave Six",
+"Play Grave Six":"Grave Six oyna",
+"A first-person shooter in the yard of {@}. One revolver, one karambit, and bots on both sides.":"{@} avlusunda birinci şahıs nişancı oyunu. Bir altıpatlar, bir karambit ve iki tarafta botlar.",
+"Finished matches pay souls, which open loot boxes with new looks for your weapons. Souls and weapon skins are kept in this browser, apart from your coins and cards.":"Biten maçlar ruh kazandırır; ruhlar, silahların için yeni görünümler içeren ganimet kutularını açar. Ruhlar ve silah görünümleri bu tarayıcıda tutulur, altınlarından ve kartlarından ayrıdır.",
+"Grave Six needs a mouse and keyboard. Open it on a computer to play.":"Grave Six fare ve klavye ister. Oynamak için bir bilgisayarda aç.",
+"<b>Grave Six</b> (on a computer): a first-person shooter with bots. Finished matches pay souls for loot boxes with weapon looks. Souls and looks stay in your browser and are separate from your coins and cards.":"<b>Grave Six</b> (bilgisayarda): botlarla birinci şahıs nişancı oyunu. Biten maçlar, silah görünümleri içeren ganimet kutuları için ruh kazandırır. Ruhlar ve görünümler tarayıcında kalır, altınlarından ve kartlarından ayrıdır."};

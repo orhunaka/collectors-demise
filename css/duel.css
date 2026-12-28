@@ -1678,3 +1678,50 @@ button.dgslot.pc:not(:disabled):hover .card {
   opacity: 1;
   transition-delay: 0.25s;
 }
+
+/* Grave Six: the way in to the shooter on its own page */
+.gsix {
+  padding: 0;
+  overflow: hidden;
+}
+.gsix img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 270px;
+  object-fit: cover;
+}
+.gsix > div {
+  padding: 18px 20px 22px;
+}
+.gsix h3 {
+  font-size: 28px;
+}
+.gsix p {
+  margin: 8px 0 0;
+  max-width: 62ch;
+}
+.gsix .gsnote {
+  color: var(--gold);
+  font-weight: 800;
+}
+.gsgo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 50px;
+  margin-top: 16px;
+  padding: 0 28px;
+  border-radius: 12px;
+  background: #b3201a;
+  color: #fff3e2;
+  font-size: 18px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.gsgo:hover {
+  background: #d02a20;
+}
+.gsgo:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}

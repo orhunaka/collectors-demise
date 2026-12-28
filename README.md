@@ -38,6 +38,16 @@ js/                 Loaded in this order (see the bottom of index.html)
   views.js          Every screen, the header and the menu
   main.js           Actions, events and start-up
 
+grave-six/          Grave Six, a first-person shooter on its own page (Babylon.js, ES modules)
+  index.html        Page, menu and in-game display
+  sim.js            Rules, map, bots and weapons; no graphics
+  main.js           Scene, input, animation, armory and loot boxes
+  models.js         Yard, fighters and starter weapons
+  skins.js          Unlockable weapons and the loot box
+  loot.js           Souls, odds and prices
+  audio.js          Synthesized sound
+  tr.js             Turkish
+
 supabase/
   game_server.sql   All game rules that run on the server
   cards_seed.sql    Card list for the server

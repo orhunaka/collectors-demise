@@ -102,8 +102,8 @@ app.on('second-instance', () => {
 });
 
 app.whenReady().then(() => {
-  // the game asks for no special permissions
-  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'clipboard-sanitized-write' || perm === 'fullscreen'));
+  // fullscreen, copying text, and holding the mouse in Grave Six; nothing else
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'clipboard-sanitized-write' || perm === 'fullscreen' || perm === 'pointerLock'));
   session.defaultSession.setUserAgent(session.defaultSession.getUserAgent() + ' CollectorsDemiseDesktop/6.0');
   // macOS needs a menu for copy, paste and quit shortcuts; Windows and Linux get none
   if (process.platform === 'darwin') {

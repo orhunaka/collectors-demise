@@ -517,6 +517,24 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '7.1',
+    date: '2026-12-29',
+    title: 'Grave Six',
+    intro: 'A first-person shooter, in the yard of Requiem.',
+    groups: [
+      [
+        'Grave Six',
+        [
+          'A new game on the Delve & Minigames page, for computers with a mouse and keyboard.',
+          'One revolver and one karambit. Add bots to either side and play to the last soul.',
+          'Every reload is a flip: toss the revolver, load it in the air and catch it.',
+          'Finished matches pay souls. Souls open loot boxes with new looks for your weapons, and the odds are shown.',
+          'Souls and weapon looks are kept in your browser and are separate from your coins and cards.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '7.0.1',
     date: '2026-12-28',
     title: 'Deeper Delve',
