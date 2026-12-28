@@ -1339,3 +1339,109 @@ button.dgslot.pc:not(:disabled):hover .card {
 .dvfight {
   margin: 0;
 }
+/* Delve boons: Common (grey-blue), Rare (blue), Epic (purple-gold) */
+.dvboons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.dvbn {
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 20px;
+  border: 1px solid;
+}
+.dvbn.r0,
+.dvb.r0 {
+  --bc: #9fb0c8;
+}
+.dvbn.r1,
+.dvb.r1 {
+  --bc: #4fa8ff;
+}
+.dvbn.r2,
+.dvb.r2 {
+  --bc: #c18bff;
+}
+.dvbn {
+  color: var(--bc);
+  border-color: color-mix(in srgb, var(--bc) 50%, transparent);
+  background: color-mix(in srgb, var(--bc) 12%, transparent);
+}
+.dvpend {
+  margin-top: 8px;
+}
+.dvoffer {
+  text-align: center;
+}
+.dvoffer h2 {
+  margin: 0 0 4px;
+}
+.dvbc {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+@media (max-width: 560px) {
+  .dvbc {
+    grid-template-columns: 1fr;
+  }
+}
+.dvb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 12px 14px;
+  border-radius: 16px;
+  border: 2px solid color-mix(in srgb, var(--bc) 70%, transparent);
+  background: linear-gradient(170deg, color-mix(in srgb, var(--bc) 22%, #15101f), #120e1a 75%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+  animation: dvbin 0.4s ease-out both;
+}
+.dvb:nth-child(2) {
+  animation-delay: 0.08s;
+}
+.dvb:nth-child(3) {
+  animation-delay: 0.16s;
+}
+.dvb:hover,
+.dvb:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--bc) 45%, transparent);
+}
+.dvb.r2 {
+  box-shadow: 0 0 18px #c18bff44;
+}
+.dvbr {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--bc);
+}
+.dvbi {
+  font-size: 30px;
+  line-height: 1.1;
+}
+.dvb b {
+  font-size: 17px;
+}
+.dvb > span:last-of-type {
+  font-size: 13.5px;
+  color: #d8d0ee;
+}
+@keyframes dvbin {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
