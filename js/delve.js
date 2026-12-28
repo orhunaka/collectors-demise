@@ -376,13 +376,13 @@ function dvHud() {
   hud.innerHTML = `<div class="dvbar"><b>Floor ${DV.floor}</b><span class="dvchip lock" title="Monster power on this floor">👹 ⚔ ${dvFoePow(DV.floor)}+</span><span class="dvchip ${left ? '' : 'ok'}">⚔ Monster rooms ${fights.length - left} / ${fights.length}</span><span class="dvchip ${left ? 'lock' : 'ok'}">${left ? '🔒 Stairs sealed' : '⬇ Stairs open'}</span><span class="dvchip ok" title="${t('Coins for the merchant, and packs you take home')}">💰 ${fmt(DV.loot || 0)}${DV.lpk ? ` · 🎴 ${DV.lpk}` : ''}</span>${DV.floor % 5 === 0 ? '<span class="dvchip boss">👑 Boss floor</span>' : ''}${DV.over ? '' : '<button class="ghost dvnew" data-a="dvquit">Give up</button>'}</div>${dvBoonsHTML()}${DV.offer ? '<button class="gold dvpend" data-a="dvoffer">✦ Choose your boon</button>' : ''}`;
   act.innerHTML = DV.over
     ? dvOverHTML()
-    : DV.shop
-      ? dvShopHTML()
-      : DV.fight
-        ? dvFightHTML()
-        : dvPartyHTML() +
-          (DV.msg === 'stairs'
-            ? `<div class="dvpanel"><b>${tf('⬇ Stairs to floor {#}', DV.floor + 1)}</b><span class="mute">${DV.lpk ? tf('Go deeper, or leave now with your packs ({@}).', `🎴 ${DV.lpk}`) : 'Go deeper, or leave the Delve now.'}</span><button data-a="dvleave">Leave the Delve</button><button class="gold" data-a="dvdown">Descend</button></div>`
+    : DV.fight
+      ? dvFightHTML()
+      : dvPartyHTML() +
+        (DV.msg === 'stairs'
+          ? `<div class="dvpanel"><b>${tf('⬇ Stairs to floor {#}', DV.floor + 1)}</b><span class="mute">${DV.lpk ? tf('Go deeper, or leave now with your packs ({@}).', `🎴 ${DV.lpk}`) : 'Go deeper, or leave the Delve now.'}</span><button data-a="dvleave">Leave the Delve</button><button class="gold" data-a="dvdown">Descend</button></div>`
+          : DV.shop
+            ? `<div class="dvpanel"><b>🧙 The Wandering Merchant is waiting.</b><button class="gold" data-a="dvshop">Open the merchant</button></div>`
             : DV.msg
               ? `<div class="dvpanel"><b>${DV.msg}</b></div>`
               : `<div class="dvpanel"><span class="mute">Tap the map to walk. Clear every monster room (red), then take the stairs.</span></div>`);
@@ -390,6 +390,9 @@ function dvHud() {
   const wrap = hud.closest('.dvwrap');
   if (wrap) wrap.classList.toggle('fighting', !!DV.fight);
   if (DV.fight) $$('#dvact .dgclash .pw').forEach(el => countUp(el, +el.dataset.to, 450, 300));
+  // the merchant opens as a window once, when it appears (closed, it waits behind the button)
+  if (!DV.shop) DV.shopSeen = false;
+  else if (!DV.shopSeen && !DV.over && $('#modal').classList.contains('hide')) dvShopShow();
 }
 // the draw loop runs while the Delve page is open
 function dvStart() {
@@ -1582,6 +1585,15 @@ const DV_SHOP = [
 const dvMk = id => (DV.mk && DV.mk[id]) || 0;
 const dvPrice = it =>
   Math.round((it[4] * (1 + DV.floor / 5) * Math.pow(it[0] === 'heart' ? 2 : 1.5, dvMk(it[0]))) / 5) * 5;
+function dvShopShow() {
+  if (!DV.shop) return;
+  DV.shopSeen = true;
+  modal(`<div class="dvshopm">${dvShopHTML()}</div>`);
+}
+// after a purchase: redraw the merchant window if it is open
+const dvShopRedraw = () => {
+  if (!$('#modal').classList.contains('hide') && $('#mbox .dvshopm')) dvShopShow();
+};
 function dvShopHTML() {
   const x = dvHero(),
     loot = DV.loot || 0;
@@ -1608,7 +1620,8 @@ async function dvBuy(id) {
     dvApply(res);
     sfx.chime && sfx.chime(2);
     toast(`${it[1]} ${t(it[2])}`);
-    return dvHud();
+    dvHud();
+    return dvShopRedraw();
   }
   const p = dvPrice(it);
   if ((DV.loot || 0) < p || (it[5] && dvMk(id) >= it[5])) return;
@@ -1620,10 +1633,12 @@ async function dvBuy(id) {
   } else if (id === 'draught') x.hp = x.mx;
   else if (id === 'ward') DV.bulwark = (DV.bulwark || 0) + 2;
   sfx.chime && sfx.chime(2);
-  toast(`${it[1]} ${it[2]}`);
+  toast(`${it[1]} ${t(it[2])}`);
   dvHud();
+  dvShopRedraw();
 }
 async function dvShopLeave() {
+  $('#modal').classList.add('hide');
   if (ONLINE()) {
     const res = await dvCall('cd_dv_shop_done');
     if (!res) return dvHud();

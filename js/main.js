@@ -243,6 +243,7 @@ const A = {
   dvgiveup: () => dvLeave(true),
   dvbuy: v => dvBuy(v),
   dvshopx: () => dvShopLeave(),
+  dvshop: () => dvShopShow(),
   // the next move, picked straight from the dice window
   dvnext: v => {
     DV.next = v;

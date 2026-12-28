@@ -1494,6 +1494,44 @@ button.dgslot.pc:not(:disabled):hover .card {
 .dvshop {
   margin: 0;
 }
+/* the merchant as a window */
+.dvshopm .dvshop {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.dvshopm .dvshh h3 {
+  margin: 0;
+}
+.dvshopm .dvshh {
+  padding-right: 44px;
+}
+.dvshopm .dvshl {
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 42%), 1fr));
+}
+@media (max-width: 560px) {
+  .dvshopm .dvshh p {
+    font-size: 13px;
+  }
+  .dvshopm .dvshl {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .dvshopm .dvit {
+    padding: 10px 6px 8px;
+    gap: 3px;
+  }
+  .dvshopm .dvit b {
+    font-size: 14px;
+  }
+  .dvshopm .dvit > span:not(.dvbi):not(.dvpr) {
+    font-size: 11.5px;
+  }
+  .dvshopm .dvshop .dvgo .dvhp {
+    width: 130px;
+  }
+}
 .dvshh {
   display: flex;
   gap: 14px;
