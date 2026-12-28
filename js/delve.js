@@ -781,11 +781,14 @@ function dvMark(g, X, Y, t, c) {
 }
 
 // ---- the hero: one card from your binder, like choosing a character ----
-// HP comes from rarity and grade: a Common at grade 50 has 8, a Mythic at grade 90 has 19.
-const dvHeroHP = x => 6 + 2 * dgCard(x).ri + Math.floor(x.g / 25);
+// HP comes from the grade: 25 at grade 50, 30 at grade 100.
+const dvHeroHP = x => 20 + Math.floor(x.g / 10);
 const dvHero = () => DV.party && DV.party[0];
+// only Legendary cards can go down into the Delve
+const DV_RAR_OK = 4;
+const dvPool = () => pickPool().filter(x => dgCard(x).ri === DV_RAR_OK);
 function dvPickHTML() {
-  const pool = pickPool().slice(0, 60);
+  const pool = dvPool();
   if (DV.pick.length && !pool.some(x => x.u === DV.pick[0])) DV.pick = [];
   const sel = pool.find(x => x.u === DV.pick[0]);
   const hero = sel
@@ -801,20 +804,20 @@ function dvPickHTML() {
       return `<button class="dgc ${on ? 'on' : ''}" data-a="dvpick" data-v="${x.u}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${dgPow(x)} · ♥ ${dvHeroHP(x)}</small></button>`;
     })
     .join('');
-  return `<div class="dgwrap"><div class="panel"><h3 style="margin:0 0 6px">Choose your hero</h3><p class="mute" style="margin:0 0 12px">One card goes down alone. Its power is your Attack, its element gives you a skill, and its HP has to last the whole run.</p>${hero}<div class="dvgo"><button data-a="dvbest">Strongest</button><button class="gold" data-a="dvgo" ${sel ? '' : 'disabled'}>Enter the Delve</button></div></div><p class="mute" style="font-size:14px;margin:14px 0 8px">Your best copy of each card, strongest first.</p><div class="dglist">${list || '<p class="mute">Open some packs first.</p>'}</div></div>`;
+  return `<div class="dgwrap"><div class="panel"><h3 style="margin:0 0 6px">Choose your hero</h3><p class="mute" style="margin:0 0 12px">One Legendary card goes down alone. Its power is your Attack, its element gives you a skill, and its HP has to last the whole run.</p>${hero}<div class="dvgo"><button data-a="dvbest">Strongest</button><button class="gold" data-a="dvgo" ${sel ? '' : 'disabled'}>Enter the Delve</button></div></div><p class="mute" style="font-size:14px;margin:14px 0 8px">Your Legendary cards, strongest first.</p><div class="dglist">${list || '<p class="mute">You have no Legendary cards yet. Only Legendary cards can enter the Delve.</p>'}</div></div>`;
 }
 function dvPick(u) {
   DV.pick = [+u];
   render();
 }
 function dvBest() {
-  DV.pick = pickPool()
+  DV.pick = dvPool()
     .slice(0, 1)
     .map(x => x.u);
   render();
 }
 function dvGo() {
-  const x = pickPool().find(y => y.u === DV.pick[0]);
+  const x = dvPool().find(y => y.u === DV.pick[0]);
   if (!x) return;
   const hp = dvHeroHP(x);
   DV.party = [{ id: x.id, g: x.g, hp, mx: hp }];
@@ -853,9 +856,11 @@ const dvPartyHTML = () => {
 
 // ---- fights: the room's monsters against your hero, with Attack, one skill and the d20 ----
 // Monsters depend only on the floor: weak on floor 1, a little stronger on every floor after it.
-const dvFoePow = f => 5 + 3 * f;
-// how hard a monster hits: 1 HP, 2 from floor 8, 3 from floor 16, ... (a big loss or a natural 20 adds 1)
-const dvFoeDmg = f => 1 + Math.floor(f / 8);
+// monster power: 22 on floor 1, +2.5 a floor (Legendary heroes start at about 51-56 power)
+const DV_FP = { a: 20, b: 2.5 },
+  dvFoePow = f => Math.round(DV_FP.a + DV_FP.b * f);
+// how hard a monster hits: 1 HP, 2 from floor 10, 3 from floor 20, ... (a big loss or a natural 20 adds 1)
+const dvFoeDmg = f => 1 + Math.floor(f / 10);
 // the skills, tuned for one hero: damage skills grow every 5 floors, healing every 15
 const dvSkUp = () => Math.floor(DV.floor / 15),
   dvSkHit = () => Math.floor(DV.floor / 5); // damage skills grow a little faster than healing
@@ -884,7 +889,7 @@ function dvFightStart(room) {
       foes.push({
         el,
         ni: ri(0, FOE_N[el].length - 1),
-        p: dvFoePow(f) + ri(0, 4) + (room.elite ? 6 : 0),
+        p: dvFoePow(f) + ri(0, 4) + (room.elite ? 4 : 0),
         hp,
         mx: hp,
         elite: room.elite,
@@ -948,7 +953,7 @@ async function dvAct(skill) {
   const f = F.foes[0],
     s = dvSums(f),
     ca = dvCritAt(),
-    hit = dvFoeDmg(DV.floor) + (f.elite ? 1 : 0);
+    hit = dvFoeDmg(DV.floor);
   let c;
   if (skill == null) {
     const { sg, fsg, pp, fp, d } = dvRoll(f, s);
@@ -1068,7 +1073,7 @@ function dvFightHTML() {
   // your hero on the left
   const me = `<div class="dvside me ${hurt ? 'hit' : ''}" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}"><div class="dvcard">${cardHTML(k, x.g)}</div><b>${k.name}</b>${dvBar(x.hp, x.mx)}<small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">⚔ ${pw}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}</small></div>`;
   // the monster you face on the right, the rest of the room waiting smaller beside it
-  const them = `<div class="dvside mon ${c && c.df > 0 ? 'hit' : ''}" style="--c1:${EL[f.el].c1};--c2:${EL[f.el].c2}"><div class="dvfoe">${foeArt(f.el, true)}</div>${f.boss ? '<span class="dvtag boss">👑 Boss</span>' : f.elite ? '<span class="dvtag elite">★ Elite</span>' : ''}<b>${foeName(f)}</b>${dvBar(f.hp, f.mx)}<small>${EL[f.el].n} · ⚔ ${f.p}+ · hits ${dvFoeDmg(DV.floor) + (f.elite ? 1 : 0)}</small>${f.boss ? '<small class="mute">Rage: +1 power after every clash</small>' : ''}${
+  const them = `<div class="dvside mon ${c && c.df > 0 ? 'hit' : ''}" style="--c1:${EL[f.el].c1};--c2:${EL[f.el].c2}"><div class="dvfoe">${foeArt(f.el, true)}</div>${f.boss ? '<span class="dvtag boss">👑 Boss</span>' : f.elite ? '<span class="dvtag elite">★ Elite</span>' : ''}<b>${foeName(f)}</b>${dvBar(f.hp, f.mx)}<small>${EL[f.el].n} · ⚔ ${f.p}+ · hits ${dvFoeDmg(DV.floor)}</small>${f.boss ? '<small class="mute">Rage: +1 power after every clash</small>' : ''}${
     F.foes.length > 1
       ? `<div class="dvq">${F.foes
           .slice(1)
