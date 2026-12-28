@@ -877,7 +877,7 @@ function d20SVG(n, foe) {
   return `<svg viewBox="0 0 100 100" class="d20svg ${foe ? 'mon' : ''}" aria-hidden="true">${faces.map(f => poly(f.slice(0, 3), f[3])).join('')}${poly(T, 'top')}<text x="50" y="57" class="dnum">${n}</text></svg>`;
 }
 // throw both dice, land them on the server's numbers, then show the sums and what happened
-function diceRoll(c, party) {
+function diceRoll(c, party, next) {
   return new Promise(done => {
     const r = party ? { party } : DGS().run,
       card = r && r.party[c.counter ? c.hit : c.slot] ? dgCard(r.party[c.counter ? c.hit : c.slot]) : null,
@@ -907,7 +907,7 @@ function diceRoll(c, party) {
         crit
           ? `<p class="dgcrit dlate ${c.crit === 'crit' || c.crit === 'ffumble' ? 'good' : 'bad'}">${crit}</p>`
           : ''
-      }<p class="dgcres dlate ${good ? 'good' : 'bad'}">${res}</p><button class="pri dlate" data-a="close">Continue</button></div>`,
+      }<p class="dgcres dlate ${good ? 'good' : 'bad'}">${res}</p>${next ? `<div class="dnext dlate">${next}<button class="ghost" data-a="close">Continue</button></div>` : '<button class="pri dlate" data-a="close">Continue</button>'}</div>`,
     );
     sfx.dice && sfx.dice();
     const nums = $$('#mbox .dnum'),

@@ -1017,7 +1017,19 @@ async function dvAct(skill) {
   if (f.rule === 'rage' && !c.kill) f.p++;
   // the dice first: the HP bars, the result and the hit animation wait until the throw is closed
   DV.busy = true;
-  if (c.sg) await diceRoll(c, DV.party);
+  // if the fight goes on, the dice window offers the next move straight away
+  const goesOn = dvHero().hp > 0 && !(c.kill && F.foes.length === 1),
+    wait = Math.max(0, (DV.sk[0] || 0) - DV.turn),
+    hk = dgCard(dvHero());
+  DV.next = null;
+  if (c.sg)
+    await diceRoll(
+      c,
+      DV.party,
+      goesOn
+        ? `<button class="gold" data-a="dvnext" data-v="atk">⚔ Attack</button><button class="arskbtn dgsk" style="--c1:${EL[hk.el].c1};--c2:${EL[hk.el].c2}" data-a="dvnext" data-v="sk" ${wait ? 'disabled' : ''}>✦ ${DG_SK[hk.el]}${wait ? ` · ${tf('ready in {#}', wait)}` : ''}</button>`
+        : '',
+    );
   DV.busy = false;
   DV.clash = c;
   if (c.stand) toast(c.stand);
@@ -1036,6 +1048,10 @@ async function dvAct(skill) {
     dvClear();
   }
   dvHud();
+  // a move picked in the dice window: play it now
+  const nx = DV.next;
+  DV.next = null;
+  if (nx && DV.fight) dvAct(nx === 'sk' ? 0 : null);
 }
 function dvFightHTML() {
   const F = DV.fight,

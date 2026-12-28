@@ -243,6 +243,11 @@ const A = {
   dvboon: v => dvBoon(v),
   dvoffer: () => dvOfferShow(),
   dvleave: () => dvEnd(true),
+  // the next move, picked straight from the dice window
+  dvnext: v => {
+    DV.next = v;
+    closeModal();
+  },
   dvdown: () => dvDown(),
   revall: () => skipReveal(),
   frload: () => loadFriends(),

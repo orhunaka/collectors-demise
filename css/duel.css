@@ -1786,3 +1786,22 @@ button.dgslot.pc:not(:disabled):hover .card {
 .dvsum .mute {
   font-size: 12.5px;
 }
+
+/* the next move, right in the dice window */
+.dice .dnext {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.dice .dnext button {
+  flex: 1 1 140px;
+  max-width: 220px;
+  width: auto;
+  min-width: 0;
+  padding: 12px 18px;
+  font-size: 16px;
+}
+.dice.landed .dnext {
+  transition-delay: 0.3s;
+}
