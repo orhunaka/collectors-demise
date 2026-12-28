@@ -517,6 +517,26 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '7.0.1',
+    date: '2026-12-28',
+    title: 'Deeper Delve',
+    intro: 'The Delve, tuned after the first runs.',
+    groups: [
+      [
+        'The Delve',
+        [
+          'Heroes are now Common cards. It is hard from the first floor, and your choices carry you deeper.',
+          'Your hero grows stronger on every floor you go down: +1 power per floor.',
+          'Monsters grow more slowly, so the middle floors are a fair fight. Past floor 20 they still grow faster and faster.',
+          'The bigger you win a clash by, the harder you hit: 1 damage, +1 for every 5 points. Fewer rolls, faster fights.',
+          'Monsters have less HP, and the monsters waiting their turn show an HP bar.',
+          'The Wandering Merchant opens in its own window.',
+        ],
+      ],
+      ['Fixes', ['Alt Art pack openings no longer flicker.']],
+    ],
+  },
+  {
     v: '7.0',
     date: '2026-12-28',
     title: 'The Delve',

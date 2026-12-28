@@ -761,9 +761,9 @@ create or replace function game.dv_pow(p_card int, g int) returns int language s
     from game.cards k where k.id = p_card $$;
 create or replace function game.dv_hp(g int) returns int language sql immutable set search_path = '' as $$
   select 20 + g / 10 $$;
--- monsters: power 16 on floor 1, +1.6 a floor, and much faster past floor 20; they hit 1, +1 every 10 floors
+-- monsters: power 15 on floor 1, +1.3 a floor, and much faster past floor 20; they hit 1, +1 every 10 floors
 create or replace function game.dv_foe_pow(f int) returns int language sql immutable set search_path = '' as $$
-  select round(14 + 1.6 * f + 0.15 * greatest(0, f - 20) ^ 2)::int $$;
+  select round(14 + 1.3 * f + 0.15 * greatest(0, f - 20) ^ 2)::int $$;
 create or replace function game.dv_foe_dmg(f int) returns int language sql immutable set search_path = '' as $$
   select 1 + f / 10 $$;
 -- a floor's contents: 2-3 monster rooms (1-3 monsters each: one fewer before floor 5, one more from floor 10),
@@ -2302,7 +2302,8 @@ begin
   v_wk := case when game.week_el() in (v_el, v_el2) then 3 else 0 end;
   v_wkany := v_wk > 0;
   v_bf := v_wk + 3 * game.dv_has(d, 'sharp') + 10 * game.dv_has(d, 'berserk') + case when v_adv > 0 then 5 * game.dv_has(d, 'hunter') else 0 end
-          + d.might + 3 * game.dv_mk(d, 'whet');
+          + d.might + 3 * game.dv_mk(d, 'whet')
+          + (d.floor - 1);   -- the hero grows: +1 power on every floor after the first
   v_fadv := case when game.hits(v_fel, null, v_el, v_el2) then 8 else 0 end;
   v_ca := case when game.dv_has(d, 'weighted') > 0 then 19 else 20 end;
   v_hit := game.dv_foe_dmg(d.floor);

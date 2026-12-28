@@ -928,17 +928,19 @@ const dvBar = (hp, mx) =>
 const dvPartyHTML = () => {
   const x = dvHero(),
     k = dgCard(x);
-  return `<div class="dvparty"><div class="dvpm" style="--c1:${EL[k.el].c1}"><b>${k.name}</b>${dvBar(x.hp, x.mx)}<span class="mute">⚔ ${dvPow(x)}</span></div></div>`;
+  return `<div class="dvparty"><div class="dvpm" style="--c1:${EL[k.el].c1}"><b>${k.name}</b>${dvBar(x.hp, x.mx)}<span class="mute">⚔ ${dvPow(x) + dvDepthPow()}</span></div></div>`;
 };
 
 // ---- fights: the room's monsters against your hero, with Attack, one skill and the d20 ----
 // Monsters depend only on the floor: weak on floor 1, a little stronger on every floor after it.
-// monster power: 16 on floor 1, +1.6 a floor (Common heroes start at about 18-25 power); monster HP 1-6, bosses 5+
-const DV_FP = { a: 14, b: 1.6, c: 0.15, h0: 1, hd: 6, hm: 6, b0: 4, bf: 1 },
+// monster power: 15 on floor 1, +1.3 a floor (Common heroes start at about 18-25 power); monster HP 1-6, bosses 5+
+const DV_FP = { lv: 1, a: 14, b: 1.3, c: 0.15, h0: 1, hd: 6, hm: 6, b0: 4, bf: 1 },
   // past floor 20 monsters grow faster and faster, so no run lasts forever
   dvFoePow = f => Math.round(DV_FP.a + DV_FP.b * f + DV_FP.c * Math.max(0, f - 20) ** 2);
 // how hard a monster hits: 1 HP, 2 from floor 10, 3 from floor 20, ... (a big loss or a natural 20 adds 1)
 const dvFoeDmg = f => 1 + Math.floor(f / 10);
+// the hero grows as it goes down: +1 power on every floor after the first
+const dvDepthPow = () => Math.floor(DV_FP.lv * ((DV.floor || 1) - 1));
 // the skills, tuned for one hero: they grow every 5 floors
 const dvSkHit = () => Math.floor(DV.floor / 5);
 const dvSkTxt = el =>
@@ -1004,6 +1006,7 @@ function dvSums(f) {
       10 * dvHas('berserk') +
       (adv ? 5 * dvHas('hunter') : 0) +
       (DV.might || 0) +
+      dvDepthPow() +
       3 * dvMk('whet'),
     wk,
     fadv: hits(f.el, k) ? 8 : 0,
