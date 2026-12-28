@@ -281,9 +281,12 @@ async function bulkOpen(k, buy) {
   let done = 0;
   sfx.tear();
   modal(bulkStage(k, 0, n, buy ? 'Buying and tearing open' : 'Tearing open'));
+  // only the progress bar moves: redrawing the stage would start the pack's tear animation over again
   const tick = () => {
-    const st = $('#mbox .stage');
-    if (st) st.outerHTML = bulkStage(k, done, n, buy ? 'Buying and tearing open' : 'Tearing open');
+    const bar = $('#mbox .bulkbar i'),
+      cnt = $('#mbox .bulkbar + small');
+    if (bar) bar.style.width = (done / n) * 100 + '%';
+    if (cnt) cnt.textContent = `${fmt(done)} / ${fmt(n)}`;
   };
   while (done < n) {
     const m = Math.min(BULK_CHUNK, n - done);
