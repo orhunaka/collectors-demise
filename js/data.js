@@ -525,7 +525,7 @@ const UPDATES = [
       [
         'The Delve',
         [
-          'Choose one Legendary card as your hero and take it down alone. Its power is your Attack, its element is your skill, and its HP has to last the whole run.',
+          'Choose one Common card as your hero and take it down alone. Its power is your Attack, its element is your skill, and its HP has to last the whole run.',
           'Every floor is a brand-new map, dark until you explore it. Clear the monster rooms to open the stairs, and find a chest and a shrine on the way.',
           'Elite rooms from floor 3, and a boss guarding the stairs on every 5th floor.',
           'Every fight is a d20 throw, shown in its own dice window. Attack or use your skill right from the dice window.',

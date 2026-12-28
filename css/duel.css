@@ -1331,9 +1331,18 @@ button.dgslot.pc:not(:disabled):hover .card {
   width: 100%;
   height: auto;
 }
-.dvqm .hpp i {
-  width: 5px;
-  height: 5px;
+.dvqm .dvqhp {
+  display: block;
+  margin-top: 4px;
+}
+.dvqm .dvhp {
+  min-width: 0;
+  height: 14px;
+  border-radius: 7px;
+}
+.dvqm .dvhp b {
+  font-size: 9.5px !important;
+  line-height: 14px;
 }
 /* phones: hero and monster side by side on top, the clash and Attack below */
 @media (max-width: 700px) {

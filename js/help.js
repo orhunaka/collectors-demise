@@ -55,11 +55,11 @@ function helpTopics() {
       'delve',
       'The Delve',
       'duel',
-      'Take one Legendary hero down, floor after floor, as deep as you dare.',
+      'Take one Common hero down, floor after floor, as deep as you dare.',
       [
-        'Choose one of your <b>Legendary</b> cards as your hero; your best copy of it goes down. Its power is rarity + grade ÷ 10, +1 for every 10 grades above 50, and its HP is 20 + grade ÷ 10. A run costs 2,000 coins.',
+        'Choose one of your <b>Common</b> cards as your hero; your best copy of it goes down. Its power is rarity + grade ÷ 10, +1 for every 10 grades above 50, and its HP is 20 + grade ÷ 10. A run costs 2,000 coins.',
         'Every floor is a new map that stays dark until you explore it. Tap to walk. Clear every <b>monster room</b> (red) to open the <b>stairs</b>. There is also a <b>chest</b> (coins, sometimes a pack) and a <b>shrine</b> (a heal, +6 power for the floor, or your skill ready at once). From floor 3 one room holds an <b>elite</b>, and every 5th floor a <b>boss</b> guards the stairs.',
-        'In a fight, tap <b>Attack</b>: your hero and the monster each roll a d20 and add their power (+8 for the element that beats the other). Win the clash to hurt the monster; lose and you take its hit, which grows deeper down. A natural 20 is a Critical, a natural 1 a Fumble. Monsters grow stronger on every floor, and a fight that drags past 20 turns enrages the monster.',
+        'In a fight, tap <b>Attack</b>: your hero and the monster each roll a d20 and add their power (+8 for the element that beats the other). Win the clash to hurt the monster (1 damage, +1 for every 5 points you win by); lose and you take its hit, which grows deeper down. A natural 20 is a Critical, a natural 1 a Fumble. Monsters grow stronger on every floor, and a fight that drags past 20 turns enrages the monster.',
         "Your hero's <b>element skill</b> (Inferno, Mending Wave, Thornbind, Chain Lightning, Bulwark or Rift) grows every 5 floors. After you use it, it rests 3 turns, and the monster still strikes back.",
         'Every 5 floors you choose a <b>boon</b> (Common, Rare or Epic) that lasts the whole run. After every boss the <b>Wandering Merchant</b> sells upgrades for the coins you found.',
         'Coins you find stay in the Delve, for the merchant. <b>Packs</b> you find (from bosses and chests) are yours when the run ends: all of them if you leave by the stairs, half if you fall. Packs are Elite packs of your newest unlocked set.',
@@ -209,7 +209,7 @@ function vHelp() {
   const steps = [
     ['packs', 'Open packs', 'Start with your free packs and find your first cards.'],
     ['quests', 'Do quests', 'Finish quests for coins, then buy more packs.'],
-    ['duel', 'Enter the Delve', 'Take your best Legendary down for packs and glory.'],
+    ['duel', 'Enter the Delve', 'Take your best Common down for packs and glory.'],
     ['col', 'Complete sets', 'Find every card and chase perfect grades.'],
   ];
   return `<div class="vh"><h2>How to Play</h2></div>

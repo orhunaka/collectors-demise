@@ -1,4 +1,4 @@
-// The Delve (v7.0): one Legendary hero goes down alone, and every floor is made fresh from a seed.
+// The Delve (v7.0): one Common hero goes down alone, and every floor is made fresh from a seed.
 // Rooms and corridors are carved on a tile grid, the map stays dark until you explore it, and the
 // stairs to the next floor open once every monster room on the floor is cleared.
 // Online, every roll happens on the server (cd_dv_*) and the map is drawn here from the server's seed and
@@ -840,8 +840,8 @@ const dvHeroHP = x => 20 + Math.floor(x.g / 10);
 const dvHero = () => DV.party && DV.party[0];
 // a hero's power: the card's power, plus 1 for every 10 grades above 50 (better copies go deeper)
 const dvPow = x => dgPow(x) + Math.floor(Math.max(0, x.g - 50) / 10);
-// only Legendary cards can go down into the Delve
-const DV_RAR_OK = 4;
+// only Common cards can go down into the Delve: it is hard from the first floor, and your choices carry you deeper
+const DV_RAR_OK = 0;
 const dvPool = () => pickPool().filter(x => dgCard(x).ri === DV_RAR_OK);
 function dvPickHTML() {
   const pool = dvPool();
@@ -862,7 +862,7 @@ function dvPickHTML() {
     .join('');
   const best = dvBestFloor(),
     poor = S.coins < DV_COST;
-  return `<div class="dgwrap">${weekHTML('dv')}<div class="panel"><h3 style="margin:0 0 6px">Choose your hero</h3><p class="mute" style="margin:0 0 12px">One Legendary card goes down alone. Its power is your Attack, its element gives you a skill, and its HP has to last the whole run.</p><p class="mute" style="margin:0 0 12px">${tf('A run costs {@}. Coins you find are for the Wandering Merchant inside the Delve. Packs you find are yours when the run ends: all of them if you leave by the stairs, half if you fall.', `💰 ${fmt(DV_COST)}`)}</p>${hero}<div class="dvgo">${best ? `<span class="mute">${tf('Your deepest floor: {#}', best)}</span>` : ''}<button data-a="dvbest">Strongest</button><button class="gold" data-a="dvgo" ${sel && !poor && !DV.busy ? '' : 'disabled'}>Enter the Delve <small>💰 ${fmt(DV_COST)}</small></button></div>${poor ? `<p class="mute">${tf('You need {#} coins to enter.', DV_COST)}</p>` : ''}</div><p class="mute" style="font-size:14px;margin:14px 0 8px">Your Legendary cards, strongest first.</p><div class="dglist">${list || '<p class="mute">You have no Legendary cards yet. Only Legendary cards can enter the Delve.</p>'}</div></div>`;
+  return `<div class="dgwrap">${weekHTML('dv')}<div class="panel"><h3 style="margin:0 0 6px">Choose your hero</h3><p class="mute" style="margin:0 0 12px">One Common card goes down alone. Its power is your Attack, its element gives you a skill, and its HP has to last the whole run.</p><p class="mute" style="margin:0 0 12px">${tf('A run costs {@}. Coins you find are for the Wandering Merchant inside the Delve. Packs you find are yours when the run ends: all of them if you leave by the stairs, half if you fall.', `💰 ${fmt(DV_COST)}`)}</p>${hero}<div class="dvgo">${best ? `<span class="mute">${tf('Your deepest floor: {#}', best)}</span>` : ''}<button data-a="dvbest">Strongest</button><button class="gold" data-a="dvgo" ${sel && !poor && !DV.busy ? '' : 'disabled'}>Enter the Delve <small>💰 ${fmt(DV_COST)}</small></button></div>${poor ? `<p class="mute">${tf('You need {#} coins to enter.', DV_COST)}</p>` : ''}</div><p class="mute" style="font-size:14px;margin:14px 0 8px">Your Common cards, strongest first.</p><div class="dglist">${list || '<p class="mute">You have no Common cards yet. Only Common cards can enter the Delve.</p>'}</div></div>`;
 }
 function dvPick(u) {
   DV.pick = [+u];
@@ -930,10 +930,10 @@ const dvPartyHTML = () => {
 
 // ---- fights: the room's monsters against your hero, with Attack, one skill and the d20 ----
 // Monsters depend only on the floor: weak on floor 1, a little stronger on every floor after it.
-// monster power: 22 on floor 1, +2.5 a floor (Legendary heroes start at about 51-56 power)
-const DV_FP = { a: 20, b: 2.5 },
+// monster power: 16 on floor 1, +1.6 a floor (Common heroes start at about 18-25 power); monster HP 1-6, bosses 5+
+const DV_FP = { a: 14, b: 1.6, c: 0.15, h0: 1, hd: 6, hm: 6, b0: 4, bf: 1 },
   // past floor 20 monsters grow faster and faster, so no run lasts forever
-  dvFoePow = f => Math.round(DV_FP.a + DV_FP.b * f + 0.15 * Math.max(0, f - 20) ** 2);
+  dvFoePow = f => Math.round(DV_FP.a + DV_FP.b * f + DV_FP.c * Math.max(0, f - 20) ** 2);
 // how hard a monster hits: 1 HP, 2 from floor 10, 3 from floor 20, ... (a big loss or a natural 20 adds 1)
 const dvFoeDmg = f => 1 + Math.floor(f / 10);
 // the skills, tuned for one hero: they grow every 5 floors
@@ -965,12 +965,12 @@ function dvFightStart(room) {
   if (room.boss) {
     // the boss: one big monster that gets angrier (+1 power) after every clash
     const el = DG_ELS[ri(0, 5)],
-      hp = 5 + 2 * Math.floor(f / 5);
+      hp = DV_FP.b0 + DV_FP.bf * Math.floor(f / 5);
     foes.push({ i: 0, el, boss: true, rule: 'rage', p: dvFoePow(f) + 4, hp, mx: hp });
   } else
     for (let k = 0; k < n; k++) {
       const el = DG_ELS[ri(0, 5)],
-        hp = Math.min(8, 2 + Math.floor(f / 4) + ri(0, 1)) + (room.elite ? 2 : 0);
+        hp = Math.min(DV_FP.hm, DV_FP.h0 + Math.floor(f / DV_FP.hd) + ri(0, 1)) + (room.elite ? 2 : 0);
       foes.push({
         i: k,
         el,
@@ -1090,10 +1090,12 @@ async function dvAct(skill) {
   if (skill == null) {
     const { sg, fsg, pp, fp, d } = dvRoll(f, s);
     // you: 1 damage for a win, 2 for a big win. The monster: its floor's hit, +1 for a big win
-    let df = d > 0 ? (d >= 15 ? 2 : 1) : d === 0 ? 1 : 0,
+    // the bigger the win, the harder the hit: 1 damage, +1 for every 5 points you win by
+    const hitBy = d > 0 ? 1 + Math.floor(d / 5) : 1;
+    let df = d >= 0 ? hitBy : 0,
       dc = d < 0 ? hit + (d <= -15 ? 1 : 0) : d === 0 ? hit : 0,
       crit = null;
-    if (sg >= ca && fsg !== 20) [crit, df, dc] = ['crit', 2, 0];
+    if (sg >= ca && fsg !== 20) [crit, df, dc] = ['crit', Math.max(2, hitBy + 1), 0];
     else if (fsg === 20 && sg < ca) [crit, df, dc] = ['fcrit', 0, hit + 1];
     else if (sg === 1 && fsg !== 1) [crit, df, dc] = ['fumble', 0, Math.max(dc, hit)];
     else if (fsg === 1 && sg !== 1) [crit, df, dc] = ['ffumble', Math.max(df, 1), 0];
@@ -1213,7 +1215,7 @@ function dvFightHTML() {
           .slice(1)
           .map(
             m =>
-              `<div class="dvqm" style="--c1:${EL[m.el].c1};--c2:${EL[m.el].c2}" title="${foeName(m)} · ${EL[m.el].n} · ⚔ ${m.p}+">${foeArt(m.el)}<small>${hpPips(m.hp, m.mx)}</small></div>`,
+              `<div class="dvqm" style="--c1:${EL[m.el].c1};--c2:${EL[m.el].c2}" title="${foeName(m)} · ${EL[m.el].n} · ⚔ ${m.p}+">${foeArt(m.el)}<small class="dvqhp">${dvBar(m.hp, m.mx)}</small></div>`,
           )
           .join('')}<span class="mute">${tf('{#} more waiting', F.foes.length - 1)}</span></div>`
       : ''

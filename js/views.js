@@ -706,7 +706,7 @@ function detail(id, v) {
   modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g, shownV)}</div></div><div><span class="mute">${SETS[c.set].n} ${cnoV(c, shownV)} · ${elName(c)}${c.el2 ? ' Fusion' : ''} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
   <div class="slab"><span>Grade ${b.g}</span><span>${tier(b.g)}</span></div>
   ${fodder(id).length && cs[0].g < 100 ? `<button class="upbtn" data-a="upfrom" data-v="${id}">Upgrade in the Grade Forge · ${Math.round(upOdds(cs[0].g) * 100)}%</button>` : ''}
-  <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span>${c.ri === 4 ? `<span>Delve power</span><span>⚔ ${dvPow({ id, g: b.g })} · ♥ ${dvHeroHP({ g: b.g })}</span>` : ''}<span>Strong against</span><span>${els(
+  <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span>${c.ri === 0 ? `<span>Delve power</span><span>⚔ ${dvPow({ id, g: b.g })} · ♥ ${dvHeroHP({ g: b.g })}</span>` : ''}<span>Strong against</span><span>${els(
     c,
   )
     .map(e => EL[BEATS[e]].n)

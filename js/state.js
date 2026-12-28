@@ -183,7 +183,7 @@ function newQuest() {
     k =>
       (k !== 'newc' || CARDS.length - uniq() >= 3) &&
       (k !== 'ecl' || unlocked(1)) &&
-      (k !== 'dg' || CARDS.some(c => c.ri === 4 && copies(c.id).length)),
+      (k !== 'dg' || CARDS.some(c => c.ri === 0 && copies(c.id).length)),
   );
   if (!ks.length) ks = ['open', 'sell'];
   const q = QT[pick(ks)]();

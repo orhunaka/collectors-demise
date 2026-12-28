@@ -278,7 +278,7 @@ begin
    where not (k = any(v_act))
      and (k <> 'newc' or (select count(*) from game.cards) - v_total >= 3)
      and (k <> 'ecl' or game.unlocked(u, 1))
-     and (k <> 'dg' or exists (select 1 from game.copies c join game.cards g on g.id = c.card_id where c.user_id = u and g.rarity = 4));
+     and (k <> 'dg' or exists (select 1 from game.copies c join game.cards g on g.id = c.card_id where c.user_id = u and g.rarity = 0));
   if v_keys is null then v_keys := array['open','sell']; end if;
   v_t := v_keys[1 + floor(random() * array_length(v_keys, 1))::int];
   v_x := null;
@@ -712,7 +712,7 @@ create or replace function game.chat_unread(u uuid) returns jsonb language sql s
        limit 99) m) g), '{}'::jsonb) $$;
 
 -- ---------- Delve (v7.0) ----------
--- One Legendary hero goes down alone, floor after floor. Every floor is a fresh map (drawn in the game from a seed),
+-- One Common hero goes down alone, floor after floor. Every floor is a fresh map (drawn in the game from a seed),
 -- with 2-3 monster rooms to clear before the stairs open, a chest and a shrine. Every 5th floor a boss guards the stairs,
 -- a boon (1 of 3) waits on arrival, and a merchant appears once the boss falls. Coins found in a run are only for the
 -- merchant; packs found are given when the run ends (all of them if you leave on the stairs, half if you fall).
@@ -735,7 +735,7 @@ alter table game.players drop column if exists dg_best;
 alter table game.players add column if not exists dv_best int not null default 0;   -- deepest Delve floor reached
 create table if not exists game.delve (
   user_id uuid primary key references game.players (user_id) on delete cascade,
-  card_id int not null, g int not null,                      -- the hero: a Legendary card at its grade
+  card_id int not null, g int not null,                      -- the hero: a Common card at its grade
   hp int not null, mx int not null,
   floor int not null default 1, seed int not null,
   plan jsonb not null,                                       -- {"fights":[n,..], "elite":i or -1, "boss":bool}
@@ -761,9 +761,9 @@ create or replace function game.dv_pow(p_card int, g int) returns int language s
     from game.cards k where k.id = p_card $$;
 create or replace function game.dv_hp(g int) returns int language sql immutable set search_path = '' as $$
   select 20 + g / 10 $$;
--- monsters: power 22 on floor 1, +2.5 a floor, and much faster past floor 20; they hit 1, +1 every 10 floors
+-- monsters: power 16 on floor 1, +1.6 a floor, and much faster past floor 20; they hit 1, +1 every 10 floors
 create or replace function game.dv_foe_pow(f int) returns int language sql immutable set search_path = '' as $$
-  select round(20 + 2.5 * f + 0.15 * greatest(0, f - 20) ^ 2)::int $$;
+  select round(14 + 1.6 * f + 0.15 * greatest(0, f - 20) ^ 2)::int $$;
 create or replace function game.dv_foe_dmg(f int) returns int language sql immutable set search_path = '' as $$
   select 1 + f / 10 $$;
 -- a floor's contents: 2-3 monster rooms (1-3 monsters each: one fewer before floor 5, one more from floor 10),
@@ -2210,14 +2210,14 @@ begin
   return v_over;
 end $$;
 
--- Start a run with one of your Legendary cards (your best copy of it). Costs coins.
+-- Start a run with one of your Common cards (your best copy of it). Costs coins.
 create or replace function public.cd_dv_start(p_card int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; v_g int;
 begin
   pl := game.lock_player(u);
   if exists (select 1 from game.delve where user_id = u) then raise exception 'Finish your current run first.'; end if;
-  if (select rarity from game.cards where id = p_card) is distinct from 4 then raise exception 'Only Legendary cards can enter the Delve.'; end if;
+  if (select rarity from game.cards where id = p_card) is distinct from 0 then raise exception 'Only Common cards can enter the Delve.'; end if;
   select max(grade) into v_g from game.copies where user_id = u and card_id = p_card;
   if v_g is null then raise exception 'You don''t own that card.'; end if;
   if pl.coins < game.dv_cost() then raise exception 'A Delve run costs % coins.', game.dv_cost(); end if;
@@ -2244,7 +2244,7 @@ begin
     if not (d.plan ->> 'boss')::boolean then raise exception 'There is no boss on this floor.'; end if;
     -- the boss: one big monster that gets angrier (+1 power) after every clash
     v_el := (array['ember','tide','grove','storm','stone','void'])[1 + floor(random() * 6)::int];
-    v_hp := 5 + 2 * (f / 5);
+    v_hp := 4 + f / 5;
     v_foes := jsonb_build_array(jsonb_build_object('i', 0, 'el', v_el, 'boss', true, 'rule', 'rage', 'p', game.dv_foe_pow(f) + 4, 'hp', v_hp, 'mx', v_hp));
   else
     if p_room !~ '^f[0-9]$' or substr(p_room, 2)::int >= jsonb_array_length(d.plan -> 'fights') then
@@ -2253,7 +2253,7 @@ begin
     v_elite := (d.plan ->> 'elite')::int = substr(p_room, 2)::int;
     for i in 1 .. v_n loop
       v_el := (array['ember','tide','grove','storm','stone','void'])[1 + floor(random() * 6)::int];
-      v_hp := least(8, 2 + f / 4 + floor(random() * 2)::int) + case when v_elite then 2 else 0 end;
+      v_hp := least(6, 1 + f / 6 + floor(random() * 2)::int) + case when v_elite then 2 else 0 end;
       v_foes := v_foes || jsonb_build_object('i', i - 1, 'el', v_el, 'ni', floor(random() * 3)::int,
         'p', game.dv_foe_pow(f) + floor(random() * 5)::int + case when v_elite then 4 else 0 end, 'hp', v_hp, 'mx', v_hp, 'elite', v_elite);
     end loop;
@@ -2310,9 +2310,10 @@ begin
   if not p_skill then
     v_sg := greatest(v_min, 1 + floor(random() * 20)::int); v_fsg := 1 + floor(random() * 20)::int;
     v_pp := v_base + v_adv + v_bf + v_sg; v_fp := (f ->> 'p')::int + v_fadv + v_fsg; v_dd := v_pp - v_fp;
-    v_df := case when v_dd > 0 then case when v_dd >= 15 then 2 else 1 end when v_dd = 0 then 1 else 0 end;
+    -- the bigger the win, the harder the hit: 1 damage, +1 for every 5 points you win by
+    v_df := case when v_dd >= 0 then 1 + greatest(v_dd, 0) / 5 else 0 end;
     v_dc := case when v_dd < 0 then v_hit + case when v_dd <= -15 then 1 else 0 end when v_dd = 0 then v_hit else 0 end;
-    if v_sg >= v_ca and v_fsg <> 20 then v_crit := 'crit'; v_df := 2; v_dc := 0;
+    if v_sg >= v_ca and v_fsg <> 20 then v_crit := 'crit'; v_df := greatest(2, 2 + greatest(v_dd, 0) / 5); v_dc := 0;
     elsif v_fsg = 20 and v_sg < v_ca then v_crit := 'fcrit'; v_df := 0; v_dc := v_hit + 1;
     elsif v_sg = 1 and v_fsg <> 1 then v_crit := 'fumble'; v_df := 0; v_dc := greatest(v_dc, v_hit);
     elsif v_fsg = 1 and v_sg <> 1 then v_crit := 'ffumble'; v_df := greatest(v_df, 1); v_dc := 0;
