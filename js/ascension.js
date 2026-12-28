@@ -147,7 +147,8 @@ function ascLocal(k) {
   S.incomeAt = Date.now();
   S.fifty = null;
   S.binder = null;
-  if (S.dgo) S.dgo.run = null;
+  if (S.dvo) S.dvo.run = null;
+  if (typeof DV !== 'undefined') Object.assign(DV, { party: null, map: null, fight: null, over: null });
   S.stats.asc = (S.stats.asc || 0) + 1;
   S.badges = S.badges || {};
   if (!S.badges.asc) S.badges.asc = Date.now();
@@ -222,7 +223,7 @@ function vAscend() {
     ${ascRrOk() ? `<div class="ascrr"><button class="${ASC.rrArm ? 'armed' : ''}" data-a="ascrr" ${ASC.busy || S.coins < ascRrPrice() ? 'disabled' : ''}>🎲 ${ASC.rrArm ? 'Tap again to reroll' : 'Perk Reroll'} · ${fmt(ascRrPrice())} coins</button>${ascRr() ? `<small class="mute">Rerolled ${ascRr()}× this Ascension</small>` : ''}</div>` : ''}
     ${
       ASC.pick
-        ? `<div class="ascwarn"><b>What happens when you ascend</b><ul><li>All your cards are removed, and the sets start over.</li><li>Your packs are cleared and your coins reset to ${fmt(500 + 20000 * head)}, with 3 starter packs${head ? ` and ${head} Elite pack${head === 1 ? '' : 's'}` : ''}.</li><li>Open trades, a Dungeon run and a binder in progress end.</li><li>You keep your badges, friends, stats, creator cards and every perk.</li></ul></div>
+        ? `<div class="ascwarn"><b>What happens when you ascend</b><ul><li>All your cards are removed, and the sets start over.</li><li>Your packs are cleared and your coins reset to ${fmt(500 + 20000 * head)}, with 3 starter packs${head ? ` and ${head} Elite pack${head === 1 ? '' : 's'}` : ''}.</li><li>Open trades, a Delve run and a binder in progress end.</li><li>You keep your badges, friends, stats, creator cards and every perk.</li></ul></div>
     <button class="ascgo ${ASC.armed ? 'armed' : ''}" data-a="ascgo" ${ASC.busy ? 'disabled' : ''}>${ASC.busy ? 'Ascending…' : ASC.armed ? `Tap again to ascend with ${PERK[ASC.pick][1]}` : `Ascend with ${PERK[ASC.pick][1]}`}</button>`
         : ''
     }</div>`

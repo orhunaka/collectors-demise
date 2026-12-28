@@ -230,10 +230,6 @@ const A = {
     }, 350);
   },
   close: () => closeModal(),
-  dvnew: () => {
-    dvNew(DV.floor);
-    render();
-  },
   dvatk: () => dvAct(null),
   dvsk: v => dvAct(+v),
   dvpick: v => dvPick(v),
@@ -242,7 +238,9 @@ const A = {
   dvreset: () => dvReset(),
   dvboon: v => dvBoon(v),
   dvoffer: () => dvOfferShow(),
-  dvleave: () => dvEnd(true),
+  dvleave: () => dvLeave(false),
+  dvquit: () => dvQuit(),
+  dvgiveup: () => dvLeave(true),
   dvbuy: v => dvBuy(v),
   dvshopx: () => dvShopLeave(),
   // the next move, picked straight from the dice window
@@ -400,25 +398,6 @@ const A = {
   },
   upbatch: () => upBatch(),
   bmstart: () => bmStart(),
-  dgpick: v => dgToggle(v),
-  dgauto: () => dgAuto(),
-  dgtier: v => {
-    DGU.tier = +v;
-    render();
-  },
-  dgpg: v => {
-    DGU.pg = +v;
-    render();
-  },
-  dgstart: () => dgStart(),
-  dggo: v => dgGo(v),
-  dgsq: () => dgAct(null),
-  dgsk: v => dgAct(v),
-  dgev: v => dgEvent(v),
-  dgnext: () => dgNext(),
-  dgleave: () => dgLeave(),
-  dgbuy: () => dgBuyKey(),
-  dgad: () => dgAdKey(),
   bmin: v => bmIn(v),
   bmout: v => bmOut(v),
   bmfinish: () => bmFinish(),
@@ -429,6 +408,7 @@ const A = {
       return;
     }
     armReset = false;
+    Object.assign(DV, { party: null, map: null, fight: null, over: null, offer: null, shop: false });
     if (ONLINE()) {
       if (await act('cd_reset_progress')) {
         view = 'col';

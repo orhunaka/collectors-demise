@@ -52,18 +52,18 @@ function helpTopics() {
       ],
     ],
     [
-      'dungeon',
-      'The Dungeon',
+      'delve',
+      'The Delve',
       'duel',
-      'Take a party of 5 cards down 10 floors.',
+      'Take one Legendary hero down, floor after floor, as deep as you dare.',
       [
-        'Pick 5 different cards from your binder. Each tier has a <b>budget</b>: cards cost points by rarity (Common 1 up to Mythic 6), and Normal and Nightmare cap the rarity you can bring.',
-        'On each floor, choose a path: <b>Monsters</b>, <b>Treasure</b>, a <b>Shrine</b> (a blessing for the run) or an <b>Event</b> (a choice with a risk). Floors 3, 6 and 9 are guard floors, and treasure, shrines and events are sometimes guarded too.',
-        "In a fight, tap <b>Attack</b> and your whole party clashes with the first monster together. The party's power is the average of its living cards (rarity + grade ÷ 10, +8 for each card whose element beats the monster's), plus one d20 roll (the monster rolls one too). A natural 20 is a Critical: an automatic win for 2 damage. A natural 1 is a Fumble: an automatic loss. Win the clash to hurt the monster; lose and one of your cards takes the hit.",
-        'Instead of attacking, a card can use its <b>element skill</b>: Inferno deals 1 damage (2 if Ember beats the monster), Mending Wave heals every card 1 HP, Thornbind takes 4 power from the monster, Chain Lightning hits the first two monsters, Bulwark blocks the next hit and Rift deals 1 damage through a Ward. Skills share one cooldown: after any skill, no card can use one for 3 turns. The monster still takes its turn: it rolls its d20 against your party, and if it wins, one of your cards is hit.',
-        '<b>Element of the Week</b>: every Monday a new element is featured. Its cards turn up 1.5× as often in packs and get +3 power here, and the weekly challenge ranks who defeats the most monsters with them. The top 3 win Elite packs and coins when the week ends.',
-        'Floor 10 holds the <b>boss of the week</b>, with its own rule. Beat it to clear the tier: Normal opens Nightmare, Nightmare opens the Abyss, and the Abyss goes on forever.',
-        'Every run needs a key. You get one free key a day and can buy more. Your cards are never lost, and loot is yours the moment you find it.',
+        'Choose one of your <b>Legendary</b> cards as your hero; your best copy of it goes down. Its power is rarity + grade ÷ 10, +1 for every 10 grades above 50, and its HP is 20 + grade ÷ 10. A run costs 2,000 coins.',
+        'Every floor is a new map that stays dark until you explore it. Tap to walk. Clear every <b>monster room</b> (red) to open the <b>stairs</b>. There is also a <b>chest</b> (coins, sometimes a pack) and a <b>shrine</b> (a heal, +6 power for the floor, or your skill ready at once). From floor 3 one room holds an <b>elite</b>, and every 5th floor a <b>boss</b> guards the stairs.',
+        'In a fight, tap <b>Attack</b>: your hero and the monster each roll a d20 and add their power (+8 for the element that beats the other). Win the clash to hurt the monster; lose and you take its hit, which grows deeper down. A natural 20 is a Critical, a natural 1 a Fumble. Monsters grow stronger on every floor, and a fight that drags past 20 turns enrages the monster.',
+        "Your hero's <b>element skill</b> (Inferno, Mending Wave, Thornbind, Chain Lightning, Bulwark or Rift) grows every 5 floors. After you use it, it rests 3 turns, and the monster still strikes back.",
+        'Every 5 floors you choose a <b>boon</b> (Common, Rare or Epic) that lasts the whole run. After every boss the <b>Wandering Merchant</b> sells upgrades for the coins you found.',
+        'Coins you find stay in the Delve, for the merchant. <b>Packs</b> you find (from bosses and chests) are yours when the run ends: all of them if you leave by the stairs, half if you fall. Packs are Elite packs of your newest unlocked set.',
+        '<b>Element of the Week</b>: every Monday a new element is featured. Its cards turn up 1.5× as often in packs and get +3 power here, and the weekly challenge ranks who defeats the most Delve monsters with a hero of that element. The top 3 win Elite packs and coins when the week ends.',
       ],
     ],
     [
@@ -83,7 +83,7 @@ function helpTopics() {
       'mini',
       'Arena and minigames',
       'duel',
-      'Fight other collectors, or play a quick game, on the Dungeon & Minigames page.',
+      'Fight other collectors, or play a quick game, on the Delve & Minigames page.',
       [
         '<b>Demise Arena</b> (needs an account): a 3v3 battle. Pick a squad of 3 cards (up to 12 points: Common 1 … Mythic 6) and find a match. Zenith Mythics cast a stronger version of their element skill (50% more), with its own name. Empty seats are filled by bots after 15 seconds.',
         "One card from each squad fights at a time. Each round you have 10 seconds to <b>Attack</b> an enemy, <b>Guard</b> an ally (they take half damage) or use your card's <b>element skill</b> (every 3rd round). Everyone's moves play out together.",
@@ -98,7 +98,7 @@ function helpTopics() {
       'quests',
       'Small goals that pay coins.',
       [
-        'Five quests are active at all times, like "Open 3 packs" or "Defeat 5 monsters in the Dungeon". Claim a finished one and a new one appears.',
+        'Five quests are active at all times, like "Open 3 packs" or "Defeat 5 monsters in the Delve". Claim a finished one and a new one appears.',
       ],
     ],
     [
@@ -143,7 +143,7 @@ function helpTopics() {
       'lb',
       'See how you rank against everyone.',
       [
-        'Four boards: Ascension Legacy, collection score, cards found and Dungeon depth. Each shows the top 3 and where you stand.',
+        'Four boards: Ascension Legacy, collection score, cards found and Delve depth. Each shows the top 3 and where you stand.',
         'Leaderboards need an account.',
       ],
     ],
@@ -209,11 +209,11 @@ function vHelp() {
   const steps = [
     ['packs', 'Open packs', 'Start with your free packs and find your first cards.'],
     ['quests', 'Do quests', 'Finish quests for coins, then buy more packs.'],
-    ['duel', 'Enter the Dungeon', 'Take your best cards down for loot and glory.'],
+    ['duel', 'Enter the Delve', 'Take your best Legendary down for packs and glory.'],
     ['col', 'Complete sets', 'Find every card and chase perfect grades.'],
   ];
   return `<div class="vh"><h2>How to Play</h2></div>
-  <div class="panel hhero"><div><h3>Collect every card. Chase the perfect grade.</h3><p class="mute">Open packs to find cards, grow your binder, and use your collection in the Dungeon and minigames. Every card has a rarity and every copy a grade, so there's always something better to pull.</p></div>
+  <div class="panel hhero"><div><h3>Collect every card. Chase the perfect grade.</h3><p class="mute">Open packs to find cards, grow your binder, and use your collection in the Delve and minigames. Every card has a rarity and every copy a grade, so there's always something better to pull.</p></div>
   <ol class="hsteps">${steps
     .map(
       ([v, t, d], i) =>

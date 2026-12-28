@@ -776,6 +776,35 @@
   color: #ffd76a;
 }
 
+.uera.v7 {
+  color: #6ef0c8;
+}
+.upd.v7 {
+  border-color: rgba(110, 240, 200, 0.5);
+  border-left: 3px solid #6ef0c8;
+  background:
+    radial-gradient(600px 220px at 0% 0%, rgba(80, 220, 180, 0.2), transparent 70%),
+    radial-gradient(500px 200px at 100% 0%, rgba(160, 120, 255, 0.12), transparent 70%),
+    linear-gradient(180deg, #08221c, var(--pan) 70%);
+  box-shadow:
+    0 0 0 1px rgba(110, 240, 200, 0.16),
+    0 14px 40px rgba(60, 200, 160, 0.12);
+}
+.upd.v7 .uver {
+  background: linear-gradient(135deg, #e8fff8, #6ef0c8 50%, #1f9c84);
+  border-color: transparent;
+  color: #04261e;
+}
+.upd.v7 h3 {
+  color: #d4fff1;
+}
+.upd.v7 h4 {
+  color: #6ef0c8;
+}
+.upd.v7 li::marker {
+  color: #6ef0c8;
+}
+
 /* Coin income: Profile panel and Pack Shop note */
 .income h3 {
   font-size: 18px;
@@ -1499,7 +1528,7 @@ button.trmini::after {
   font-size: 12.5px;
 }
 /* special badges: the same tile with a coloured background */
-.bditem.sp.dgc2 {
+.bditem.sp.dv30 {
   border-color: rgba(255, 59, 92, 0.55);
   background:
     radial-gradient(260px 120px at 0% 50%, rgba(255, 59, 92, 0.2), transparent 70%),

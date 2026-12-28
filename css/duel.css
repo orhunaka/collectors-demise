@@ -335,61 +335,6 @@
 .dgwrap .frh {
   margin: 18px 0 10px;
 }
-.dghero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  gap: 18px;
-  align-items: center;
-  margin-bottom: 16px;
-}
-.dgkeys {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.dgkeys > div:first-child {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.dgkeys b {
-  font:
-    800 30px Cinzel,
-    serif;
-  color: var(--gold);
-}
-.dgkbtns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.dgboss {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--c1) 45%, transparent);
-  background: radial-gradient(
-    400px 140px at 0% 50%,
-    color-mix(in srgb, var(--c1) 22%, transparent),
-    transparent 70%
-  );
-}
-.dgboss > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.dgboss b {
-  font:
-    800 20px Cinzel,
-    serif;
-}
-.dgboss small {
-  font-size: 13px;
-}
 .foeart {
   width: 64px;
   height: 64px;
@@ -399,42 +344,6 @@
 .foeart.big {
   width: 84px;
   height: 84px;
-}
-.dgtiers {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.dgtier {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  text-align: left;
-  padding: 12px 14px;
-  height: auto;
-  border-radius: 14px;
-}
-.dgtier b {
-  font-family: Cinzel, serif;
-  font-size: 17px;
-}
-.dgtier small {
-  font-size: 12px;
-  font-weight: 600;
-  opacity: 0.75;
-}
-.dgtier.on {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 1px var(--gold) inset;
-}
-.dgtier.t1.on {
-  border-color: #c18bff;
-  box-shadow: 0 0 0 1px #c18bff inset;
-}
-.dgtier.t2.on {
-  border-color: #ff3b5c;
-  box-shadow: 0 0 0 1px #ff3b5c inset;
 }
 .dgparty {
   display: grid;
@@ -549,98 +458,6 @@ button.dgslot.pc:not(:disabled):hover .card {
   outline-offset: 2px;
   transform: scale(0.94);
 }
-.dgstats {
-  margin-top: 16px;
-  max-width: 420px;
-}
-.dgtrack {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 6px;
-  margin: 4px 0 12px;
-  max-width: 620px;
-}
-.dgtrack i {
-  font-style: normal;
-  height: 30px;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-  font-weight: 800;
-  background: #1c1528;
-  border: 1px solid var(--line);
-  color: var(--mute, #8c82a3);
-}
-.dgtrack i.done {
-  background: color-mix(in srgb, var(--acc) 22%, #1c1528);
-  border-color: color-mix(in srgb, var(--acc) 50%, transparent);
-  color: var(--acc);
-}
-.dgtrack i.cur {
-  background: var(--gold);
-  color: #1a1225;
-  border-color: var(--gold);
-  box-shadow: 0 0 14px rgba(255, 207, 74, 0.5);
-}
-.dgtrack i.boss:not(.cur):not(.done) {
-  color: #ff4d6d;
-  border-color: rgba(255, 77, 109, 0.5);
-}
-.dgbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-bottom: 14px;
-  font-size: 14px;
-  font-weight: 700;
-}
-.dgpaths {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-}
-.dgpath {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  height: auto;
-  padding: 18px 12px;
-  border-radius: 16px;
-}
-.dgpath .pi,
-.dgev .pi {
-  font-size: 34px;
-  line-height: 1.1;
-}
-.dgpath b {
-  font-family: Cinzel, serif;
-  font-size: 18px;
-}
-.dgpath small {
-  font-size: 13px;
-  opacity: 0.75;
-}
-.dgpath.pm {
-  border-color: rgba(255, 77, 109, 0.45);
-}
-.dgpath.pt {
-  border-color: rgba(255, 207, 74, 0.45);
-}
-.dgpath.ps {
-  border-color: rgba(63, 224, 192, 0.45);
-}
-.dgpath.pe {
-  border-color: rgba(193, 139, 255, 0.45);
-}
-.dgfoes {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
 .foe {
   position: relative;
   display: flex;
@@ -753,43 +570,7 @@ button.dgslot.pc:not(:disabled):hover .card {
 .dgcres.bad {
   color: #ff7a8a;
 }
-.dgev,
-.dgres,
-.dgend {
-  text-align: center;
-}
-.dgev h3,
-.dgres h3 {
-  font-size: 20px;
-  margin: 6px 0 6px;
-}
-.dgev p,
-.dgres p {
-  margin: 0 auto 14px;
-  max-width: 34em;
-}
-.dgend h2 {
-  font-size: clamp(26px, calc(5vw / var(--z, 1)), 36px);
-  margin-bottom: 8px;
-}
-.dgend.win {
-  border-color: rgba(255, 207, 74, 0.6);
-  background: radial-gradient(500px 200px at 50% 0%, rgba(255, 207, 74, 0.16), transparent 70%), var(--pan);
-}
-.dgend.win h2 {
-  color: var(--gold);
-}
-.dgend.fall h2 {
-  color: #ff7a8a;
-}
-.dgend p {
-  margin: 0 0 8px;
-}
-.dgunl {
-  color: #c18bff;
-  font-weight: 800;
-}
-.bdg.holo.dgc2 {
+.bdg.holo.dv30 {
   color: #fff;
   background:
     radial-gradient(circle at 35% 30%, rgba(255, 59, 92, 0.4), transparent 60%) padding-box,
@@ -801,9 +582,6 @@ button.dgslot.pc:not(:disabled):hover .card {
     0 0 44px rgba(196, 18, 47, 0.3);
 }
 @media (max-width: 760px) {
-  .dghero {
-    grid-template-columns: 1fr;
-  }
   .dgparty {
     gap: 6px;
   }
@@ -814,21 +592,8 @@ button.dgslot.pc:not(:disabled):hover .card {
     width: 6px;
     height: 6px;
   }
-  .dgtier {
-    padding: 10px;
-  }
-  .dgtier b {
-    font-size: 15px;
-  }
   .dglist {
     grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  }
-  .dgtrack {
-    gap: 3px;
-  }
-  .dgtrack i {
-    height: 26px;
-    font-size: 11px;
   }
   .foe {
     width: 104px;
@@ -837,37 +602,6 @@ button.dgslot.pc:not(:disabled):hover .card {
     width: 52px;
     height: 52px;
   }
-}
-.dgabyss {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 59, 92, 0.45);
-  background: radial-gradient(400px 120px at 50% 0%, rgba(255, 59, 92, 0.14), transparent 70%);
-  max-width: 420px;
-}
-.dgabyss > div {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-.dgabyss b {
-  font-family: Cinzel, serif;
-  font-size: 20px;
-  color: #ff7a8a;
-}
-.dgabyss small {
-  font-size: 12px;
-}
-.dgabyss button {
-  width: 44px;
-  padding: 0;
-  font-size: 22px;
 }
 .dgbudget {
   display: flex;
@@ -890,47 +624,11 @@ button.dgslot.pc:not(:disabled):hover .card {
 .dgbudget.over b {
   color: #ff7a8a;
 }
-.dgwarn {
-  color: #ff7a8a;
-  font-weight: 700;
-  font-size: 14px;
-  margin: 6px 0 0;
-}
 .dgc.no .card {
   filter: grayscale(0.7) brightness(0.5);
 }
 .dgc.no small {
   opacity: 0.5;
-}
-.dgtrack i.guard {
-  position: relative;
-  border-color: rgba(255, 77, 109, 0.45);
-}
-.dgtrack i.guard::after {
-  content: '⚔';
-  position: absolute;
-  top: -8px;
-  right: -4px;
-  font-size: 11px;
-  line-height: 1;
-  padding: 2px;
-  border-radius: 50%;
-  background: #2a1520;
-}
-.dgamb {
-  text-align: center;
-  font-size: 18px;
-  margin: 0 0 10px;
-  color: #ffb347;
-}
-.dgamb.guard {
-  color: #ff7a8a;
-}
-.dggrw {
-  color: var(--acc);
-  font-weight: 700;
-  font-size: 14px;
-  margin: 4px auto 0 !important;
 }
 
 /* Card picker and coin inputs, shared by trades and the Creator's Dashboard */
@@ -974,24 +672,6 @@ button.dgslot.pc:not(:disabled):hover .card {
 }
 
 /* the Dungeon's squad attack and card skills */
-.dgsq {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-  margin-top: 14px;
-}
-.dgsq .gold {
-  min-height: 52px;
-  padding: 10px 26px;
-  font-size: 18px;
-  font-weight: 900;
-}
-.dgsq .gold small {
-  font-size: 13px;
-  opacity: 0.8;
-  margin-left: 4px;
-}
 .dgslot.pc {
   display: flex;
   flex-direction: column;
@@ -1008,11 +688,6 @@ button.dgslot.pc:not(:disabled):hover .card {
 .dgclash.skill {
   display: block;
   text-align: center;
-}
-@media (max-width: 640px) {
-  .dgsq .gold {
-    width: 100%;
-  }
 }
 
 /* The d20 throw (Dungeon Attack, and the monster's roll back after a skill) */

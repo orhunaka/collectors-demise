@@ -1,6 +1,6 @@
 // Element of the Week (v6.7): one element is featured each week, Monday 00:00 to Monday 00:00 Istanbul time.
-// Its cards turn up 1.5x as often in packs and get +3 power in the Dungeon (weekEl / weekPick in data.js), and the
-// weekly challenge ranks who defeats the most Dungeon monsters with them. The top 3 are paid on Monday (server).
+// Its cards turn up 1.5x as often in packs and get +3 power in the Delve (weekEl / weekPick in data.js), and the
+// weekly challenge ranks who defeats the most Delve monsters with them. The top 3 are paid on Monday (server).
 'use strict';
 
 // the challenge as the server last reported it (cd_weekly); loaded when a page with the banner opens
@@ -35,7 +35,7 @@ const wkLeft = () => {
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
 };
 
-// The banner at the top of the Pack Shop and the Dungeon
+// The banner at the top of the Pack Shop and the Delve
 function weekHTML(where) {
   const k = weekEl(),
     e = EL[k],
@@ -46,13 +46,13 @@ function weekHTML(where) {
     : d
       ? d.me
         ? `You: <b>${fmt(d.me)}</b> defeated · #${d.rank}`
-        : 'Defeat a monster with one to get on the board'
+        : 'Defeat a Delve monster with one to get on the board'
       : '';
   return `<div class="panel wkban" id="wkban" data-where="${where}" style="--c1:${e.c1};--c2:${e.c2}">
     <div class="wkel">${elIcon(k)}</div>
-    <div class="wktxt"><b>${e.n} Week</b><span>${e.n} cards turn up 1.5× as often in packs and get <b>+3 power</b> in the Dungeon.${
-      where === 'dg' || where === 'lb'
-        ? ` <b>Challenge:</b> defeat the most Dungeon monsters with ${e.n} cards. The top 3 win Elite packs and coins.`
+    <div class="wktxt"><b>${e.n} Week</b><span>${e.n} cards turn up 1.5× as often in packs and get <b>+3 power</b> in the Delve.${
+      where === 'dv' || where === 'lb'
+        ? ` <b>Challenge:</b> defeat the most Delve monsters with an ${e.n} hero. The top 3 win Elite packs and coins.`
         : ''
     }</span>${mine ? `<small>${mine}</small>` : ''}</div>
     <div class="wkend"><small class="mute">Ends in</small><b>${wkLeft()}</b>${

@@ -517,6 +517,52 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '7.0',
+    date: '2026-12-28',
+    title: 'The Delve',
+    intro: 'The Dungeon is gone. In its place: the Delve, a descent with no bottom.',
+    groups: [
+      [
+        'The Delve',
+        [
+          'Choose one Legendary card as your hero and take it down alone. Its power is your Attack, its element is your skill, and its HP has to last the whole run.',
+          'Every floor is a brand-new map, dark until you explore it. Clear the monster rooms to open the stairs, and find a chest and a shrine on the way.',
+          'Elite rooms from floor 3, and a boss guarding the stairs on every 5th floor.',
+          'Every fight is a d20 throw, shown in its own dice window. Attack or use your skill right from the dice window.',
+          'Every 5 floors, choose a boon: Common, Rare or Epic. After every boss, the Wandering Merchant sells upgrades for the coins you found.',
+          'Monsters grow stronger on every floor, much faster past floor 20. How deep can you go?',
+        ],
+      ],
+      [
+        'Runs and rewards',
+        [
+          'A run costs 2,000 coins. Coins you find stay in the Delve, for the merchant.',
+          'Packs you find are yours when the run ends: all of them if you leave by the stairs, half if you fall.',
+          'Every roll happens on the server, so runs can’t be cheated.',
+          'Element of the Week: the weekly challenge now counts Delve monsters defeated with a hero of that element.',
+        ],
+      ],
+      [
+        'Leaderboards, badges and quests',
+        [
+          'The Dungeon depth board is now Delve depth: your deepest floor.',
+          'New badges: Into the Delve, Delver, Deep Delver, Bossbreaker and the holographic Abyss Walker.',
+          'Dungeon quests are now Delve quests.',
+          'The Dungeon, its keys, its badges and its board are removed.',
+        ],
+      ],
+      [
+        'Also in this update',
+        [
+          'Holo and Alt Art packs no longer need an Ascension. Pristine badges now ask for every Holo and Alt Art at 100 too.',
+          'The Creator’s Pack closes once you own every creator card.',
+          'Opening many packs at once no longer plays its animation twice.',
+          'Buttons line up better on phones.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '6.7.1',
     date: '2026-12-26',
     title: 'Bulk Packs',

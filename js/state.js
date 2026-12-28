@@ -168,7 +168,7 @@ const QT = {
   },
   dg: () => {
     const n = ri(3, 8);
-    return { t: 'dg', n, txt: `Defeat ${n} monsters in the Dungeon` };
+    return { t: 'dg', n, txt: `Defeat ${n} monsters in the Delve` };
   },
   ecl: () => {
     const n = ri(2, 4);
@@ -179,8 +179,13 @@ const REROLL = 30;
 function newQuest() {
   const act = S.quests.map(q => q.t);
   let ks = Object.keys(QT).filter(k => !act.includes(k));
-  ks = ks.filter(k => (k !== 'newc' || CARDS.length - uniq() >= 3) && (k !== 'ecl' || unlocked(1)));
-  if (!ks.length) ks = ['open', 'sell', 'dg'];
+  ks = ks.filter(
+    k =>
+      (k !== 'newc' || CARDS.length - uniq() >= 3) &&
+      (k !== 'ecl' || unlocked(1)) &&
+      (k !== 'dg' || CARDS.some(c => c.ri === 4 && copies(c.id).length)),
+  );
+  if (!ks.length) ks = ['open', 'sell'];
   const q = QT[pick(ks)]();
   q.rw = QRW[q.t](q);
   q.id = ++S.uid;
@@ -246,11 +251,14 @@ function migrate() {
   S.asc = S.asc || 0;
   S.legacy = S.legacy || 0;
   S.quests = S.quests || [];
-  // v5.0: Duels became the Dungeon; old duel quests turn into Dungeon quests
+  // v7.0: the Delve replaced the Dungeon; old Duel and Dungeon quests count Delve monsters, and Dungeon data goes
   S.quests.forEach(q => {
-    if (q.t === 'duel')
-      Object.assign(q, { t: 'dg', n: 4, p: 0, txt: 'Defeat 4 monsters in the Dungeon', rw: { c: 100 } });
+    if (q.t === 'duel') Object.assign(q, { t: 'dg', n: 4, p: 0, rw: { c: 100 } });
+    if (q.t === 'dg') q.txt = `Defeat ${q.n} monsters in the Delve`;
   });
+  if (S.dgo) delete S.dgo;
+  for (const k of ['duel', 'dgc0', 'dgc1', 'dgc2']) if (S.badges) delete S.badges[k];
+  for (const k of ['dgk', 'dgf', 'dgc', 'dgc0', 'dgc1', 'dgc2', 'dgr']) if (S.stats) delete S.stats[k];
   for (const c in S.cards) S.cards[c].forEach(x => x.u == null && (x.u = ++S.uid));
   while (S.quests.length < 5) S.quests.push(newQuest());
 }

@@ -1,7 +1,8 @@
-// Delve (admin-only prototype): a top-down Dungeon where every floor is made fresh from a seed.
+// The Delve (v7.0): one Legendary hero goes down alone, and every floor is made fresh from a seed.
 // Rooms and corridors are carved on a tile grid, the map stays dark until you explore it, and the
 // stairs to the next floor open once every monster room on the floor is cleared.
-// Prototype only: nothing here touches the server, coins or cards yet.
+// Online, every roll happens on the server (cd_dv_*) and the map is drawn here from the server's seed and
+// floor plan; offline, the same rules run here and the run is kept in S.dvo.
 const DV = {
   floor: 1,
   map: null,
@@ -14,7 +15,10 @@ const DV = {
   party: null,
   pick: [],
   turn: 0,
+  busy: false,
 };
+// a run costs coins to start (the server uses the same number)
+const DV_COST = 2000;
 const DV_W = 46,
   DV_H = 32,
   DV_LIGHT = 6.5; // the party's torch, in tiles
@@ -34,21 +38,25 @@ const dvIdx = (x, y) => y * DV_W + x;
 const dvIn = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 // ---- making a floor ----
-function dvGen(seed, floor) {
+function dvGen(seed, floor, plan) {
   const R = dvRng(seed),
     ri = (a, b) => a + Math.floor(R() * (b - a + 1)),
     grid = new Uint8Array(DV_W * DV_H), // 0 rock, 1 room floor, 2 corridor
     rooms = [];
-  // rooms: random rectangles that keep a gap between them
+  // rooms: random rectangles that keep a gap between them. At least 7, so every floor has room for the start,
+  // the stairs, 3 monster rooms, a chest and a shrine (if a layout comes out with fewer, it is drawn again)
   const want = ri(7, 10);
-  for (let tries = 0; tries < 400 && rooms.length < want; tries++) {
-    const w = ri(5, 9),
-      h = ri(4, 7),
-      x = ri(2, DV_W - w - 3),
-      y = ri(2, DV_H - h - 3);
-    if (rooms.some(r => x < r.x + r.w + 3 && x + w + 3 > r.x && y < r.y + r.h + 3 && y + h + 3 > r.y))
-      continue;
-    rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), type: 'empty', done: false });
+  while (rooms.length < 7) {
+    rooms.length = 0;
+    for (let tries = 0; tries < 400 && rooms.length < want; tries++) {
+      const w = ri(5, 9),
+        h = ri(4, 7),
+        x = ri(2, DV_W - w - 3),
+        y = ri(2, DV_H - h - 3);
+      if (rooms.some(r => x < r.x + r.w + 3 && x + w + 3 > r.x && y < r.y + r.h + 3 && y + h + 3 > r.y))
+        continue;
+      rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), type: 'empty', done: false });
+    }
   }
   for (const r of rooms)
     for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) grid[dvIdx(x, y)] = 1;
@@ -117,25 +125,29 @@ function dvGen(seed, floor) {
     const j = Math.floor(R() * (i + 1));
     [rest[i], rest[j]] = [rest[j], rest[i]];
   }
-  const nFight = Math.min(rest.length, ri(2, 3));
+  // online the server's plan says how many monster rooms there are and what is in them
+  const nFight = plan ? plan.fights.length : Math.min(rest.length, ri(2, 3));
   rest.forEach((ri2, k) => {
     const r = rooms[ri2];
     if (k < nFight) {
       r.type = 'fight';
+      r.id = 'f' + k;
       // 1-3 monsters: one fewer before floor 5, one more from floor 10 (the map and the fight use this same number)
-      r.foes = Math.max(
-        1,
-        Math.min(3, 1 + Math.floor(R() * 3) + (floor >= 10 ? 1 : 0) - (floor < 5 ? 1 : 0)),
-      );
-    } else if (k === nFight) r.type = 'chest';
-    else if (k === nFight + 1) r.type = 'shrine';
+      r.foes = plan
+        ? plan.fights[k]
+        : Math.max(1, Math.min(3, 1 + Math.floor(R() * 3) + (floor >= 10 ? 1 : 0) - (floor < 5 ? 1 : 0)));
+    } else if (k === nFight) r.type = r.id = 'chest';
+    else if (k === nFight + 1) r.type = r.id = 'shrine';
   });
   // from floor 3, one monster room is an elite room (tougher, better loot); every 5th floor a boss guards the stairs
-  if (floor >= 3 && floor % 5) {
-    const fr = rooms.filter(r => r.type === 'fight');
-    if (fr.length) fr[Math.floor(R() * fr.length)].elite = true;
+  const fr = rooms.filter(r => r.type === 'fight');
+  if (plan) {
+    if (plan.elite >= 0 && fr[plan.elite]) fr[plan.elite].elite = true;
+  } else if (floor >= 3 && floor % 5 && fr.length) fr[Math.floor(R() * fr.length)].elite = true;
+  if (plan ? plan.boss : floor % 5 === 0) {
+    rooms[stairs].boss = true;
+    rooms[stairs].id = 'boss';
   }
-  if (floor % 5 === 0) rooms[stairs].boss = true;
   // torches on room walls (only where the wall faces the room)
   const torches = [];
   for (const r of rooms)
@@ -221,9 +233,9 @@ function dvPath(m, tx, ty) {
 }
 
 // ---- playing a floor ----
-function dvNew(floor, seed) {
+function dvNew(floor, seed, plan) {
   DV.floor = floor;
-  DV.map = dvGen(seed == null ? (Math.random() * 2 ** 31) | 0 : seed, floor);
+  DV.map = dvGen(seed == null ? (Math.random() * 2 ** 31) | 0 : seed, floor, plan);
   DV.path = [];
   DV.msg = '';
   DV.layer = null;
@@ -250,7 +262,7 @@ function dvReveal(snap) {
 // a tap on the map: walk there along the corridors
 function dvTap(tx, ty) {
   const m = DV.map;
-  if (!m || DV.fight || DV.over || DV.shop) return;
+  if (!m || DV.fight || DV.over || DV.shop || DV.busy) return;
   if (DV.offer) return dvOfferShow();
   if (tx < 0 || ty < 0 || tx >= DV_W || ty >= DV_H || !m.grid[dvIdx(tx, ty)] || !m.seen[dvIdx(tx, ty)])
     return;
@@ -285,7 +297,20 @@ function dvArrive() {
   DV.msg = '';
   if (r && (r.type === 'chest' || r.type === 'shrine') && !r.done && m.px === r.cx && m.py === r.cy) {
     r.done = true;
-    DV.msg = r.type === 'chest' ? dvOpenChest() : dvUseShrine();
+    if (ONLINE()) {
+      dvCall('cd_dv_open', { p_room: r.type }).then(res => {
+        if (!res) {
+          r.done = false;
+          return dvHud();
+        }
+        dvApply(res);
+        DV.msg = dvOpenMsg(res.res);
+        sfx.chime && sfx.chime(2);
+        dvHud();
+      });
+      return;
+    }
+    DV.msg = dvOpenMsg(r.type === 'chest' ? dvOpenChest() : dvUseShrine());
     sfx.chime && sfx.chime(2);
   }
   if (m.px === m.stair.x && m.py === m.stair.y)
@@ -306,9 +331,18 @@ function dvClear() {
   if (r.boss) DV.shop = true;
   dvHud();
 }
-function dvDown() {
+async function dvDown() {
   const m = DV.map;
-  if (dvLeft(m) || m.px !== m.stair.x || m.py !== m.stair.y) return;
+  if (dvLeft(m) || m.px !== m.stair.x || m.py !== m.stair.y || DV.busy) return;
+  if (ONLINE()) {
+    const res = await dvCall('cd_dv_down');
+    if (!res) return dvHud();
+    sfx.swipe && sfx.swipe();
+    dvApply(res);
+    render();
+    if (DV.offer) dvOfferShow();
+    return;
+  }
   sfx.swipe && sfx.swipe();
   if (dvHero()) dvHero().stood = false; // Last Stand comes back on every floor
   DV.might = 0; // a shrine's Might lasts one floor
@@ -318,23 +352,28 @@ function dvDown() {
   if (DV.floor % 5 === 0) dvOffer();
 }
 
-// ---- the page ----
-function vDelve() {
-  if (!S.admin) return vCol();
-  const head = '<h2>Delve <span class="dvtest">Admin test</span></h2>';
-  if (!DV.party) return head + dvPickHTML();
+// ---- the page (a tab of Delve & Minigames) ----
+// is a run going on? (it takes the whole page)
+function dvInRun() {
+  dvLoad();
+  return !!DV.party;
+}
+function delveHTML() {
+  dvLoad();
+  if (!DV.party) return dvPickHTML();
   if (!DV.map) dvNew(1);
   setTimeout(dvStart, 0);
-  return `${head}<div class="dvwrap"><div id="dvhud"></div><canvas id="dvmap" aria-label="Dungeon map: tap a tile to walk there"></canvas><div id="dvact"></div></div>`;
+  return `<div class="vh"><h2>Delve</h2></div><div class="dvwrap"><div id="dvhud"></div><canvas id="dvmap" aria-label="Delve map: tap a tile to walk there"></canvas><div id="dvact"></div></div>`;
 }
 function dvHud() {
   const m = DV.map,
     hud = document.getElementById('dvhud'),
     act = document.getElementById('dvact');
   if (!m || !hud) return;
+  if (!DV.on) dvSave();
   const fights = m.rooms.filter(r => r.type === 'fight' || r.boss),
     left = dvLeft(m);
-  hud.innerHTML = `<div class="dvbar"><b>Floor ${DV.floor}</b><span class="dvchip lock" title="Monster power on this floor">👹 ⚔ ${dvFoePow(DV.floor)}+</span><span class="dvchip ${left ? '' : 'ok'}">⚔ Monster rooms ${fights.length - left} / ${fights.length}</span><span class="dvchip ${left ? 'lock' : 'ok'}">${left ? '🔒 Stairs sealed' : '⬇ Stairs open'}</span><span class="dvchip ok" title="Loot this run">💰 ${fmt(DV.loot || 0)}${DV.lpk ? ` · 🎴 ${DV.lpk}` : ''}</span>${DV.floor % 5 === 0 ? '<span class="dvchip boss">👑 Boss floor</span>' : ''}<span class="mute dvseed">seed ${m.seed.toString(36)}</span><button class="ghost dvnew" data-a="dvnew">⟳ New floor</button></div>${dvBoonsHTML()}${DV.offer ? '<button class="gold dvpend" data-a="dvoffer">✦ Choose your boon</button>' : ''}`;
+  hud.innerHTML = `<div class="dvbar"><b>Floor ${DV.floor}</b><span class="dvchip lock" title="Monster power on this floor">👹 ⚔ ${dvFoePow(DV.floor)}+</span><span class="dvchip ${left ? '' : 'ok'}">⚔ Monster rooms ${fights.length - left} / ${fights.length}</span><span class="dvchip ${left ? 'lock' : 'ok'}">${left ? '🔒 Stairs sealed' : '⬇ Stairs open'}</span><span class="dvchip ok" title="${t('Coins for the merchant, and packs you take home')}">💰 ${fmt(DV.loot || 0)}${DV.lpk ? ` · 🎴 ${DV.lpk}` : ''}</span>${DV.floor % 5 === 0 ? '<span class="dvchip boss">👑 Boss floor</span>' : ''}${DV.over ? '' : '<button class="ghost dvnew" data-a="dvquit">Give up</button>'}</div>${dvBoonsHTML()}${DV.offer ? '<button class="gold dvpend" data-a="dvoffer">✦ Choose your boon</button>' : ''}`;
   act.innerHTML = DV.over
     ? dvOverHTML()
     : DV.shop
@@ -343,7 +382,7 @@ function dvHud() {
         ? dvFightHTML()
         : dvPartyHTML() +
           (DV.msg === 'stairs'
-            ? `<div class="dvpanel"><b>⬇ Stairs to floor ${DV.floor + 1}</b><span class="mute">${tf('Go deeper, or leave now with your loot ({@}).', `💰 ${fmt(DV.loot || 0)}`)}</span><button data-a="dvleave">Leave with loot</button><button class="gold" data-a="dvdown">Descend</button></div>`
+            ? `<div class="dvpanel"><b>${tf('⬇ Stairs to floor {#}', DV.floor + 1)}</b><span class="mute">${DV.lpk ? tf('Go deeper, or leave now with your packs ({@}).', `🎴 ${DV.lpk}`) : 'Go deeper, or leave the Delve now.'}</span><button data-a="dvleave">Leave the Delve</button><button class="gold" data-a="dvdown">Descend</button></div>`
             : DV.msg
               ? `<div class="dvpanel"><b>${DV.msg}</b></div>`
               : `<div class="dvpanel"><span class="mute">Tap the map to walk. Clear every monster room (red), then take the stairs.</span></div>`);
@@ -379,7 +418,7 @@ function dvStart() {
     acc = 0;
   const frame = now => {
     const c = document.getElementById('dvmap');
-    if (!c || view !== 'delve') {
+    if (!c) {
       DV.loop = 0;
       return;
     }
@@ -811,7 +850,7 @@ function dvPickHTML() {
   const hero = sel
     ? (() => {
         const k = dgCard(sel);
-        return `<div class="dvhero" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}"><div class="dvcard">${cardHTML(k, sel.g)}</div><div><span class="mute">Your hero</span><b>${k.name}</b><small>${EL[k.el].n} · ${RAR[k.ri].n} · grade ${sel.g}</small><div class="dvstats"><span>⚔ ${dvPow(sel)}</span><span>♥ ${dvHeroHP(sel)}</span><span>✦ ${DG_SK[k.el]}</span></div><small class="mute">${dvSkTxt(k.el)}</small></div></div>`;
+        return `<div class="dvhero" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}"><div class="dvcard">${cardHTML(k, sel.g)}</div><div><span class="mute">Your hero</span><b>${k.name}</b><small>${EL[k.el].n} · ${t(RAR[k.ri].n)} · ${tf('grade {#}', sel.g)}</small><div class="dvstats"><span>⚔ ${dvPow(sel)}</span><span>♥ ${dvHeroHP(sel)}</span><span>✦ ${DG_SK[k.el]}</span></div><small class="mute">${dvSkTxt(k.el)}</small></div></div>`;
       })()
     : '<div class="dvhero empty"><span class="mute">Tap a card below to make it your hero.</span></div>';
   const list = pool
@@ -821,7 +860,9 @@ function dvPickHTML() {
       return `<button class="dgc ${on ? 'on' : ''}" data-a="dvpick" data-v="${x.u}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${dvPow(x)} · ♥ ${dvHeroHP(x)}</small></button>`;
     })
     .join('');
-  return `<div class="dgwrap"><div class="panel"><h3 style="margin:0 0 6px">Choose your hero</h3><p class="mute" style="margin:0 0 12px">One Legendary card goes down alone. Its power is your Attack, its element gives you a skill, and its HP has to last the whole run.</p>${hero}<div class="dvgo"><button data-a="dvbest">Strongest</button><button class="gold" data-a="dvgo" ${sel ? '' : 'disabled'}>Enter the Delve</button></div></div><p class="mute" style="font-size:14px;margin:14px 0 8px">Your Legendary cards, strongest first.</p><div class="dglist">${list || '<p class="mute">You have no Legendary cards yet. Only Legendary cards can enter the Delve.</p>'}</div></div>`;
+  const best = dvBestFloor(),
+    poor = S.coins < DV_COST;
+  return `<div class="dgwrap">${weekHTML('dv')}<div class="panel"><h3 style="margin:0 0 6px">Choose your hero</h3><p class="mute" style="margin:0 0 12px">One Legendary card goes down alone. Its power is your Attack, its element gives you a skill, and its HP has to last the whole run.</p><p class="mute" style="margin:0 0 12px">${tf('A run costs {@}. Coins you find are for the Wandering Merchant inside the Delve. Packs you find are yours when the run ends: all of them if you leave by the stairs, half if you fall.', `💰 ${fmt(DV_COST)}`)}</p>${hero}<div class="dvgo">${best ? `<span class="mute">${tf('Your deepest floor: {#}', best)}</span>` : ''}<button data-a="dvbest">Strongest</button><button class="gold" data-a="dvgo" ${sel && !poor && !DV.busy ? '' : 'disabled'}>Enter the Delve <small>💰 ${fmt(DV_COST)}</small></button></div>${poor ? `<p class="mute">${tf('You need {#} coins to enter.', DV_COST)}</p>` : ''}</div><p class="mute" style="font-size:14px;margin:14px 0 8px">Your Legendary cards, strongest first.</p><div class="dglist">${list || '<p class="mute">You have no Legendary cards yet. Only Legendary cards can enter the Delve.</p>'}</div></div>`;
 }
 function dvPick(u) {
   DV.pick = [+u];
@@ -833,9 +874,21 @@ function dvBest() {
     .map(x => x.u);
   render();
 }
-function dvGo() {
+async function dvGo() {
   const x = dvPool().find(y => y.u === DV.pick[0]);
-  if (!x) return;
+  if (!x || DV.busy) return;
+  if (ONLINE()) {
+    const res = await dvCall('cd_dv_start', { p_card: x.id });
+    if (!res) return render();
+    DV.over = null;
+    DV.map = null;
+    DV.clash = null;
+    dvApply(res);
+    sfx.riser && sfx.riser();
+    return render();
+  }
+  if (S.coins < DV_COST) return toast(tf('A Delve run costs {#} coins.', DV_COST));
+  S.coins -= DV_COST;
   const hp = dvHeroHP(x);
   DV.party = [{ id: x.id, g: x.g, hp, mx: hp }];
   DV.turn = 0;
@@ -852,7 +905,9 @@ function dvGo() {
   DV.might = 0;
   DV.mk = {};
   DV.shop = false;
+  DV.clash = null;
   dvNew(1);
+  dvSave();
   render();
 }
 function dvReset() {
@@ -890,9 +945,20 @@ const dvSkTxt = el =>
     grove: `Thornbind: 1 damage, and the monster loses ${6 + 2 * dvSkHit()} power.`,
     storm: `Chain Lightning: ${2 + dvSkHit()} damage to the first two monsters.`,
     stone: "Bulwark: 1 damage, and block the monster's next 2 hits.",
-    void: `Rift: ${3 + dvSkHit()} damage, through any Ward.`,
+    void: `Rift: ${3 + dvSkHit()} damage.`,
   })[el];
 function dvFightStart(room) {
+  if (ONLINE()) {
+    DV.path = [];
+    dvCall('cd_dv_fight', { p_room: room.id }).then(res => {
+      if (!res) return dvHud();
+      dvApply(res);
+      DV.clash = null;
+      sfx.riser && sfx.riser();
+      dvHud();
+    });
+    return;
+  }
   const f = DV.floor,
     n = room.foes,
     foes = [];
@@ -900,12 +966,13 @@ function dvFightStart(room) {
     // the boss: one big monster that gets angrier (+1 power) after every clash
     const el = DG_ELS[ri(0, 5)],
       hp = 5 + 2 * Math.floor(f / 5);
-    foes.push({ el, boss: true, rule: 'rage', p: dvFoePow(f) + 4, hp, mx: hp });
+    foes.push({ i: 0, el, boss: true, rule: 'rage', p: dvFoePow(f) + 4, hp, mx: hp });
   } else
     for (let k = 0; k < n; k++) {
       const el = DG_ELS[ri(0, 5)],
         hp = Math.min(8, 2 + Math.floor(f / 4) + ri(0, 1)) + (room.elite ? 2 : 0);
       foes.push({
+        i: k,
         el,
         ni: ri(0, FOE_N[el].length - 1),
         p: dvFoePow(f) + ri(0, 4) + (room.elite ? 4 : 0),
@@ -914,7 +981,7 @@ function dvFightStart(room) {
         elite: room.elite,
       });
     }
-  DV.fight = { room, foes, all: [...foes], free: dvHas('free') };
+  DV.fight = { room, foes, all: foes.map(m => ({ ...m })), free: dvHas('free'), turns: 0 };
   DV.clash = null;
   sfx.riser && sfx.riser();
   dvHud();
@@ -974,9 +1041,47 @@ function dvHurt(n, c) {
   x.hp = Math.max(0, x.hp - n);
   return n;
 }
+// the next move, offered in the dice window while the fight goes on
+const dvNextBtns = (k, wait) =>
+  `<button class="gold" data-a="dvnext" data-v="atk">⚔ Attack</button><button class="arskbtn dgsk" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}" data-a="dvnext" data-v="sk" ${wait ? 'disabled' : ''}>✦ ${DG_SK[k.el]}${wait ? ` · ${tf('ready in {#}', wait)}` : ''}</button>`;
+const DV_STAND = { stand: 'Last Stand! You hold on at 1 HP', phoenix: 'Phoenix! You rise again at full HP' };
+async function dvActOnline(skill) {
+  const F = DV.fight,
+    hk = dgCard(dvHero()),
+    foe = foeName(F.foes[0]);
+  const res = await dvCall('cd_dv_act', { p_skill: skill != null });
+  if (!res) return dvHud();
+  const c = { ...res.clash, foe, me: hk.name },
+    run = res.state && res.state.dv && res.state.dv.run,
+    goesOn = !res.over && run && run.fight;
+  DV.busy = true;
+  DV.next = null;
+  // the dice first: the HP bars, the result and the hit animation wait until the throw is closed
+  if (c.sg) await diceRoll(c, DV.party, goesOn ? dvNextBtns(hk, Math.max(0, run.sk - run.turn)) : '');
+  DV.busy = false;
+  if (c.stand) toast(DV_STAND[c.stand] || c.stand);
+  const room = F.room;
+  // a finished run keeps the hero and the map on screen for the summary
+  if (res.over) DV.over = res.over;
+  dvApply(res);
+  if (res.over) {
+    DV.fight = null;
+    sfx.swipe && sfx.swipe();
+  } else if (!DV.fight) {
+    DV.clash = null;
+    DV.msg = dvLeft(DV.map) ? '⚔ Room cleared' : '⚔ Room cleared. The stairs are open!';
+    sfx.chime && sfx.chime(dvLeft(DV.map) ? 1 : 3);
+    if (room && room.boss) DV.shop = true;
+  } else DV.clash = c;
+  dvHud();
+  const nx = DV.next;
+  DV.next = null;
+  if (nx && DV.fight) dvAct(nx === 'sk' ? 0 : null);
+}
 async function dvAct(skill) {
   const F = DV.fight;
   if (!F || DV.busy) return;
+  if (ONLINE()) return dvActOnline(skill);
   const f = F.foes[0],
     s = dvSums(f),
     ca = dvCritAt(),
@@ -1063,14 +1168,7 @@ async function dvAct(skill) {
     wait = Math.max(0, (DV.sk[0] || 0) - DV.turn),
     hk = dgCard(dvHero());
   DV.next = null;
-  if (c.sg)
-    await diceRoll(
-      c,
-      DV.party,
-      goesOn
-        ? `<button class="gold" data-a="dvnext" data-v="atk">⚔ Attack</button><button class="arskbtn dgsk" style="--c1:${EL[hk.el].c1};--c2:${EL[hk.el].c2}" data-a="dvnext" data-v="sk" ${wait ? 'disabled' : ''}>✦ ${DG_SK[hk.el]}${wait ? ` · ${tf('ready in {#}', wait)}` : ''}</button>`
-        : '',
-    );
+  if (c.sg) await diceRoll(c, DV.party, goesOn ? dvNextBtns(hk, wait) : '');
   DV.busy = false;
   DV.clash = c;
   if (c.stand) toast(c.stand);
@@ -1130,11 +1228,12 @@ function dvFightHTML() {
   const mid = `<div class="dvmid"><span class="vs">VS</span>${c ? clashHTML({ party: DV.party }, c, true) : `<p class="mute dghint">${tf('Attack {@}, or use your skill. ▲ element advantage · ▼ it has the advantage over you.', foeName(f))}</p>`}<button class="gold dvatk" data-a="dvatk" ${DV.busy ? 'disabled' : ''}>⚔ Attack <small>⚔ ${pw}+</small></button><button class="arskbtn dgsk dvskb" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}" data-a="dvsk" data-v="0" ${DV.busy || wait ? 'disabled' : ''} title="${dvSkTxt(k.el)}">✦ ${DG_SK[k.el]}${wait ? ` · ${tf('ready in {#}', wait)}` : ''}</button><small class="mute dvskt">${dvSkTxt(k.el)}</small>${notes}</div>`;
   // every monster in the room: beaten ones crossed out, the one you face lit up
   const all = F.all || F.foes,
-    left = all.filter(m => m.hp > 0).length,
+    alive = m => F.foes.some(x => x.i === m.i && x.hp > 0),
+    left = all.filter(alive).length,
     track = `<div class="dvtrack"><span class="mute">${tf('Monsters left: {#} of {#}', left, all.length)}</span>${all
       .map(
         m =>
-          `<span class="dvtm ${m.hp <= 0 ? 'gone' : m === f ? 'now' : ''}" style="--c1:${EL[m.el].c1};--c2:${EL[m.el].c2}" title="${foeName(m)}">${foeArt(m.el)}${m.hp <= 0 ? '<i>✕</i>' : ''}</span>`,
+          `<span class="dvtm ${!alive(m) ? 'gone' : m.i === f.i ? 'now' : ''}" style="--c1:${EL[m.el].c1};--c2:${EL[m.el].c2}" title="${foeName(m)}">${foeArt(m.el)}${!alive(m) ? '<i>✕</i>' : ''}</span>`,
       )
       .join('')}</div>`;
   return `<div class="panel dvarena">${track}${me}${mid}${them}</div>`;
@@ -1208,9 +1307,18 @@ function dvOfferShow() {
   );
   sfx.chime && sfx.chime(3);
 }
-function dvBoon(i) {
+async function dvBoon(i) {
   const o = DV.offer && DV.offer[+i];
-  if (!o) return;
+  if (!o || DV.busy) return;
+  if (ONLINE()) {
+    const res = await dvCall('cd_dv_boon', { p_i: +i });
+    if (!res) return;
+    $('#modal').classList.add('hide');
+    dvApply(res);
+    sfx.chime && sfx.chime(o.r + 2);
+    toast(`${o.ic} ${t(o.n)}`);
+    return render();
+  }
   const x = dvHero();
   DV.b[o.id] = (DV.b[o.id] || 0) + 1;
   DV.boons.push(o);
@@ -1222,7 +1330,8 @@ function dvBoon(i) {
   DV.offer = null;
   $('#modal').classList.add('hide');
   sfx.chime && sfx.chime(o.r + 2);
-  toast(`${o.ic} ${o.n}`);
+  toast(`${o.ic} ${t(o.n)}`);
+  dvSave();
   render();
 }
 const dvBoonsHTML = () =>
@@ -1234,61 +1343,220 @@ const dvBoonsHTML = () =>
         }, {}),
       )
         .map(
-          o => `<span class="dvbn r${o.r}" title="${o.t}">${o.ic} ${o.n}${o.x > 1 ? ` ×${o.x}` : ''}</span>`,
+          o =>
+            `<span class="dvbn r${o.r}" title="${o.t}">${o.ic} ${t(o.n)}${o.x > 1 ? ` ×${o.x}` : ''}</span>`,
         )
         .join('')}</div>`
     : '';
 
-// ---- loot and the end of a run (test: counted for the run, not paid into your coins) ----
-// a monster's loot: more on deeper floors, double from an elite, five times from a boss
+// ---- loot and the end of a run (offline; the server does the same online) ----
+// a monster's coins: more on deeper floors, double from an elite, five times from a boss (who also leaves a pack)
 function dvKill(f) {
   DV.kills = (DV.kills || 0) + 1;
   DV.loot = (DV.loot || 0) + Math.round((10 + 3 * DV.floor) * (f.boss ? 5 : f.elite ? 2 : 1));
-  if (f.boss) DV.lpk = (DV.lpk || 0) + 1;
+  S.stats.dvk = (S.stats.dvk || 0) + 1;
+  qev('dg', {});
+  if (f.boss) {
+    DV.lpk = (DV.lpk || 0) + 1;
+    S.stats.dvbs = (S.stats.dvbs || 0) + 1;
+  }
 }
 function dvOpenChest() {
-  const c = 40 + 15 * DV.floor + ri(0, 10 * DV.floor);
+  const c = 40 + 15 * DV.floor + ri(0, 10 * DV.floor),
+    pack = ri(1, 100) <= 15;
   DV.loot = (DV.loot || 0) + c;
-  if (ri(1, 100) <= 15) {
-    DV.lpk = (DV.lpk || 0) + 1;
-    return `💰 The chest holds ${fmt(c)} coins and a pack!`;
-  }
-  return `💰 The chest holds ${fmt(c)} coins.`;
+  if (pack) DV.lpk = (DV.lpk || 0) + 1;
+  return { kind: 'chest', coins: c, pack };
 }
-// a shrine: a full-ish heal, power for this floor, or your skill ready at once
+// a shrine: a big heal, power for this floor, or your skill ready at once
 function dvUseShrine() {
   const x = dvHero(),
     k = ri(0, 2);
   if (k === 0 || x.hp <= x.mx / 2) {
     const h = Math.max(2, Math.round(x.mx / 2));
     x.hp = Math.min(x.mx, x.hp + h);
-    return `✨ Shrine of Mending: you heal ${h} HP.`;
+    return { kind: 'heal', heal: h };
   }
   if (k === 1) {
     DV.might = 6;
-    return '✨ Shrine of Might: +6 power until you leave this floor.';
+    return { kind: 'might' };
   }
   DV.sk = {};
-  return '✨ Shrine of Focus: your skill is ready now.';
+  return { kind: 'focus' };
 }
-// a run ends when you leave on the stairs (all the loot) or fall (half of it)
+const dvOpenMsg = r =>
+  !r
+    ? ''
+    : r.kind === 'chest'
+      ? r.pack
+        ? tf('💰 The chest holds {#} coins and a pack!', r.coins)
+        : tf('💰 The chest holds {#} coins.', r.coins)
+      : r.kind === 'heal'
+        ? tf('✨ Shrine of Mending: you heal {#} HP.', r.heal)
+        : r.kind === 'might'
+          ? '✨ Shrine of Might: +6 power until you leave this floor.'
+          : '✨ Shrine of Focus: your skill is ready now.';
+// the Elite pack of your newest unlocked set
+const DV_PACKS = ['elite', 'ecl_elite', 'req_elite', 'zen_elite'];
+const dvPackKey = () => {
+  let s = 0;
+  for (let i = 0; i < DV_PACKS.length && i < SETS.length; i++) if (unlocked(i)) s = i;
+  return DV_PACKS[s];
+};
+// a run ends when you leave by the stairs (every pack) or fall (half of them). Coins found stay in the Delve.
 function dvEnd(left) {
+  const pk = left ? DV.lpk || 0 : Math.floor((DV.lpk || 0) / 2),
+    key = dvPackKey(),
+    o = (S.dvo = S.dvo || { best: 0 });
+  if (pk) S.packs[key] = (S.packs[key] || 0) + pk;
+  o.best = Math.max(o.best || 0, DV.floor);
+  o.run = null;
+  S.stats.dvr = (S.stats.dvr || 0) + 1;
   DV.fight = null;
   DV.over = {
     left,
     floor: DV.floor,
     kills: DV.kills || 0,
-    loot: left ? DV.loot || 0 : Math.floor((DV.loot || 0) / 2),
-    lost: left ? 0 : Math.ceil((DV.loot || 0) / 2),
-    lpk: left ? DV.lpk || 0 : 0,
+    packs: pk,
+    lost: (DV.lpk || 0) - pk,
+    pack: key,
+    best: o.best,
   };
-  DV.best = Math.max(DV.best || 0, DV.floor);
+  if (typeof awardLocal === 'function') awardLocal();
+  save();
   dvHud();
+}
+async function dvLeave(giveUp) {
+  if (DV.busy || DV.over) return;
+  if (ONLINE()) {
+    const res = await dvCall('cd_dv_leave', { p_give_up: !!giveUp });
+    if (!res) return dvHud();
+    $('#modal').classList.add('hide');
+    DV.over = res.over;
+    dvApply(res);
+    DV.fight = null;
+    sfx.swipe && sfx.swipe();
+    return dvHud();
+  }
+  $('#modal').classList.add('hide');
+  dvEnd(!giveUp);
+}
+function dvQuit() {
+  modal(
+    `<h2>Give up this run?</h2><p class="mute">${DV.lpk ? tf('It counts as a fall: you keep half your packs ({#} of {#}).', Math.floor(DV.lpk / 2), DV.lpk) : 'It counts as a fall.'}</p><div class="ract"><button data-a="close">Keep going</button><button class="pri" data-a="dvgiveup">Give up</button></div>`,
+  );
 }
 function dvOverHTML() {
   const o = DV.over,
-    k = dgCard(dvHero());
-  return `<div class="panel dvover ${o.left ? 'won' : 'fell'}"><h3>${o.left ? '🏆 You left the Delve' : '☠ You fell'}</h3><p class="mute">${k.name} · ${o.left ? tf('made it out from floor {#}', o.floor) : tf('fell on floor {#}', o.floor)}</p><div class="dvsum"><div><b>${o.floor}</b><span class="mute">Floor reached</span></div><div><b>${o.kills}</b><span class="mute">Monsters defeated</span></div><div><b>💰 ${fmt(o.loot)}</b><span class="mute">Loot kept</span></div>${o.lpk ? `<div><b>🎴 ${o.lpk}</b><span class="mute">Packs</span></div>` : ''}</div>${o.lost ? `<p class="mute">${tf('Falling cost half your loot: {#} coins lost.', o.lost)}</p>` : ''}<p class="mute">${tf('Best floor this session: {#}', DV.best)} · Test mode: loot is not added to your coins yet.</p><button class="gold" data-a="dvreset">New run</button></div>`;
+    k = dgCard(dvHero()),
+    pn = PACKS[o.pack] ? PACKS[o.pack].n : 'Elite';
+  return `<div class="panel dvover ${o.left ? 'won' : 'fell'}"><h3>${o.left ? '🏆 You left the Delve' : '☠ You fell'}</h3><p class="mute">${k.name} · ${o.left ? tf('made it out from floor {#}', o.floor) : tf('fell on floor {#}', o.floor)}</p><div class="dvsum"><div><b>${o.floor}</b><span class="mute">Floor reached</span></div><div><b>${o.kills}</b><span class="mute">Monsters defeated</span></div><div><b>🎴 ${o.packs}</b><span class="mute">${tf('{@} packs', t(pn))}</span></div></div>${o.lost ? `<p class="mute">${tf('Falling cost half your packs: {#} lost.', o.lost)}</p>` : ''}<p class="mute">${tf('Your deepest floor: {#}', o.best || o.floor)}</p><button class="gold" data-a="dvreset">New run</button></div>`;
+}
+
+// ---- keeping the run: from the server (online) or S.dvo (offline), in the same shape ----
+const dvBoonObj = id => {
+  const b = DV_BOONS.find(x => x[0] === id) || [id, 0, '✦', id, ''];
+  return { id: b[0], r: b[1], ic: b[2], n: b[3], t: b[4] };
+};
+// a best depth for boards and profiles
+const dvDepth = b => (b ? tf('Floor {#}', b) : t('Not yet'));
+const dvBestFloor = () => (ONLINE() ? (S.dv && S.dv.best) || 0 : (S.dvo && S.dvo.best) || 0);
+function dvSync(run) {
+  DV.on = ONLINE();
+  if (!run) {
+    if (!DV.over)
+      Object.assign(DV, { party: null, map: null, fight: null, clash: null, offer: null, shop: false });
+    return;
+  }
+  DV.party = [{ id: run.card, g: run.g, hp: run.hp, mx: run.mx, stood: !!run.stood, risen: !!run.risen }];
+  for (const k of ['turn', 'bulwark', 'b', 'mk', 'shop', 'might', 'loot', 'lpk', 'kills']) DV[k] = run[k];
+  DV.sk = { 0: run.sk || 0 };
+  DV.boons = (run.boons || []).map(dvBoonObj);
+  DV.offer = run.offer ? run.offer.map(dvBoonObj) : null;
+  DV.over = null;
+  if (!DV.map || DV.map.seed !== run.seed || DV.floor !== run.floor) dvNew(run.floor, run.seed, run.plan);
+  const m = DV.map;
+  for (const r of m.rooms) if (r.id) r.done = !!(run.done && run.done[r.id]);
+  if (run.fight) {
+    const room = m.rooms.find(r => r.id === run.fight.room);
+    DV.fight = {
+      room,
+      foes: run.fight.foes,
+      all: run.fight.all || run.fight.foes,
+      free: run.fight.free,
+      turns: run.fight.turns || 0,
+    };
+    // after a reload, stand in the room you are fighting in
+    if (room && !dvIn(room, m.px, m.py)) {
+      m.px = room.cx;
+      m.py = room.cy;
+      DV.path = [];
+      dvReveal(true);
+    }
+  } else DV.fight = null;
+}
+function dvSnap() {
+  const x = dvHero(),
+    m = DV.map;
+  if (!x || !m || DV.over) return null;
+  const done = {};
+  for (const r of m.rooms) if (r.id && r.done) done[r.id] = true;
+  const F = DV.fight;
+  return {
+    card: x.id,
+    g: x.g,
+    hp: x.hp,
+    mx: x.mx,
+    stood: !!x.stood,
+    risen: !!x.risen,
+    floor: DV.floor,
+    seed: m.seed,
+    done,
+    fight:
+      F && F.room ? { room: F.room.id, foes: F.foes, all: F.all, free: F.free, turns: F.turns || 0 } : null,
+    turn: DV.turn,
+    sk: (DV.sk && DV.sk[0]) || 0,
+    bulwark: DV.bulwark || 0,
+    b: DV.b,
+    boons: (DV.boons || []).map(o => o.id),
+    mk: DV.mk,
+    offer: DV.offer ? DV.offer.map(o => o.id) : null,
+    shop: !!DV.shop,
+    might: DV.might || 0,
+    loot: DV.loot || 0,
+    lpk: DV.lpk || 0,
+    kills: DV.kills || 0,
+  };
+}
+// offline: the run is saved with the game after every change
+function dvSave() {
+  if (ONLINE() || !S) return;
+  S.dvo = S.dvo || { best: 0 };
+  if (!DV.over) S.dvo.run = dvSnap();
+  save();
+}
+// when the page opens: pick up the run from where it is kept
+function dvLoad() {
+  if (DV.busy) return;
+  if (ONLINE()) return dvSync(S.dv && S.dv.run);
+  if (DV.on) {
+    DV.on = false;
+    Object.assign(DV, { party: null, map: null, fight: null, over: null, offer: null, shop: false });
+  }
+  if (!DV.party && !DV.over && S.dvo && S.dvo.run) dvSync(S.dvo.run);
+  DV.on = false;
+}
+// one Delve action on the server: the reply's state is applied by dvApply, after any dice
+async function dvCall(fn, args = {}) {
+  if (DV.busy) return null;
+  DV.busy = true;
+  const res = await act(fn, args, true);
+  DV.busy = false;
+  return res;
+}
+function dvApply(res) {
+  if (res && res.state) setState(res.state);
+  dvSync(S.dv && S.dv.run);
 }
 
 // ---- the merchant: after every boss, spend the run's loot on upgrades (or walk on) ----
@@ -1328,10 +1596,18 @@ function dvShopHTML() {
     '',
   )}</div><div class="dvgo"><span>${dvBar(x.hp, x.mx)}</span><button class="gold" data-a="dvshopx">Leave the merchant</button></div></div>`;
 }
-function dvBuy(id) {
+async function dvBuy(id) {
   const it = DV_SHOP.find(i => i[0] === id),
     x = dvHero();
-  if (!it || !DV.shop) return;
+  if (!it || !DV.shop || DV.busy) return;
+  if (ONLINE()) {
+    const res = await dvCall('cd_dv_buy', { p_item: id });
+    if (!res) return dvHud();
+    dvApply(res);
+    sfx.chime && sfx.chime(2);
+    toast(`${it[1]} ${t(it[2])}`);
+    return dvHud();
+  }
   const p = dvPrice(it);
   if ((DV.loot || 0) < p || (it[5] && dvMk(id) >= it[5])) return;
   DV.loot -= p;
@@ -1345,7 +1621,12 @@ function dvBuy(id) {
   toast(`${it[1]} ${it[2]}`);
   dvHud();
 }
-function dvShopLeave() {
+async function dvShopLeave() {
+  if (ONLINE()) {
+    const res = await dvCall('cd_dv_shop_done');
+    if (!res) return dvHud();
+    dvApply(res);
+  }
   DV.shop = false;
   dvHud();
 }

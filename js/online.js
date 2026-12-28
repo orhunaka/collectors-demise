@@ -187,7 +187,7 @@ async function act(fn, args = {}, defer = false) {
 }
 async function refresh() {
   if (!ONLINE() || BUSY || !S) return;
-  if (!$('#modal').classList.contains('hide') || DGU.busy) return;
+  if (!$('#modal').classList.contains('hide') || DV.busy) return;
   try {
     const res = await srv('cd_get_state');
     render();

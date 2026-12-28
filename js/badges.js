@@ -31,7 +31,7 @@ const BADGE_ICONS = {
 // Score bonus for each perfect-set badge, times the set's weight (the server uses the same number)
 const PERF_BONUS = 5000;
 // Holographic badges: a turning ring, and a coloured tile background on the profile
-const SPECIAL = ['reis', 'tester', 'asc', 'perf0', 'perf1', 'perf2', 'perf3', 'pantheon', 'dgc2'];
+const SPECIAL = ['reis', 'tester', 'asc', 'perf0', 'perf1', 'perf2', 'perf3', 'pantheon', 'dv30'];
 // [id, name, how it's earned, color, icon]
 const BADGES = [
   ['reis', 'The “Reis”', 'The boss. A title given by the creator of Collector’s Demise.', '#ff3b3b', 'reis'],
@@ -71,7 +71,7 @@ const BADGES = [
   ],
   ['fusion', 'Fusion Master', 'Found all three Zenith Fusion cards', '#ffb86b', 'fusion'],
   ['pantheon', 'Zenith Pantheon', 'Found all six Zenith Mythics', '#ffe08a', 'sun'],
-  ['dgc2', 'Abyss Sovereign', 'Cleared the Dungeon on Abyss', '#ff3b5c', 'skull'],
+  ['dv30', 'Abyss Walker', 'Reached floor 30 of the Delve', '#ff3b5c', 'skull'],
   ...SETS.map((st, si) => [
     'holo' + si,
     `${st.n} Prism`,
@@ -86,9 +86,10 @@ const BADGES = [
     '#efe6d2',
     'pencil',
   ]),
-  ['duel', 'Delver', 'Entered the Dungeon', '#ff8a3d', 'dg'],
-  ['dgc0', 'Dungeon Conqueror', 'Cleared the Dungeon on Normal', '#ffb347', 'skull'],
-  ['dgc1', 'Nightmare Slayer', 'Cleared the Dungeon on Nightmare', '#c18bff', 'skull'],
+  ['dv1', 'Into the Delve', 'Finished a Delve run', '#ff8a3d', 'dg'],
+  ['dv10', 'Delver', 'Reached floor 10 of the Delve', '#ffb347', 'dg'],
+  ['dv20', 'Deep Delver', 'Reached floor 20 of the Delve', '#c18bff', 'dg'],
+  ['dvboss', 'Bossbreaker', 'Defeated a boss in the Delve', '#ffcf4a', 'crown'],
   ['bm', 'Binder Maker', 'Finished a binder in Binder Maker', '#5fd38e', 'bm'],
   ['wb0', 'Boss Slayer', 'Helped slay a World Boss', '#ff5c5c', 'skull'],
   ['wb1', 'Final Blow', 'Landed the killing blow on a World Boss', '#ffcf4a', 'crown'],
@@ -120,10 +121,11 @@ const LOCAL_BADGES = [
   'perf3',
   'fusion',
   'pantheon',
-  'duel',
-  'dgc0',
-  'dgc1',
-  'dgc2',
+  'dv1',
+  'dv10',
+  'dv20',
+  'dv30',
+  'dvboss',
   'bm',
   'holo0',
   'holo1',
@@ -227,10 +229,11 @@ function awardLocal() {
     before = { ...got },
     now = Date.now();
   const earned = {
-    duel: (st.dgr || 0) > 0,
-    dgc0: (st.dgc0 || 0) > 0,
-    dgc1: (st.dgc1 || 0) > 0,
-    dgc2: (st.dgc2 || 0) > 0,
+    dv1: (st.dvr || 0) > 0,
+    dv10: ((S.dvo && S.dvo.best) || 0) >= 10,
+    dv20: ((S.dvo && S.dvo.best) || 0) >= 20,
+    dv30: ((S.dvo && S.dvo.best) || 0) >= 30,
+    dvboss: (st.dvbs || 0) > 0,
     bm: (st.bm || 0) > 0,
     upg: (st.up || 0) > 0,
     asc: (st.asc || 0) > 0,

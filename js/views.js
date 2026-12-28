@@ -16,7 +16,7 @@ const MENU = [
   ],
   [
     'duel',
-    'Dungeon & Minigames',
+    'Delve & Minigames',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 14l3 3-3 3-3-3zM17 14l-3 3 3 3 3-3z"/></svg>',
   ],
   [
@@ -75,8 +75,6 @@ const MENU = [
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
   ],
 ];
-const DELVE_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4v-4h4v-4h4V8h4"/><path d="M4 4h6v6H4z"/></svg>';
 const GEAR_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 function menuHTML(b) {
@@ -89,10 +87,6 @@ function menuHTML(b) {
     `<div class="dsep"></div><button class="mi ${view === 'help' ? 'on' : ''}" style="--i:${MENU.length}" data-a="nav" data-v="help">${HELP_ICON}<span>How to Play</span></button>` +
     `<button class="mi ${view === 'lore' ? 'on' : ''}" style="--i:${MENU.length + 1}" data-a="nav" data-v="lore">${LORE_ICON}<span>Lore</span></button>` +
     `<button class="mi ${view === 'settings' ? 'on' : ''}" style="--i:${MENU.length + 2}" data-a="nav" data-v="settings">${GEAR_ICON}<span>Settings</span></button>` +
-    // admin-only test pages
-    (S && S.admin
-      ? `<button class="mi ${view === 'delve' ? 'on' : ''}" style="--i:${MENU.length + 3}" data-a="nav" data-v="delve">${DELVE_ICON}<span>Delve <small class="dvtest">test</small></span></button>`
-      : '') +
     langHTML() +
     `<div class="dfoot">Collector's Demise <button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></div>`
   );
@@ -477,7 +471,7 @@ function vProfile() {
      '',
    )}${ascLevel() ? `<span>Ascension ✦${ascLevel()}: +${ascLevel() * 10}% score</span><span>${fmt(Math.round(scoreBase() * ascMult()) - Math.round(scoreBase()))}</span>` : ''}${legacy() ? `<span>Legacy, banked when you ascended</span><span>${fmt(legacy())}</span>` : ''}<span style="font-weight:800">Total</span><span>${fmt(sc)}</span></div></div>
   <div class="panel">${b ? `<div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:14px"><div>${cardHTML(CARDS[b.id - 1], b.g)}</div><div><div class="mute">Most valuable pull</div><b style="font-family:Cinzel,serif;font-size:20px">${CARDS[b.id - 1].name}</b><div>${RAR[CARDS[b.id - 1].ri].n} · ${tier(b.g)}</div></div></div>` : ''}
-   <div class="kv">${ascLevel() ? `<span>Ascension</span><span>✦ ${ascLevel()}</span>` : ''}<span>Cards discovered</span><span>${uniq()} / ${CARDS.length}</span><span>Packs opened</span><span>${fmt(st.packs)}</span><span>Cards pulled</span><span>${fmt(st.pulled)}</span><span>Duplicates sold</span><span>${fmt(st.sold)}</span><span>Coins from sales</span><span>${fmt(st.earned)}</span><span>Dungeon best</span><span>${dgDepth(DGS().best)}</span><span>Dungeon clears</span><span>${fmt(st.dgc || 0)}</span><span>Monsters defeated</span><span>${fmt(st.dgk || 0)}</span><span>Binder value (best copies)</span><span>${fmt(cv)}</span></div></div>
+   <div class="kv">${ascLevel() ? `<span>Ascension</span><span>✦ ${ascLevel()}</span>` : ''}<span>Cards discovered</span><span>${uniq()} / ${CARDS.length}</span><span>Packs opened</span><span>${fmt(st.packs)}</span><span>Cards pulled</span><span>${fmt(st.pulled)}</span><span>Duplicates sold</span><span>${fmt(st.sold)}</span><span>Coins from sales</span><span>${fmt(st.earned)}</span><span>Deepest Delve floor</span><span>${dvDepth(dvBestFloor())}</span><span>Delve runs</span><span>${fmt(st.dvr || 0)}</span><span>Monsters defeated</span><span>${fmt(st.dvk || 0)}</span><span>Binder value (best copies)</span><span>${fmt(cv)}</span></div></div>
   ${badgesHTML()}
   ${incomeHTML()}
   <div class="panel"><h3 style="font-size:18px;margin-bottom:10px">Grade spread of every copy</h3><div class="dist">${tierList
@@ -525,7 +519,7 @@ function vSettings() {
     'Zoom',
     'zdd',
   )}</label></div>
-  <div class="panel"><h3>${CLOUD.user ? 'Account' : 'Player'}</h3>${CLOUD.user ? `<p style="margin-top:0">Signed in as <b>${esc(CLOUD.user.email || '')}</b> (${esc(S.name)})<br><span class="mute" id="sync">${CLOUD.status || 'Saved to your account'}</span></p>` : `<p class="mute" style="margin-top:0">Playing as <b>${esc(S.name)}</b>. Progress saves in this browser under your collector name.</p>`}<div class="prow">${CLOUD.user ? '<button data-a="logout">Log out</button>' : '<button data-a="switch">Switch collector</button>'}<button data-a="reset" style="${armReset ? 'background:var(--bad);color:#fff' : ''}">${armReset ? 'Tap again to wipe' : 'Reset progress'}</button></div><small class="mute rsnote">${armReset ? 'This wipes everything: cards, coins, quests, the Dungeon, Ascension and badges. You keep one-time badges like Gametester, your profile and your unlocked pictures and frames.' : 'Reset progress starts you over from scratch, Ascension and badges included.'}</small><label class="tgl"><span>Hide offensive words<small class="mute">In chat and on player-made cards</small></span><input type="checkbox" data-a="wfilter" ${FILTER.on ? 'checked' : ''}></label>${CLOUD.user ? '<button class="lnk dellnk" style="color:inherit" data-a="blocked">Blocked players</button><button class="lnk dellnk" data-a="delaccask">Delete my account</button>' : ''}</div>
+  <div class="panel"><h3>${CLOUD.user ? 'Account' : 'Player'}</h3>${CLOUD.user ? `<p style="margin-top:0">Signed in as <b>${esc(CLOUD.user.email || '')}</b> (${esc(S.name)})<br><span class="mute" id="sync">${CLOUD.status || 'Saved to your account'}</span></p>` : `<p class="mute" style="margin-top:0">Playing as <b>${esc(S.name)}</b>. Progress saves in this browser under your collector name.</p>`}<div class="prow">${CLOUD.user ? '<button data-a="logout">Log out</button>' : '<button data-a="switch">Switch collector</button>'}<button data-a="reset" style="${armReset ? 'background:var(--bad);color:#fff' : ''}">${armReset ? 'Tap again to wipe' : 'Reset progress'}</button></div><small class="mute rsnote">${armReset ? 'This wipes everything: cards, coins, quests, the Delve, Ascension and badges. You keep one-time badges like Gametester, your profile and your unlocked pictures and frames.' : 'Reset progress starts you over from scratch, Ascension and badges included.'}</small><label class="tgl"><span>Hide offensive words<small class="mute">In chat and on player-made cards</small></span><input type="checkbox" data-a="wfilter" ${FILTER.on ? 'checked' : ''}></label>${CLOUD.user ? '<button class="lnk dellnk" style="color:inherit" data-a="blocked">Blocked players</button><button class="lnk dellnk" data-a="delaccask">Delete my account</button>' : ''}</div>
   <div class="panel"><h3>About</h3><div class="kv"><span>Version</span><span><button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></span></div><p class="mute" style="font-size:14px;margin:12px 0 0"><a href="terms.html" style="color:inherit">Terms of Use</a> · <a href="privacy.html" style="color:inherit">Privacy policy</a> · Contact: hello@collectorsdemise.com</p></div>
   </div>`;
 }
@@ -536,7 +530,7 @@ const LBK = [
   ['asc', 'Ascension Legacy'],
   ['score', 'Collection score'],
   ['cards', 'Cards found'],
-  ['depth', 'Dungeon depth'],
+  ['depth', 'Delve depth'],
   ['arena', 'Arena rating'],
 ];
 // Shows "Loading…" on a page's Refresh button without redrawing the page
@@ -578,7 +572,7 @@ function vLb() {
       : kind === 'cards'
         ? `${fmt(r.cards)} cards`
         : kind === 'depth'
-          ? dgDepth(r.depth)
+          ? dvDepth(r.depth)
           : kind === 'arena'
             ? `⚔ ${fmt(r.rating)}`
             : kind === 'week'
@@ -589,7 +583,7 @@ function vLb() {
   if (!ONLINE())
     return (
       head +
-      `<div class="panel lock"><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf4a" stroke-width="1.6" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg><h3>Leaderboards need an account</h3><p class="mute" style="max-width:30em;margin:0 auto 14px">Play at collectorsdemise.com with an account to see how your collection ranks against other collectors.</p><div class="kv" style="max-width:300px;margin:auto"><span>Your collection score</span><span>★ ${fmt(score())}</span><span>Cards found</span><span>${uniq()}</span><span>Dungeon best</span><span>${dgDepth(DGS().best)}</span></div></div>`
+      `<div class="panel lock"><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf4a" stroke-width="1.6" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/></svg><h3>Leaderboards need an account</h3><p class="mute" style="max-width:30em;margin:0 auto 14px">Play at collectorsdemise.com with an account to see how your collection ranks against other collectors.</p><div class="kv" style="max-width:300px;margin:auto"><span>Your collection score</span><span>★ ${fmt(score())}</span><span>Cards found</span><span>${uniq()}</span><span>Deepest Delve floor</span><span>${dvDepth(dvBestFloor())}</span></div></div>`
     );
   if (LB.err && !d0) return head + `<div class="panel">Couldn't load the rankings: ${esc(LB.err)}</div>`;
   if (!d0) return head + `<div class="panel mute">Loading the rankings…</div>`;
@@ -673,7 +667,6 @@ function render(anim) {
       chat: vChat,
       create: vCreate,
       updates: vUpdates,
-      delve: vDelve,
     }[view] || vCol
   )();
   // opening these pages refreshes them in the background ('data' redraws after a load don't)
@@ -713,7 +706,7 @@ function detail(id, v) {
   modal(`<div class="det"><div><div class="tilt">${cardHTML(c, b.g, shownV)}</div></div><div><span class="mute">${SETS[c.set].n} ${cnoV(c, shownV)} · ${elName(c)}${c.el2 ? ' Fusion' : ''} · <span class="r${c.r}" style="color:var(--rc);font-weight:800">${RAR[c.ri].n}</span></span><h2>${c.name}</h2>
   <div class="slab"><span>Grade ${b.g}</span><span>${tier(b.g)}</span></div>
   ${fodder(id).length && cs[0].g < 100 ? `<button class="upbtn" data-a="upfrom" data-v="${id}">Upgrade in the Grade Forge · ${Math.round(upOdds(cs[0].g) * 100)}%</button>` : ''}
-  <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span><span>Dungeon power</span><span>${RP[c.ri] + Math.round(b.g / 10)} + surge</span><span>Strong against</span><span>${els(
+  <div class="kv"><span>Attack</span><span>${c.atk}</span><span>Health</span><span>${c.hp}</span>${c.ri === 4 ? `<span>Delve power</span><span>⚔ ${dvPow({ id, g: b.g })} · ♥ ${dvHeroHP({ g: b.g })}</span>` : ''}<span>Strong against</span><span>${els(
     c,
   )
     .map(e => EL[BEATS[e]].n)
