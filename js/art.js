@@ -109,7 +109,10 @@ function art(c) {
   return (artCache[key] =
     `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${p}${d}<g transform="translate(50 52) rotate(${rot}) scale(${sc}) translate(-50 -52)"><path d="${sym}" fill="${fill}" fill-opacity=".92" fill-rule="evenodd" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="${sym}" fill="#fff" fill-rule="evenodd" opacity=".28" transform="translate(50 52) scale(.5) translate(-50 -48)"/></g></svg>`);
 }
-// Alt Art (v5.2): the same card as a pencil sketch on paper, with a watercolour wash in its element colour
+// Alt Art (v5.2): the same card as a pencil sketch on paper, with a watercolour wash in its element colour.
+// The hatching patterns live once in the page (index.html, #skdefs): when every card carried its own copy, the
+// same id was on the page many times, and a card being flipped or swiped away could take the hatching of the
+// others with it (the flicker in Alt Art pack openings).
 const sketchCache = {};
 function artSketch(c) {
   const key = c.id;
@@ -142,7 +145,7 @@ function artSketch(c) {
   // a little signature
   p += `<path d="M72 90c2-3 4 2 6-1s3 2 5 0 2-2 4 0" fill="none" stroke="#3b342c" stroke-width=".6" opacity=".8"/>`;
   return (sketchCache[key] =
-    `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><pattern id="skh" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0v3" stroke="#b9ad95" stroke-width=".35"/></pattern><pattern id="skh2" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(-50)"><path d="M0 0v2.2" stroke="#3b342c" stroke-width=".3"/></pattern></defs>${p}</svg>`);
+    `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${p}</svg>`);
 }
 // v: the copy's variant. 1 Holo (full-card rainbow foil), 2 Alt Art (sketchbook)
 const VAR = { 1: 'Holo', 2: 'Alt Art' };
