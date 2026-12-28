@@ -1283,14 +1283,7 @@ const DV_SHOP = [
     180,
     3,
   ],
-  [
-    'charm',
-    '🎲',
-    'Lucky Charm',
-    'Your d20 rolls at least 3 higher at the bottom (never below 4, then 7).',
-    200,
-    2,
-  ],
+  ['charm', '🎲', 'Lucky Charm', 'Your d20 never rolls below 4 (below 7 with a second charm).', 200, 2],
 ];
 const dvMk = id => (DV.mk && DV.mk[id]) || 0;
 const dvPrice = it => Math.round((it[4] * (1 + DV.floor / 10) * Math.pow(1.5, dvMk(it[0]))) / 5) * 5;
@@ -1308,7 +1301,7 @@ function dvShopHTML() {
     },
   ).join(
     '',
-  )}</div><div class="dvgo"><span class="mute">${dvBar(x.hp, x.mx)}</span><button class="gold" data-a="dvshopx">Leave the merchant</button></div></div>`;
+  )}</div><div class="dvgo"><span>${dvBar(x.hp, x.mx)}</span><button class="gold" data-a="dvshopx">Leave the merchant</button></div></div>`;
 }
 function dvBuy(id) {
   const it = DV_SHOP.find(i => i[0] === id),
