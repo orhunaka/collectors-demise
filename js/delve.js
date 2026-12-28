@@ -761,7 +761,7 @@ function dvPickHTML() {
   const hero = sel
     ? (() => {
         const k = dgCard(sel);
-        return `<div class="dvhero" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}">${cardHTML(k, sel.g)}<div><span class="mute">Your hero</span><b>${k.name}</b><small>${EL[k.el].n} · ${RAR[k.ri].n} · grade ${sel.g}</small><div class="dvstats"><span>⚔ ${dgPow(sel)}</span><span>♥ ${dvHeroHP(sel)}</span><span>✦ ${DG_SK[k.el]}</span></div><small class="mute">${dvSkTxt(k.el)}</small></div></div>`;
+        return `<div class="dvhero" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}"><div class="dvcard">${cardHTML(k, sel.g)}</div><div><span class="mute">Your hero</span><b>${k.name}</b><small>${EL[k.el].n} · ${RAR[k.ri].n} · grade ${sel.g}</small><div class="dvstats"><span>⚔ ${dgPow(sel)}</span><span>♥ ${dvHeroHP(sel)}</span><span>✦ ${DG_SK[k.el]}</span></div><small class="mute">${dvSkTxt(k.el)}</small></div></div>`;
       })()
     : '<div class="dvhero empty"><span class="mute">Tap a card below to make it your hero.</span></div>';
   const list = pool
@@ -997,7 +997,7 @@ function dvFightHTML() {
     wait = Math.max(0, (DV.sk[0] || 0) - DV.turn),
     hurt = c && c.dc > 0;
   // your hero on the left
-  const me = `<div class="dvside me ${hurt ? 'hit' : ''}" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}"><div class="dvcard">${cardHTML(k, x.g)}</div><b>${k.name}</b>${dvBar(x.hp, x.mx)}<small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">⚔ ${pw}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}</small><button class="arskbtn dgsk" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}" data-a="dvsk" data-v="0" ${DV.busy || wait ? 'disabled' : ''} title="${dvSkTxt(k.el)}">✦ ${DG_SK[k.el]}${wait ? ` · ${wait}` : ''}</button><small class="mute dvskt">${dvSkTxt(k.el)}</small></div>`;
+  const me = `<div class="dvside me ${hurt ? 'hit' : ''}" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}"><div class="dvcard">${cardHTML(k, x.g)}</div><b>${k.name}</b>${dvBar(x.hp, x.mx)}<small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">⚔ ${pw}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}</small></div>`;
   // the monster you face on the right, the rest of the room waiting smaller beside it
   const them = `<div class="dvside mon ${c && c.df > 0 ? 'hit' : ''}" style="--c1:${EL[f.el].c1};--c2:${EL[f.el].c2}"><div class="dvfoe">${foeArt(f.el, true)}</div><b>${foeName(f)}</b>${dvBar(f.hp, f.mx)}<small>${EL[f.el].n} · ⚔ ${f.p}+ · hits ${dvFoeDmg(DV.floor)}</small>${
     F.foes.length > 1
@@ -1017,7 +1017,7 @@ function dvFightHTML() {
     .filter(Boolean)
     .map(t => `<span class="mute">${t}</span>`)
     .join('');
-  const mid = `<div class="dvmid"><span class="vs">VS</span>${c ? clashHTML({ party: DV.party }, c, true) : `<p class="mute dghint">${tf('Attack {@}, or use your skill. ▲ element advantage · ▼ it has the advantage over you.', foeName(f))}</p>`}<button class="gold dvatk" data-a="dvatk" ${DV.busy ? 'disabled' : ''}>⚔ Attack <small>⚔ ${pw}+</small></button>${notes}</div>`;
+  const mid = `<div class="dvmid"><span class="vs">VS</span>${c ? clashHTML({ party: DV.party }, c, true) : `<p class="mute dghint">${tf('Attack {@}, or use your skill. ▲ element advantage · ▼ it has the advantage over you.', foeName(f))}</p>`}<button class="gold dvatk" data-a="dvatk" ${DV.busy ? 'disabled' : ''}>⚔ Attack <small>⚔ ${pw}+</small></button><button class="arskbtn dgsk dvskb" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}" data-a="dvsk" data-v="0" ${DV.busy || wait ? 'disabled' : ''} title="${dvSkTxt(k.el)}">✦ ${DG_SK[k.el]}${wait ? ` · ${tf('ready in {#}', wait)}` : ''}</button><small class="mute dvskt">${dvSkTxt(k.el)}</small>${notes}</div>`;
   return `<div class="panel dvarena">${me}${mid}${them}</div>`;
 }
 

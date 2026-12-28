@@ -1465,8 +1465,8 @@ button.dgslot.pc:not(:disabled):hover .card {
   border-style: dashed;
   border-color: #ffffff2a;
 }
-.dvhero > .card {
-  width: 120px;
+.dvhero > .dvcard {
+  width: 130px;
   flex: none;
 }
 .dvhero > div {
@@ -1536,8 +1536,8 @@ button.dgslot.pc:not(:disabled):hover .card {
   min-width: 120px;
 }
 @media (max-width: 560px) {
-  .dvhero > .card {
-    width: 96px;
+  .dvhero > .dvcard {
+    width: 100px;
   }
 }
 
@@ -1594,9 +1594,11 @@ button.dgslot.pc:not(:disabled):hover .card {
   width: 100%;
   height: auto;
 }
-.dvside .arskbtn {
+.dvmid .dvskb {
   width: 100%;
-  max-width: 200px;
+  max-width: 260px;
+  padding: 11px;
+  font-size: 15px;
 }
 .dvskt {
   font-size: 12.5px;
@@ -1621,6 +1623,7 @@ button.dgslot.pc:not(:disabled):hover .card {
   margin: 0;
 }
 .dvmid .dvatk {
+  margin-top: 4px;
   width: 100%;
   max-width: 260px;
   padding: 14px;
