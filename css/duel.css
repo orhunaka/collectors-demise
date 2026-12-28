@@ -1879,3 +1879,16 @@ button.dgslot.pc:not(:disabled):hover .card {
   color: #ff8a5c;
   font-weight: 800;
 }
+/* phones: the panel's buttons share one even row */
+@media (max-width: 560px) {
+  .dvpanel > b,
+  .dvpanel > .mute {
+    flex: 1 1 100%;
+  }
+  .dvpanel button {
+    flex: 1 1 0;
+    margin-left: 0;
+    min-width: 0;
+    white-space: nowrap;
+  }
+}
