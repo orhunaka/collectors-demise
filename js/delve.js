@@ -265,6 +265,8 @@ function dvStep() {
   const m = DV.map,
     nx = DV.path.shift();
   if (!nx) return;
+  // face the way you're walking (kept when you stop)
+  if (nx[0] !== m.px || nx[1] !== m.py) m.face = Math.atan2(nx[1] - m.py, nx[0] - m.px);
   m.px = nx[0];
   m.py = nx[1];
   dvReveal();
@@ -567,13 +569,22 @@ function dvDraw(cv, time, dt) {
   g.arc(PX, PY, t * 0.3, 0, 7);
   g.fill();
   g.stroke();
+  // the arrow turns smoothly toward the way you're facing
+  const want = m.face == null ? -Math.PI / 2 : m.face;
+  if (m.fa == null) m.fa = want;
+  let dA = ((want - m.fa + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  m.fa += dA * Math.min(1, dt * 14);
+  g.save();
+  g.translate(PX, PY);
+  g.rotate(m.fa + Math.PI / 2);
   g.fillStyle = '#5a3a00';
   g.beginPath();
-  g.moveTo(PX, PY - t * 0.16);
-  g.lineTo(PX + t * 0.13, PY + t * 0.1);
-  g.lineTo(PX - t * 0.13, PY + t * 0.1);
+  g.moveTo(0, -t * 0.16);
+  g.lineTo(t * 0.13, t * 0.1);
+  g.lineTo(-t * 0.13, t * 0.1);
   g.closePath();
   g.fill();
+  g.restore();
   // darkness: torchlight around the party and on the walls, dim where you have been, black where you haven't
   dvDark(g, m, W, H, t, cx, cy, PX, PY, time);
   // torch flames sit on top of the dark
