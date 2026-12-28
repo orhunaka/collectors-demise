@@ -996,13 +996,20 @@ function dvFightHTML() {
     weak = hits(f.el, k),
     wait = Math.max(0, (DV.sk[0] || 0) - DV.turn),
     hurt = c && c.dc > 0;
-  const foes = `<div class="dgfoes">${F.foes
-    .map(
-      (m, i) =>
-        `<div class="foe ${i === 0 ? 'front' : ''}" style="--c1:${EL[m.el].c1};--c2:${EL[m.el].c2}">${foeArt(m.el)}<b>${foeName(m)}</b><small>${EL[m.el].n} · ⚔ ${m.p}+ · hits ${dvFoeDmg(DV.floor)}</small>${hpPips(m.hp, m.mx)}${i === 0 ? '<span class="fr">Next</span>' : ''}</div>`,
-    )
-    .join('')}</div>`;
-  const hero = `<div class="dvhero fight ${hurt ? 'hit' : ''}" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}">${cardHTML(k, x.g)}<div><b>${k.name}</b>${dvBar(x.hp, x.mx)}<small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">⚔ ${pw}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}</small><button class="arskbtn dgsk" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}" data-a="dvsk" data-v="0" ${DV.busy || wait ? 'disabled' : ''} title="${dvSkTxt(k.el)}">✦ ${DG_SK[k.el]}${wait ? ` · ${wait}` : ''}</button><small class="mute">${dvSkTxt(k.el)}</small></div></div>`;
+  // your hero on the left
+  const me = `<div class="dvside me ${hurt ? 'hit' : ''}" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}"><div class="dvcard">${cardHTML(k, x.g)}</div><b>${k.name}</b>${dvBar(x.hp, x.mx)}<small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">⚔ ${pw}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}</small><button class="arskbtn dgsk" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}" data-a="dvsk" data-v="0" ${DV.busy || wait ? 'disabled' : ''} title="${dvSkTxt(k.el)}">✦ ${DG_SK[k.el]}${wait ? ` · ${wait}` : ''}</button><small class="mute dvskt">${dvSkTxt(k.el)}</small></div>`;
+  // the monster you face on the right, the rest of the room waiting smaller beside it
+  const them = `<div class="dvside mon ${c && c.df > 0 ? 'hit' : ''}" style="--c1:${EL[f.el].c1};--c2:${EL[f.el].c2}"><div class="dvfoe">${foeArt(f.el, true)}</div><b>${foeName(f)}</b>${dvBar(f.hp, f.mx)}<small>${EL[f.el].n} · ⚔ ${f.p}+ · hits ${dvFoeDmg(DV.floor)}</small>${
+    F.foes.length > 1
+      ? `<div class="dvq">${F.foes
+          .slice(1)
+          .map(
+            m =>
+              `<div class="dvqm" style="--c1:${EL[m.el].c1};--c2:${EL[m.el].c2}" title="${foeName(m)} · ${EL[m.el].n} · ⚔ ${m.p}+">${foeArt(m.el)}<small>${hpPips(m.hp, m.mx)}</small></div>`,
+          )
+          .join('')}<span class="mute">${tf('{#} more waiting', F.foes.length - 1)}</span></div>`
+      : ''
+  }</div>`;
   const notes = [
     DV.bulwark ? `⬡ Bulwark: the next ${DV.bulwark === 2 ? '2 hits are' : 'hit is'} blocked` : '',
     F.free ? '✦ Free Cast: your next skill gets no strike back' : '',
@@ -1010,7 +1017,8 @@ function dvFightHTML() {
     .filter(Boolean)
     .map(t => `<span class="mute">${t}</span>`)
     .join('');
-  return `<div class="panel dvfight">${foes}${c ? clashHTML({ party: DV.party }, c) : `<p class="mute dghint">${tf('Attack {@}, or use your skill. ▲ element advantage · ▼ it has the advantage over you.', foeName(f))}</p>`}<div class="dgsq"><button class="gold" data-a="dvatk" ${DV.busy ? 'disabled' : ''}>⚔ Attack <small>⚔ ${pw}+</small></button>${notes}</div></div>${hero}`;
+  const mid = `<div class="dvmid"><span class="vs">VS</span>${c ? clashHTML({ party: DV.party }, c, true) : `<p class="mute dghint">${tf('Attack {@}, or use your skill. ▲ element advantage · ▼ it has the advantage over you.', foeName(f))}</p>`}<button class="gold dvatk" data-a="dvatk" ${DV.busy ? 'disabled' : ''}>⚔ Attack <small>⚔ ${pw}+</small></button>${notes}</div>`;
+  return `<div class="panel dvarena">${me}${mid}${them}</div>`;
 }
 
 // ---- boons: every 5 floors, pick 1 of 3. Common, Rare and Epic; deeper floors give better odds ----

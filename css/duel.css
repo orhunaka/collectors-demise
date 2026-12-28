@@ -1540,3 +1540,141 @@ button.dgslot.pc:not(:disabled):hover .card {
     width: 96px;
   }
 }
+
+/* Delve fight: your hero and the monster side by side */
+.dvarena {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-areas: 'me mid mon';
+  gap: 18px;
+  align-items: center;
+  margin: 0;
+}
+.dvside {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  padding: 14px 12px;
+  border-radius: 16px;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--c1) 16%, #15101f), #120e1a 75%);
+  border: 1px solid color-mix(in srgb, var(--c1) 40%, transparent);
+  min-width: 0;
+}
+.dvside.me {
+  grid-area: me;
+}
+.dvside.mon {
+  grid-area: mon;
+}
+.dvside.hit {
+  animation: dvhit 0.5s;
+}
+.dvside > b {
+  font-size: 17px;
+}
+.dvside .dvhp {
+  width: 100%;
+  max-width: 200px;
+  min-width: 0;
+}
+.dvcard {
+  width: 150px;
+  max-width: 100%;
+}
+.dvcard .card {
+  width: 100%;
+}
+.dvfoe {
+  width: 150px;
+  max-width: 100%;
+}
+.dvfoe .foeart {
+  width: 100%;
+  height: auto;
+}
+.dvside .arskbtn {
+  width: 100%;
+  max-width: 200px;
+}
+.dvskt {
+  font-size: 12.5px;
+}
+.dvmid {
+  grid-area: mid;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  min-width: 0;
+}
+.dvmid .vs {
+  font:
+    900 28px Cinzel,
+    serif;
+  color: var(--mute);
+}
+.dvmid .dgclash {
+  width: 100%;
+  margin: 0;
+}
+.dvmid .dvatk {
+  width: 100%;
+  max-width: 260px;
+  padding: 14px;
+  font-size: 18px;
+}
+.dvq {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #ffffff14;
+  width: 100%;
+}
+.dvq .mute {
+  width: 100%;
+  font-size: 12px;
+}
+.dvqm {
+  width: 54px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #ffffff0a;
+  border: 1px solid color-mix(in srgb, var(--c1) 40%, transparent);
+  opacity: 0.85;
+}
+.dvqm .foeart {
+  width: 100%;
+  height: auto;
+}
+.dvqm .hpp i {
+  width: 5px;
+  height: 5px;
+}
+/* phones: hero and monster side by side on top, the clash and Attack below */
+@media (max-width: 700px) {
+  .dvarena {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'me mon' 'mid mid';
+    gap: 10px;
+  }
+  .dvside {
+    padding: 10px 8px;
+  }
+  .dvcard,
+  .dvfoe {
+    width: 104px;
+  }
+  .dvside > b {
+    font-size: 14.5px;
+  }
+  .dvmid .vs {
+    display: none;
+  }
+}
