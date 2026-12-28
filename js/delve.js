@@ -297,6 +297,7 @@ function dvDown() {
   const m = DV.map;
   if (dvLeft(m) || m.px !== m.stair.x || m.py !== m.stair.y) return;
   sfx.swipe && sfx.swipe();
+  if (dvHero()) dvHero().stood = false; // Last Stand comes back on every floor
   dvNew(DV.floor + 1);
   render();
   // every 5 floors: a boon
@@ -321,7 +322,7 @@ function dvHud() {
     left = dvLeft(m);
   hud.innerHTML = `<div class="dvbar"><b>Floor ${DV.floor}</b><span class="dvchip lock" title="Monster power on this floor">👹 ⚔ ${dvFoePow(DV.floor)}+</span><span class="dvchip ${left ? '' : 'ok'}">⚔ Monster rooms ${fights.length - left} / ${fights.length}</span><span class="dvchip ${left ? 'lock' : 'ok'}">${left ? '🔒 Stairs sealed' : '⬇ Stairs open'}</span><span class="mute dvseed">seed ${m.seed.toString(36)}</span><button class="ghost dvnew" data-a="dvnew">⟳ New floor</button></div>${dvBoonsHTML()}${DV.offer ? '<button class="gold dvpend" data-a="dvoffer">✦ Choose your boon</button>' : ''}`;
   act.innerHTML = DV.dead
-    ? `<div class="dvpanel fight"><b>☠ Your party fell on floor ${DV.floor}</b><span class="mute">Every card is down. Start a new run with a fresh party.</span><button class="gold" data-a="dvreset">New run</button></div>`
+    ? `<div class="dvpanel fight"><b>☠ You fell on floor ${DV.floor}</b><span class="mute">Your hero has fallen. Start a new run.</span><button class="gold" data-a="dvreset">New run</button></div>`
     : DV.fight
       ? dvFightHTML()
       : dvPartyHTML() +
@@ -523,7 +524,9 @@ function dvDraw(cv, time, dt) {
   g.beginPath();
   g.arc(PX, PY, t * 0.9, 0, 7);
   g.fill();
-  g.fillStyle = '#ffd76a';
+  // the hero's token wears its element's colour
+  const hk = dvHero() && EL[dgCard(dvHero()).el];
+  g.fillStyle = hk ? hk.c1 : '#ffd76a';
   g.strokeStyle = '#fff6d0';
   g.lineWidth = 2;
   g.beginPath();
@@ -747,48 +750,44 @@ function dvMark(g, X, Y, t, c) {
   g.stroke();
 }
 
-// ---- the party: 5 cards from your binder, with HP that carries from room to room ----
+// ---- the hero: one card from your binder, like choosing a character ----
+// HP comes from rarity and grade: a Common at grade 50 has 8, a Mythic at grade 90 has 19.
+const dvHeroHP = x => 6 + 2 * dgCard(x).ri + Math.floor(x.g / 25);
+const dvHero = () => DV.party && DV.party[0];
 function dvPickHTML() {
   const pool = pickPool().slice(0, 60);
-  DV.pick = DV.pick.filter(u => pool.some(x => x.u === u));
-  const slots = [0, 1, 2, 3, 4]
-    .map(i => {
-      const x = pool.find(y => y.u === DV.pick[i]);
-      return x
-        ? `<button class="dgslot on" data-a="dvpick" data-v="${x.u}">${cardHTML(dgCard(x), x.g)}<small>⚔ ${dgPow(x)} · ${hpPips(DG_HP[dgCard(x).ri], DG_HP[dgCard(x).ri])}</small></button>`
-        : `<div class="dgslot empty"><span>${i + 1}</span></div>`;
-    })
-    .join('');
+  if (DV.pick.length && !pool.some(x => x.u === DV.pick[0])) DV.pick = [];
+  const sel = pool.find(x => x.u === DV.pick[0]);
+  const hero = sel
+    ? (() => {
+        const k = dgCard(sel);
+        return `<div class="dvhero" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}">${cardHTML(k, sel.g)}<div><span class="mute">Your hero</span><b>${k.name}</b><small>${EL[k.el].n} · ${RAR[k.ri].n} · grade ${sel.g}</small><div class="dvstats"><span>⚔ ${dgPow(sel)}</span><span>♥ ${dvHeroHP(sel)}</span><span>✦ ${DG_SK[k.el]}</span></div><small class="mute">${dvSkTxt(k.el)}</small></div></div>`;
+      })()
+    : '<div class="dvhero empty"><span class="mute">Tap a card below to make it your hero.</span></div>';
   const list = pool
     .map(x => {
       const c = dgCard(x),
-        on = DV.pick.includes(x.u);
-      return `<button class="dgc ${on ? 'on' : ''} ${!on && DV.pick.length >= 5 ? 'no' : ''}" data-a="dvpick" data-v="${x.u}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${dgPow(x)} · ♥ ${DG_HP[c.ri]}</small></button>`;
+        on = DV.pick[0] === x.u;
+      return `<button class="dgc ${on ? 'on' : ''}" data-a="dvpick" data-v="${x.u}" aria-pressed="${on}">${cardHTML(c, x.g)}<small>⚔ ${dgPow(x)} · ♥ ${dvHeroHP(x)}</small></button>`;
     })
     .join('');
-  return `<div class="dgwrap"><div class="panel"><h3 style="margin:0 0 6px">Pick your party</h3><p class="mute" style="margin:0 0 12px">Choose 5 cards. Their HP carries from room to room, and a card that falls stays down for the run.</p><div class="dgparty">${slots}</div><div class="dvgo"><button data-a="dvbest">Best 5</button><button class="gold" data-a="dvgo" ${DV.pick.length === 5 ? '' : 'disabled'}>Enter the Delve</button></div></div><p class="mute" style="font-size:14px;margin:14px 0 8px">Your best copy of each card, strongest first. Tap to add or remove.</p><div class="dglist">${list || '<p class="mute">Open some packs first.</p>'}</div></div>`;
+  return `<div class="dgwrap"><div class="panel"><h3 style="margin:0 0 6px">Choose your hero</h3><p class="mute" style="margin:0 0 12px">One card goes down alone. Its power is your Attack, its element gives you a skill, and its HP has to last the whole run.</p>${hero}<div class="dvgo"><button data-a="dvbest">Strongest</button><button class="gold" data-a="dvgo" ${sel ? '' : 'disabled'}>Enter the Delve</button></div></div><p class="mute" style="font-size:14px;margin:14px 0 8px">Your best copy of each card, strongest first.</p><div class="dglist">${list || '<p class="mute">Open some packs first.</p>'}</div></div>`;
 }
 function dvPick(u) {
-  u = +u;
-  const i = DV.pick.indexOf(u);
-  if (i >= 0) DV.pick.splice(i, 1);
-  else if (DV.pick.length < 5) DV.pick.push(u);
+  DV.pick = [+u];
   render();
 }
 function dvBest() {
   DV.pick = pickPool()
-    .slice(0, 5)
+    .slice(0, 1)
     .map(x => x.u);
   render();
 }
 function dvGo() {
-  const pool = pickPool();
-  if (DV.pick.length !== 5) return;
-  DV.party = DV.pick.map(u => {
-    const x = pool.find(y => y.u === u),
-      hp = DG_HP[dgCard(x).ri];
-    return { id: x.id, g: x.g, hp, mx: hp };
-  });
+  const x = pickPool().find(y => y.u === DV.pick[0]);
+  if (!x) return;
+  const hp = dvHeroHP(x);
+  DV.party = [{ id: x.id, g: x.g, hp, mx: hp }];
   DV.turn = 0;
   DV.sk = {};
   DV.bulwark = 0;
@@ -805,19 +804,34 @@ function dvReset() {
   DV.fight = null;
   DV.clash = null;
   DV.dead = false;
+  DV.offer = null;
   render();
 }
-const dvPartyHTML = () =>
-  `<div class="dvparty">${DV.party
-    .map(
-      x =>
-        `<div class="dvpm ${x.hp <= 0 ? 'dead' : ''}" style="--c1:${EL[dgCard(x).el].c1}"><b>${dgCard(x).name}</b>${hpPips(x.hp, x.mx)}</div>`,
-    )
-    .join('')}</div>`;
+const dvBar = (hp, mx) =>
+  `<span class="dvhp"><i style="width:${Math.max(0, (hp / mx) * 100)}%"></i><b>♥ ${hp} / ${mx}</b></span>`;
+const dvPartyHTML = () => {
+  const x = dvHero(),
+    k = dgCard(x);
+  return `<div class="dvparty"><div class="dvpm" style="--c1:${EL[k.el].c1}"><b>${k.name}</b>${dvBar(x.hp, x.mx)}<span class="mute">⚔ ${dgPow(x)}</span></div></div>`;
+};
 
-// ---- fights: the room's monsters against your party, with the Dungeon's Attack, skills and d20 ----
+// ---- fights: the room's monsters against your hero, with Attack, one skill and the d20 ----
 // Monsters depend only on the floor: weak on floor 1, a little stronger on every floor after it.
 const dvFoePow = f => 5 + 3 * f;
+// how hard a monster hits: 1 HP, 2 from floor 8, 3 from floor 16, ... (a big loss or a natural 20 adds 1)
+const dvFoeDmg = f => 1 + Math.floor(f / 8);
+// the skills, tuned for one hero: damage skills grow every 5 floors, healing every 15
+const dvSkUp = () => Math.floor(DV.floor / 15),
+  dvSkHit = () => Math.floor(DV.floor / 5); // damage skills grow a little faster than healing
+const dvSkTxt = el =>
+  ({
+    ember: `Inferno: ${3 + dvSkHit()} damage, +1 if Ember beats the monster.`,
+    tide: `Mending Wave: heal ${2 + dvSkUp()} HP (rests 1 turn longer).`,
+    grove: `Thornbind: 1 damage, and every monster in the room loses ${8 + 4 * dvSkHit()} power.`,
+    storm: `Chain Lightning: ${2 + dvSkHit()} damage to the first two monsters.`,
+    stone: "Bulwark: block the monster's next hit.",
+    void: `Rift: ${3 + dvSkHit()} damage, through any Ward.`,
+  })[el];
 function dvFightStart(room) {
   const f = DV.floor,
     n = Math.max(1, Math.min(3, room.foes + (f >= 10 ? 1 : 0) - (f < 5 ? 1 : 0))),
@@ -832,33 +846,18 @@ function dvFightStart(room) {
   sfx.riser && sfx.riser();
   dvHud();
 }
-// the party's power against the first monster: the Dungeon's sums, plus the run's boons
+// the hero's power against the first monster, plus the run's boons
 function dvSums(f) {
-  let n = 0,
-    sum = 0,
-    advs = 0,
-    bfs = 0,
-    wks = 0,
-    fadvs = 0;
-  const all = 3 * dvHas('sharp') + 10 * dvHas('berserk');
-  for (const x of DV.party) {
-    if (x.hp <= 0) continue;
-    const k = dgCard(x),
-      wk = isWeekCard(k) ? 3 : 0;
-    n++;
-    sum += dgPow(x);
-    advs += hits(k, f.el) ? 8 : 0;
-    bfs += wk + all + 6 * dvHas('fury_' + k.el);
-    wks += wk;
-    fadvs += hits(f.el, k) ? 8 : 0;
-  }
-  const m = Math.max(1, n);
+  const x = dvHero(),
+    k = dgCard(x),
+    wk = isWeekCard(k) ? 3 : 0,
+    adv = hits(k, f.el);
   return {
-    base: Math.round(sum / m),
-    adv: Math.round(advs / m),
-    bf: Math.round(bfs / m),
-    wk: Math.round(wks / m),
-    fadv: Math.round(fadvs / m),
+    base: dgPow(x),
+    adv: adv ? 8 : 0,
+    bf: wk + 3 * dvHas('sharp') + 10 * dvHas('berserk') + (adv ? 5 * dvHas('hunter') : 0),
+    wk,
+    fadv: hits(f.el, k) ? 8 : 0,
   };
 }
 // both d20s: Steady Hand and Lucky Die raise the lowest your die can land on
@@ -870,19 +869,25 @@ function dvRoll(f, s) {
   return { sg, fsg, pp, fp, d: pp - fp };
 }
 const dvCritAt = () => (dvHas('weighted') ? 19 : 20);
-// a hit on card i: Bulwark blocks it, and Last Stand keeps a card at 1 HP the first time it would fall
-function dvHurt(i, n, c) {
+// a hit on the hero: Bulwark blocks it; Last Stand (once a floor) and Phoenix (once a run) keep you standing
+function dvHurt(n, c) {
   if (n <= 0) return 0;
   if (DV.bulwark > 0) {
     DV.bulwark--;
     c.blk = true;
     return 0;
   }
-  const x = DV.party[i];
+  const x = dvHero();
   if (x.hp - n <= 0 && dvHas('stand') && !x.stood) {
     x.stood = true;
     x.hp = 1;
-    c.stand = true;
+    c.stand = 'Last Stand! You hold on at 1 HP';
+    return n;
+  }
+  if (x.hp - n <= 0 && dvHas('phoenix') && !x.risen) {
+    x.risen = true;
+    x.hp = x.mx;
+    c.stand = 'Phoenix! You rise again at full HP';
     return n;
   }
   x.hp = Math.max(0, x.hp - n);
@@ -892,83 +897,91 @@ async function dvAct(skill) {
   const F = DV.fight;
   if (!F || DV.busy) return;
   const f = F.foes[0],
-    alive = DV.party.map((x, i) => (x.hp > 0 ? i : -1)).filter(i => i >= 0),
     s = dvSums(f),
-    hit = alive[ri(0, alive.length - 1)],
-    ca = dvCritAt();
+    ca = dvCritAt(),
+    hit = dvFoeDmg(DV.floor);
   let c;
   if (skill == null) {
     const { sg, fsg, pp, fp, d } = dvRoll(f, s);
+    // you: 1 damage for a win, 2 for a big win. The monster: its floor's hit, +1 for a big win
     let df = d > 0 ? (d >= 15 ? 2 : 1) : d === 0 ? 1 : 0,
-      dc = d < 0 ? (d <= -15 ? 2 : 1) : d === 0 ? 1 : 0,
+      dc = d < 0 ? hit + (d <= -15 ? 1 : 0) : d === 0 ? hit : 0,
       crit = null;
     if (sg >= ca && fsg !== 20) [crit, df, dc] = ['crit', 2, 0];
-    else if (fsg === 20 && sg < ca) [crit, df, dc] = ['fcrit', 0, 2];
-    else if (sg === 1 && fsg !== 1) [crit, df, dc] = ['fumble', 0, Math.max(dc, 1)];
+    else if (fsg === 20 && sg < ca) [crit, df, dc] = ['fcrit', 0, hit + 1];
+    else if (sg === 1 && fsg !== 1) [crit, df, dc] = ['fumble', 0, Math.max(dc, hit)];
     else if (fsg === 1 && sg !== 1) [crit, df, dc] = ['ffumble', Math.max(df, 1), 0];
-    c = { squad: true, slot: hit, ...s, sg, pp, fbase: f.p, fsg, fp, df, crit, blk: false };
-    c.dc = dvHurt(hit, dc, c);
+    c = { squad: true, slot: 0, ...s, sg, pp, fbase: f.p, fsg, fp, df, crit, blk: false };
+    c.dc = dvHurt(dc, c);
     f.hp = Math.max(0, f.hp - df);
   } else {
-    const x = DV.party[skill];
-    if (!x || x.hp <= 0 || (DV.sk[skill] || 0) > DV.turn) return;
+    const x = dvHero();
+    if ((DV.sk[0] || 0) > DV.turn) return;
     const k = dgCard(x),
       el = k.el,
       up = dvHas('empower') ? 1 : 0;
     let df = 0,
       heal = 0,
       kills2 = 0;
-    if (el === 'ember') df = (hits(k, f.el) ? 2 : 1) + up;
-    else if (el === 'void') df = 1 + up;
+    const lv = dvSkHit();
+    if (el === 'ember') df = (hits(k, f.el) ? 4 : 3) + lv + up;
+    else if (el === 'void') df = 3 + lv + up;
     else if (el === 'storm') {
-      df = 1;
+      df = 2 + lv + up;
       const f2 = F.foes[1];
       if (f2) {
-        f2.hp = Math.max(0, f2.hp - 1);
+        f2.hp = Math.max(0, f2.hp - df);
         if (!f2.hp) {
           F.foes.splice(1, 1);
           kills2 = 1;
         }
       }
-    } else if (el === 'grove') f.p = Math.max(1, f.p - (up ? 6 : 4));
-    else if (el === 'tide') {
-      heal = 1 + up;
-      for (const y of DV.party) if (y.hp > 0) y.hp = Math.min(y.mx, y.hp + heal);
+    } else if (el === 'grove') {
+      df = 1;
+      F.foes.forEach(m => (m.p = Math.max(1, m.p - (8 + 4 * lv + 3 * up))));
+    } else if (el === 'tide') {
+      heal = 2 + dvSkUp() + 2 * up;
+      x.hp = Math.min(x.mx, x.hp + heal);
     } else DV.bulwark = dvHas('wall') ? 2 : 1;
     f.hp = Math.max(0, f.hp - df);
-    // one shared cooldown: after any skill, every card's skills rest (3 turns, 2 with Quick Hands)
-    DV.party.forEach((_, i) => (DV.sk[i] = DV.turn + 1 + (dvHas('quick') ? 2 : 3)));
-    c = { skill: DG_SK[el], el, slot: skill, df, dc: 0, heal, kills2 };
+    // the skill rests 3 turns (2 with Quick Hands); healing rests 1 turn longer
+    DV.sk[0] = DV.turn + 1 + (dvHas('quick') ? 2 : 3) + (el === 'tide' ? 1 : 0);
+    c = { skill: DG_SK[el], el, slot: 0, df, dc: 0, heal, kills2 };
     // the monster still takes its turn (Free Cast skips it once per fight)
     if (f.hp > 0 && F.free) F.free = false;
     else if (f.hp > 0) {
       const { sg, fsg, pp, fp, d } = dvRoll(f, s);
-      let dc = d <= -15 ? 2 : d < 0 ? 1 : 0,
+      let dc = d < 0 ? hit + (d <= -15 ? 1 : 0) : 0,
         crit = null;
-      if (fsg === 20 && sg < ca) [crit, dc] = ['fcrit', 2];
+      if (fsg === 20 && sg < ca) [crit, dc] = ['fcrit', hit + 1];
       else if (sg >= ca && fsg !== 20) [crit, dc] = ['crit', 0];
-      else if (sg === 1 && fsg !== 1) [crit, dc] = ['fumble', Math.max(dc, 1)];
+      else if (sg === 1 && fsg !== 1) [crit, dc] = ['fumble', Math.max(dc, hit)];
       else if (fsg === 1 && sg !== 1) [crit, dc] = ['ffumble', 0];
-      Object.assign(c, { counter: true, hit, ...s, sg, pp, fbase: f.p, fsg, fp, crit, blk: false });
-      c.dc = dvHurt(hit, dc, c);
+      Object.assign(c, { counter: true, hit: 0, ...s, sg, pp, fbase: f.p, fsg, fp, crit, blk: false });
+      c.dc = dvHurt(dc, c);
     }
   }
   DV.turn++;
   c.foe = foeName(f);
+  c.me = dgCard(dvHero()).name;
   c.kill = f.hp <= 0;
   DV.clash = c;
   DV.busy = true;
   dvHud();
   if (c.sg) await diceRoll(c, DV.party);
   DV.busy = false;
-  if (c.stand) toast('Last Stand! A card holds on at 1 HP');
+  if (c.stand) toast(c.stand);
   // a defeated monster leaves once the dice have landed
   if (c.kill) F.foes.shift();
-  if (!DV.party.some(x => x.hp > 0)) {
+  if (dvHero().hp <= 0) {
     DV.dead = true;
     DV.fight = null;
     sfx.swipe && sfx.swipe();
-  } else if (!F.foes.length) dvClear();
+  } else if (!F.foes.length) {
+    // Regeneration: heal after every cleared room
+    if (dvHas('regen')) dvHero().hp = Math.min(dvHero().mx, dvHero().hp + 2 * dvHas('regen'));
+    dvClear();
+  }
   dvHud();
 }
 function dvFightHTML() {
@@ -976,27 +989,20 @@ function dvFightHTML() {
     f = F.foes[0],
     c = DV.clash,
     s = dvSums(f),
-    pw = s.base + s.adv + s.bf;
+    pw = s.base + s.adv + s.bf,
+    x = dvHero(),
+    k = dgCard(x),
+    adv = hits(k, f.el),
+    weak = hits(f.el, k),
+    wait = Math.max(0, (DV.sk[0] || 0) - DV.turn),
+    hurt = c && c.dc > 0;
   const foes = `<div class="dgfoes">${F.foes
     .map(
       (m, i) =>
-        `<div class="foe ${i === 0 ? 'front' : ''}" style="--c1:${EL[m.el].c1};--c2:${EL[m.el].c2}">${foeArt(m.el)}<b>${foeName(m)}</b><small>${EL[m.el].n} · ⚔ ${m.p}+</small>${hpPips(m.hp, m.mx)}${i === 0 ? '<span class="fr">Next</span>' : ''}</div>`,
+        `<div class="foe ${i === 0 ? 'front' : ''}" style="--c1:${EL[m.el].c1};--c2:${EL[m.el].c2}">${foeArt(m.el)}<b>${foeName(m)}</b><small>${EL[m.el].n} · ⚔ ${m.p}+ · hits ${dvFoeDmg(DV.floor)}</small>${hpPips(m.hp, m.mx)}${i === 0 ? '<span class="fr">Next</span>' : ''}</div>`,
     )
     .join('')}</div>`;
-  const party = `<div class="dgparty run">${DV.party
-    .map((x, i) => {
-      const k = dgCard(x),
-        dead = x.hp <= 0,
-        adv = hits(k, f.el),
-        weak = hits(f.el, k),
-        hit = c && (c.counter ? c.dc > 0 && c.hit === i : c.dc > 0 && c.slot === i),
-        wait = Math.max(0, (DV.sk[i] || 0) - DV.turn);
-      const inner = `${cardHTML(k, x.g)}<small>${hpPips(x.hp, x.mx)}</small><small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">${dead ? 'Fallen' : `⚔ ${dgPow(x) + (adv ? 8 : 0)}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}`}</small>`;
-      return dead
-        ? `<div class="dgslot pc dead">${inner}</div>`
-        : `<div class="dgslot pc ${hit ? 'hit' : ''}">${inner}<button class="arskbtn dgsk" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}" data-a="dvsk" data-v="${i}" ${DV.busy || wait ? 'disabled' : ''} title="${DG_SKD[k.el]}">✦ ${DG_SK[k.el]}${wait ? ` · ${wait}` : ''}</button></div>`;
-    })
-    .join('')}</div>`;
+  const hero = `<div class="dvhero fight ${hurt ? 'hit' : ''}" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}">${cardHTML(k, x.g)}<div><b>${k.name}</b>${dvBar(x.hp, x.mx)}<small class="dgpw ${adv ? 'adv' : ''} ${weak ? 'weak' : ''}">⚔ ${pw}+${adv ? ' ▲' : ''}${weak ? ' ▼' : ''}</small><button class="arskbtn dgsk" style="--c1:${EL[k.el].c1};--c2:${EL[k.el].c2}" data-a="dvsk" data-v="0" ${DV.busy || wait ? 'disabled' : ''} title="${dvSkTxt(k.el)}">✦ ${DG_SK[k.el]}${wait ? ` · ${wait}` : ''}</button><small class="mute">${dvSkTxt(k.el)}</small></div></div>`;
   const notes = [
     DV.bulwark ? `⬡ Bulwark: the next ${DV.bulwark === 2 ? '2 hits are' : 'hit is'} blocked` : '',
     F.free ? '✦ Free Cast: your next skill gets no strike back' : '',
@@ -1004,51 +1010,50 @@ function dvFightHTML() {
     .filter(Boolean)
     .map(t => `<span class="mute">${t}</span>`)
     .join('');
-  return `<div class="panel dvfight">${foes}${c ? clashHTML({ party: DV.party }, c) : `<p class="mute dghint">${tf('Attack {@} with your whole party, or use a card skill below. ▲ element advantage · ▼ it has the advantage over you.', foeName(f))}</p>`}<div class="dgsq"><button class="gold" data-a="dvatk" ${DV.busy ? 'disabled' : ''}>⚔ Attack <small>⚔ ${pw}+</small></button>${notes}</div></div><h3 class="frh">Your party</h3>${party}`;
+  return `<div class="panel dvfight">${foes}${c ? clashHTML({ party: DV.party }, c) : `<p class="mute dghint">${tf('Attack {@}, or use your skill. ▲ element advantage · ▼ it has the advantage over you.', foeName(f))}</p>`}<div class="dgsq"><button class="gold" data-a="dvatk" ${DV.busy ? 'disabled' : ''}>⚔ Attack <small>⚔ ${pw}+</small></button>${notes}</div></div>${hero}`;
 }
 
 // ---- boons: every 5 floors, pick 1 of 3. Common, Rare and Epic; deeper floors give better odds ----
 // [id, rarity (0 Common, 1 Rare, 2 Epic), icon, name, what it does, most times it can be taken (0 = any)]
 const DV_BOONS = [
-  ['sharp', 0, '⚔', 'Sharpened', '+3 power to every Attack.', 5],
-  ['fury', 0, '✦', 'Elemental Fury', '+6 power for your {el} cards.', 2],
-  ['patch', 0, '✚', 'Patch Up', 'Every living card heals 1 HP.', 0],
-  ['vital', 0, '♥', 'Vitality', 'Your most wounded card gets +1 max HP and heals 2.', 0],
+  ['sharp', 0, '⚔', 'Sharpened', '+3 power.', 5],
+  ['hunter', 0, '🏹', 'Hunter', '+5 power against monsters your element beats.', 2],
+  ['skin', 0, '♥', 'Thick Skin', '+2 max HP, and heal 2.', 3],
+  ['patch', 0, '✚', 'Patch Up', 'Heal 4 HP.', 0],
   ['steady', 0, '🎲', 'Steady Hand', 'Your d20 never rolls below 3.', 1],
-  ['fortify', 1, '🛡', 'Fortify', 'Every card gets +1 max HP and heals 1.', 2],
-  ['wind', 1, '🌬', 'Second Wind', 'Heal the whole party to full.', 0],
+  ['wind', 1, '🌬', 'Second Wind', 'Heal to full.', 0],
+  ['regen', 1, '❦', 'Regeneration', 'Heal 2 HP after every room you clear.', 2],
   ['lucky', 1, '🍀', 'Lucky Die', 'Your d20 never rolls below 6.', 1],
-  ['quick', 1, '⏱', 'Quick Hands', 'Skills rest 2 turns instead of 3.', 1],
+  ['quick', 1, '⏱', 'Quick Hands', 'Your skill rests 2 turns instead of 3.', 1],
   [
     'empower',
     1,
     '✸',
-    'Empowered Skills',
-    'Inferno and Rift deal +1 damage, Mending Wave heals 2, Thornbind takes 6 power.',
+    'Empowered Skill',
+    'Your skill is stronger: +1 damage, +2 healing, or 3 more power taken.',
     1,
   ],
   ['wall', 1, '⬡', 'Iron Wall', 'Bulwark blocks the next 2 hits.', 1],
-  ['revive', 2, '☀', 'Rebirth', 'Every fallen card comes back with 2 HP.', 0],
-  ['stand', 2, '⛨', 'Last Stand', 'The first time each card would fall, it holds on at 1 HP.', 1],
+  ['stand', 2, '⛨', 'Last Stand', 'Once on every floor, a hit that would end you leaves you at 1 HP.', 1],
+  ['phoenix', 2, '🔥', 'Phoenix', 'Once this run, rise again at full HP when you fall.', 1],
   ['weighted', 2, '🎯', 'Weighted Die', 'A natural 19 is a Critical too.', 1],
   ['free', 2, '✧', 'Free Cast', 'Your first skill in each fight gets no strike back.', 1],
-  ['berserk', 2, '🔥', 'Berserk', '+10 power to every Attack.', 2],
+  ['berserk', 2, '💢', 'Berserk', '+10 power.', 2],
 ];
 const DV_RAR = ['Common', 'Rare', 'Epic'];
-// how many times a boon has been taken this run ('fury_ember' counts Elemental Fury for Ember)
+// how many times a boon has been taken this run
 const dvHas = id => (DV.b && DV.b[id]) || 0;
 function dvOffer() {
   const k = Math.floor(DV.floor / 5), // 1 on the first offer
     epic = Math.min(25, 8 + 3 * (k - 1)),
     rare = Math.min(40, 30 + 2 * (k - 1)),
-    els = [...new Set(DV.party.filter(x => x.hp > 0).map(x => dgCard(x).el))],
+    el = dgCard(dvHero()).el,
     out = [];
   const ok = b => {
     const [id, , , , , max] = b;
     if (out.some(o => o.id === id)) return false;
-    if (id === 'revive') return DV.party.some(x => x.hp <= 0);
     if (id === 'steady' && dvHas('lucky')) return false;
-    if (id === 'fury') return els.some(e => dvHas('fury_' + e) < max);
+    if (id === 'wall' && el !== 'stone') return false;
     return !max || dvHas(id) < max;
   };
   for (let n = 0; n < 3; n++) {
@@ -1058,16 +1063,8 @@ function dvOffer() {
     // if nothing of that rarity is left, fall back to the next lower one
     for (; r >= 0 && !pool.length; r--) pool = DV_BOONS.filter(b => b[1] === r && ok(b));
     if (!pool.length) break;
-    const b = pool[ri(0, pool.length - 1)],
-      o = { id: b[0], r: b[1], ic: b[2], n: b[3], t: b[4] };
-    if (b[0] === 'fury') {
-      o.el = els.filter(e => dvHas('fury_' + e) < b[5])[
-        ri(0, els.filter(e => dvHas('fury_' + e) < b[5]).length - 1)
-      ];
-      o.n = `${EL[o.el].n} Fury`;
-      o.t = o.t.replace('{el}', EL[o.el].n);
-    }
-    out.push(o);
+    const b = pool[ri(0, pool.length - 1)];
+    out.push({ id: b[0], r: b[1], ic: b[2], n: b[3], t: b[4] });
   }
   DV.offer = out;
   dvOfferShow();
@@ -1078,7 +1075,7 @@ function dvOfferShow() {
     `<div class="dvoffer"><h2>Choose a boon</h2><p class="mute">${tf('You reached floor {#}. Pick one: it lasts for the rest of the run.', DV.floor)}</p><div class="dvbc">${DV.offer
       .map(
         (o, i) =>
-          `<button class="dvb r${o.r}" data-a="dvboon" data-v="${i}"><span class="dvbr">${DV_RAR[o.r]}</span><span class="dvbi">${o.ic}</span><b>${o.n}</b><span>${o.t}</span>${dvHas(o.el ? 'fury_' + o.el : o.id) ? `<small class="mute">${tf('You have it ×{#}', dvHas(o.el ? 'fury_' + o.el : o.id))}</small>` : ''}</button>`,
+          `<button class="dvb r${o.r}" data-a="dvboon" data-v="${i}"><span class="dvbr">${DV_RAR[o.r]}</span><span class="dvbi">${o.ic}</span><b>${o.n}</b><span>${o.t}</span>${dvHas(o.id) ? `<small class="mute">${tf('You have it ×{#}', dvHas(o.id))}</small>` : ''}</button>`,
       )
       .join('')}</div></div>`,
   );
@@ -1087,24 +1084,14 @@ function dvOfferShow() {
 function dvBoon(i) {
   const o = DV.offer && DV.offer[+i];
   if (!o) return;
-  const key = o.el ? 'fury_' + o.el : o.id,
-    live = DV.party.filter(x => x.hp > 0);
-  DV.b[key] = (DV.b[key] || 0) + 1;
+  const x = dvHero();
+  DV.b[o.id] = (DV.b[o.id] || 0) + 1;
   DV.boons.push(o);
-  if (o.id === 'patch') live.forEach(x => (x.hp = Math.min(x.mx, x.hp + 1)));
-  else if (o.id === 'vital') {
-    const x = live.sort((a, b) => a.hp / a.mx - b.hp / b.mx)[0];
-    if (x) {
-      x.mx++;
-      x.hp = Math.min(x.mx, x.hp + 2);
-    }
-  } else if (o.id === 'fortify')
-    DV.party.forEach(x => {
-      x.mx++;
-      if (x.hp > 0) x.hp++;
-    });
-  else if (o.id === 'wind') live.forEach(x => (x.hp = x.mx));
-  else if (o.id === 'revive') DV.party.forEach(x => x.hp <= 0 && (x.hp = Math.min(2, x.mx)));
+  if (o.id === 'skin') {
+    x.mx += 2;
+    x.hp = Math.min(x.mx, x.hp + 2);
+  } else if (o.id === 'patch') x.hp = Math.min(x.mx, x.hp + 4);
+  else if (o.id === 'wind') x.hp = x.mx;
   DV.offer = null;
   $('#modal').classList.add('hide');
   sfx.chime && sfx.chime(o.r + 2);
@@ -1115,8 +1102,7 @@ const dvBoonsHTML = () =>
   DV.boons && DV.boons.length
     ? `<div class="dvboons">${Object.values(
         DV.boons.reduce((a, o) => {
-          const k = o.el ? 'fury_' + o.el : o.id;
-          (a[k] = a[k] || { ...o, x: 0 }).x++;
+          (a[o.id] = a[o.id] || { ...o, x: 0 }).x++;
           return a;
         }, {}),
       )

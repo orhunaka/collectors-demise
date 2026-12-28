@@ -841,7 +841,7 @@ function clashHTML(r, c, small) {
     fumble: '💥 FUMBLE! Natural 1',
     ffumble: '🍀 The monster fumbles: natural 1',
   }[c.crit];
-  return `<div class="dgclash ${small ? 'small' : ''}"><div class="side"><b>${c.squad ? t('Your party') : card.name}</b><div class="pw" data-to="${c.pp}">${c.pp}</div>${die(c.sg)}<small>base ${c.base}${c.adv ? ` · element +${c.adv}` : ''}${c.bf - (c.wk || 0) ? ` · blessings +${c.bf - (c.wk || 0)}` : ''}${c.wk ? ` · ${EL[weekEl()].n} Week +${c.wk}` : ''}</small></div><span class="vs">VS</span><div class="side foeside"><b>${c.foe || 'Monster'}</b><div class="pw" data-to="${c.fp}">${c.fp}</div>${die(c.fsg)}<small>base ${c.fbase}${c.fadv ? ` · element +${c.fadv}` : ''}</small></div>${crit ? `<p class="dgcrit ${c.crit === 'crit' || c.crit === 'ffumble' ? 'good' : 'bad'}">${crit}</p>` : ''}<p class="dgcres ${c.df > 0 ? 'good' : 'bad'}">${res}${c.thorn ? ' · thorns cost 1 HP' : ''}${c.dc && c.df ? (c.squad ? ` · ${card.name} −${c.dc} HP` : ` · your card −${c.dc} HP`) : ''}${c.blk && c.df ? ' · Bulwark blocked the hit' : ''}</p></div>`;
+  return `<div class="dgclash ${small ? 'small' : ''}"><div class="side"><b>${c.me || (c.squad ? t('Your party') : card.name)}</b><div class="pw" data-to="${c.pp}">${c.pp}</div>${die(c.sg)}<small>base ${c.base}${c.adv ? ` · element +${c.adv}` : ''}${c.bf - (c.wk || 0) ? ` · blessings +${c.bf - (c.wk || 0)}` : ''}${c.wk ? ` · ${EL[weekEl()].n} Week +${c.wk}` : ''}</small></div><span class="vs">VS</span><div class="side foeside"><b>${c.foe || 'Monster'}</b><div class="pw" data-to="${c.fp}">${c.fp}</div>${die(c.fsg)}<small>base ${c.fbase}${c.fadv ? ` · element +${c.fadv}` : ''}</small></div>${crit ? `<p class="dgcrit ${c.crit === 'crit' || c.crit === 'ffumble' ? 'good' : 'bad'}">${crit}</p>` : ''}<p class="dgcres ${c.df > 0 ? 'good' : 'bad'}">${res}${c.thorn ? ' · thorns cost 1 HP' : ''}${c.dc && c.df ? (c.squad ? ` · ${card.name} −${c.dc} HP` : ` · your card −${c.dc} HP`) : ''}${c.blk && c.df ? ' · Bulwark blocked the hit' : ''}</p></div>`;
 }
 
 // ---- the d20 throw: every roll of the dice (Attack, and the monster's roll back after a skill) ----
@@ -900,8 +900,8 @@ function diceRoll(c, party) {
       `<div class="dice">${
         c.counter
           ? `<h2>✦ ${c.skill}</h2><p class="dgcres good dskill">${skillRes(c)}</p><p class="mute">The monster strikes back</p>`
-          : `<h2>⚔ Attack</h2><p class="mute">${tf('Your party against {@}', c.foe || 'the monster')}</p>`
-      }<div class="drow"><div class="dside"><b>${t('Your party')}</b><div class="dthrow">${d20SVG(1)}</div><p class="dsum">🎲 ${c.sg} + ⚔ ${me} = <b>${c.pp}</b></p></div><span class="vs">VS</span><div class="dside"><b>${c.foe || 'Monster'}</b><div class="dthrow mon">${d20SVG(1, true)}</div><p class="dsum">🎲 ${c.fsg} + ⚔ ${them} = <b>${c.fp}</b></p></div></div>${
+          : `<h2>⚔ Attack</h2><p class="mute">${c.me ? tf('{@} against {@}', c.me, c.foe || 'the monster') : tf('Your party against {@}', c.foe || 'the monster')}</p>`
+      }<div class="drow"><div class="dside"><b>${c.me || t('Your party')}</b><div class="dthrow">${d20SVG(1)}</div><p class="dsum">🎲 ${c.sg} + ⚔ ${me} = <b>${c.pp}</b></p></div><span class="vs">VS</span><div class="dside"><b>${c.foe || 'Monster'}</b><div class="dthrow mon">${d20SVG(1, true)}</div><p class="dsum">🎲 ${c.fsg} + ⚔ ${them} = <b>${c.fp}</b></p></div></div>${
         crit
           ? `<p class="dgcrit dlate ${c.crit === 'crit' || c.crit === 'ffumble' ? 'good' : 'bad'}">${crit}</p>`
           : ''
