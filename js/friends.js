@@ -39,6 +39,8 @@ async function loadFriends() {
     FR.err = authErrText(e);
   }
   FR.loading = false;
+  // the Chat page lists friends as private rooms: show them as soon as they arrive (it is drawn in place)
+  if (view === 'chat') return chatPaint();
   if (view !== 'friends' || FR.tr) return;
   if (FR.err || JSON.stringify(FR.data) !== had) render(had ? false : 'data');
   else busyBtn('#view .vh [data-a=frload]', false);
