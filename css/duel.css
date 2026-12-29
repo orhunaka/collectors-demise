@@ -1026,6 +1026,40 @@ button.dgslot.pc:not(:disabled):hover .card {
   justify-content: flex-end;
   margin-top: 12px;
 }
+.dvgo {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.dvgo > .mute {
+  margin-right: auto;
+}
+.dvgo > button {
+  white-space: nowrap;
+}
+/* phones: the deepest floor on its own line, then Strongest and Enter sharing one even row */
+@media (max-width: 560px) {
+  .dvgo > .mute {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+  .dvgo > button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .dvgo > button.gold {
+    flex-grow: 1.6;
+  }
+  .dvgo > button {
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .dvgo > button small {
+    display: block;
+    margin-top: 2px;
+  }
+}
 .dvfight {
   margin: 0;
 }
