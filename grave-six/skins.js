@@ -1,6 +1,6 @@
 // The unlockable weapons. Every revolver keeps the same grip, cylinder pivot and muzzle line,
 // so the flip reload works on all of them, but the body around it is its own thing.
-import { Geo, revolver, karambit, oval } from './models.js?v=20261229181949';
+import { Geo, revolver, karambit, oval } from './models.js?v=20261229190138';
 const B = window.BABYLON,
   V = (x, y, z) => new B.Vector3(x, y, z),
   PI = Math.PI,
@@ -1256,6 +1256,8 @@ export function carry(id, scene, mats, parent, color) {
       groups = new Map();
     w.root.computeWorldMatrix(true);
     for (const m of w.root.getChildMeshes()) {
+      // an empty mesh has endless bounds, which would stretch the shadow map until the whole yard is dark
+      if (!m.getTotalVertices()) continue;
       m.computeWorldMatrix(true);
       if (!groups.has(m.material)) groups.set(m.material, []);
       groups.get(m.material).push(m);

@@ -43,6 +43,7 @@ grave-six/          Grave Six, a first-person shooter on its own page (Babylon.j
   sim.js            Rules, map, bots and weapons; no graphics
   main.js           Scene, input, animation, armory and loot boxes
   models.js         Yard, fighters and starter weapons
+  graphics.js       The four graphics levels and everything above Medium
   skins.js          Unlockable weapons and the loot box
   loot.js           Souls, odds and prices
   audio.js          Synthesized sound

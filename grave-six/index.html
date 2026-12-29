@@ -61,15 +61,13 @@ h2{margin:0;font-size:22px;line-height:1.1;font-weight:600}
   <p id="note" role="status" hidden></p>
   <section id="spoils" hidden><h2>Souls earned: <span id="spoilSum">0</span></h2><dl id="spoilRows"></dl></section>
   <button id="toArmory"><span>Armory and loot boxes</span><span class="purse"><i></i><b class="souls">0</b> souls</span></button>
+  <button id="toSettings">Settings</button>
   <section aria-label="Bots">
     <div class="team red"><div><b>The Embers</b><small id="n1">No bots yet</small></div><button class="add" id="add1">Add enemy bot</button><button id="del1" aria-label="Remove an enemy bot">−</button></div>
     <div class="team"><div><b>The Graves</b><small id="n0">Just you</small></div><button class="add" id="add0">Add ally bot</button><button id="del0" aria-label="Remove an ally bot">−</button></div>
   </section>
   <section class="set">
     <label for="level">Bot skill</label><select id="level"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select>
-    <label for="sens">Mouse speed</label><input id="sens" type="range" min="0.2" max="3" step="0.05" value="1">
-    <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.7">
-    <label id="fullRow" class="tick" hidden><input id="full" type="checkbox" checked> Full screen (keeps Ctrl+W from closing the tab)</label>
   </section>
   <dl class="keys">
     <dt>W A S D, Space</dt><dd>Move, jump</dd><dt>Shift</dt><dd>Run</dd><dt>Ctrl or C</dt><dd>Crouch, or slide while running</dd><dt>Left click</dt><dd>Shoot or slash</dd><dt>Right click</dt><dd>Fan the hammer, or heavy stab</dd>
@@ -80,13 +78,15 @@ h2{margin:0;font-size:22px;line-height:1.1;font-weight:600}
 </main>
 
 <style>
-#armory{position:fixed;inset:0 auto 0 0;width:min(430px,100%);padding:clamp(14px,3vh,28px) 28px;background:rgba(14,5,10,.9);overflow:auto;display:flex;flex-direction:column;gap:13px}#armory>*{flex:none}
-#armory h1{font-size:46px}#armory .top{display:flex;justify-content:space-between;align-items:center;gap:12px}#armory .purse{font-size:22px}
+#armory,#settings{position:fixed;inset:0 auto 0 0;width:min(430px,100%);padding:clamp(14px,3vh,28px) 28px;background:rgba(14,5,10,.9);overflow:auto;display:flex;flex-direction:column;gap:13px}#armory>*,#settings>*{flex:none}
+#armory h1,#settings h1{font-size:46px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}#armory .purse{font-size:22px}
 #openBox,#again{background:#24784a;color:#f2fff6;font-size:20px;min-height:54px}#openBox:hover,#again:hover{background:#2f9a5f}#short{margin:-6px 0 0;color:#b3a090;font-size:16px}#short:empty{display:none}
 .rack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:7px}.rack button{text-align:left;padding:8px 12px;border:2px solid transparent;line-height:1.15}.rack b{display:block;font-size:19px;font-weight:600}.rack small{font-size:15px;font-weight:400}
+#gfx button{display:flex;flex-direction:column;justify-content:flex-start;gap:3px;min-height:104px}#gfx b{font-size:21px}#gfx small{color:#cdbfae;line-height:1.25}
+#rate{position:fixed;left:12px;top:10px;z-index:3;padding:2px 9px;background:rgba(10,4,8,.76);font-size:15px;pointer-events:none}
 .rack .locked b{color:#b3a090}.rack .seen{background:rgba(233,220,195,.26)}.rack [aria-pressed=true]{border-color:var(--soul)}
 #about{margin:0;min-height:2.7em;font-style:italic}#odds{margin:0;font-size:15px;color:#b3a090}
-@media(max-width:639px){#armory{inset:auto 0 0;width:100%;height:64%;padding:14px 16px}}
+@media(max-width:639px){#armory,#settings{inset:auto 0 0;width:100%;height:64%;padding:14px 16px}}
 #prize{position:fixed;left:0;right:0;bottom:0;padding:70px 20px clamp(18px,5vh,44px);text-align:center;background:linear-gradient(transparent,rgba(14,5,10,.92) 45%)}
 #prize p{margin:4px auto;max-width:34em;font-size:20px}#prizeTier{font-size:22px;font-weight:600}#prize h1{font-size:clamp(44px,9vh,72px)}#prize .row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:12px}#prize button{background:#33272b}#prize #use{background:var(--blood);color:#fff3e2}#prize #again{background:#24784a}
 </style>
@@ -99,6 +99,18 @@ h2{margin:0;font-size:22px;line-height:1.1;font-weight:600}
   <div><h2>Butterfly knife</h2><div class="rack" id="mothRack"></div></div>
   <div><h2>Karambit</h2><div class="rack" id="karambitRack"></div></div>
   <p id="about" role="status"></p>
+</section>
+<div id="rate" hidden></div>
+<section id="settings" aria-label="Settings" hidden>
+  <div class="top"><button id="backSet">Back</button></div>
+  <h1>Settings</h1>
+  <div><h2>Graphics</h2><div class="rack" id="gfx"></div></div>
+  <div class="set">
+    <label for="sens">Mouse speed</label><input id="sens" type="range" min="0.2" max="3" step="0.05" value="1">
+    <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.7">
+    <label id="fullRow" class="tick" hidden><input id="full" type="checkbox" checked> Full screen (keeps Ctrl+W from closing the tab)</label>
+    <label class="tick"><input id="fps" type="checkbox"> Show frame rate</label>
+  </div>
 </section>
 <section id="prize" aria-label="Loot box" hidden><div id="prizeTier" role="status"></div><h1 id="prizeName"></h1><p id="prizeAbout"></p><div class="row"><button id="use">Use it</button><button id="again">Open another</button><button id="back2">Back to the armory</button></div></section>
 
@@ -132,7 +144,7 @@ h2{margin:0;font-size:22px;line-height:1.1;font-weight:600}
   <div id="hint" role="status" hidden></div>
   <div id="board" hidden><table><thead><tr><th>Fighter</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="rows"></tbody></table></div>
 </div>
-<script src="tr.js?v=20261229181949"></script><script src="../js/i18n.js?v=20261229181949"></script>
+<script src="tr.js?v=20261229190138"></script><script src="../js/i18n.js?v=20261229190138"></script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js"></script>
-<script type="module" src="main.js?v=20261229181949"></script>
+<script type="module" src="main.js?v=20261229190138"></script>
 </body></html>

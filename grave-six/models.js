@@ -171,6 +171,9 @@ export class Geo {
   mesh(name, scene, mat, parent) {
     const m = new B.Mesh(name, scene),
       d = new B.VertexData();
+    m.parent = parent || null;
+    m.isPickable = false;
+    if (!this.p.length) return m; // nothing was drawn
     d.positions = this.p;
     d.normals = this.n;
     d.colors = this.c;
@@ -783,7 +786,8 @@ export function town(scene, mats, boxes) {
     stone = [STONE, '#62586a', '#73687b', '#5b5264'],
     dark = [STONE2, '#433c4c', '#514a5b'],
     fires = [],
-    flames = [];
+    flames = [],
+    windows = [];
   const place =
     (x, z, axis, s) =>
     (a, y, off, w, h, d, col, to = g, tilt = 0) =>
@@ -791,6 +795,7 @@ export function town(scene, mats, boxes) {
         ? to.box(x + a, y, z + s * off, w, h, d, col, 0, 0, tilt)
         : to.box(x + s * off, y, z + a, d, h, w, col, tilt);
   const lancet = (x, y, z, axis, s, w, h, lit) => {
+    if (lit) windows.push({ x, y, z, axis, s, w, h, lit });
     // pointed window: dark recess, glowing glass, tracery
     const P = place(x, z, axis, s),
       pane = (k, off, col, to) => {
@@ -1449,5 +1454,5 @@ export function town(scene, mats, boxes) {
   mm.lookAt(V(0, 0, 0));
   mm.rotate(B.Axis.Y, PI, B.Space.LOCAL);
   mm.infiniteDistance = false;
-  return { map, fires, flames };
+  return { map, fires, flames, windows };
 }

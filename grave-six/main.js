@@ -1,14 +1,15 @@
-import * as Sim from './sim.js?v=20261229181949';
-import * as Loot from './loot.js?v=20261229181949';
-import { play, wake, setVolume } from './audio.js?v=20261229181949';
+import * as Sim from './sim.js?v=20261229190138';
+import * as Loot from './loot.js?v=20261229190138';
+import { graphics, LEVELS as GFX } from './graphics.js?v=20261229190138';
+import { play, wake, setVolume } from './audio.js?v=20261229190138';
 const $ = id => document.getElementById(id),
   PI = Math.PI;
 if (!window.BABYLON) {
   $('play').textContent = 'The 3D engine did not load. Reload the page.';
   throw new Error('Babylon.js missing');
 }
-const M = await import('./models.js?v=20261229181949'),
-  Skins = await import('./skins.js?v=20261229181949');
+const M = await import('./models.js?v=20261229190138'),
+  Skins = await import('./skins.js?v=20261229190138');
 const B = window.BABYLON,
   V = (x, y, z) => new B.Vector3(x, y, z),
   R = Sim.RELOAD;
@@ -71,12 +72,6 @@ const fireLights = [
   l.intensity = 1.2;
   return l;
 });
-const shadow = new B.ShadowGenerator(2048, sun);
-shadow.usePercentageCloserFiltering = true;
-shadow.bias = 0.002;
-shadow.normalBias = 0.02;
-shadow.setDarkness(0.25);
-shadow.addShadowCaster(map);
 map.freezeWorldMatrix();
 // Only things that burn feed the glow; everything else is drawn black so it hides glow behind it.
 const glow = new B.GlowLayer('glow', scene, { mainTextureRatio: 0.3, blurKernelSize: 32 });
@@ -124,7 +119,21 @@ const ASH = 110,
   ashMesh.alwaysSelectAsActiveMesh = true;
   ashMesh.isPickable = false;
 }
+const gfx = graphics({
+  engine,
+  scene,
+  cam,
+  mats,
+  sun,
+  yard,
+  glow,
+  fireLights,
+  ash: ashMesh,
+  hemi,
+  boxes: Sim.boxes,
+});
 function burn(dt) {
+  gfx.step(dt);
   yard.flames.forEach((f, i) => {
     const k = calm
       ? 1
@@ -349,7 +358,7 @@ const match = new Sim.Match();
 let me = match.add('You', 0, false);
 const tally = { skulls: 0, claws: 0 }; // for the souls paid at the end
 const views = new Map(),
-  cfg = { sens: 1, vol: 0.7, level: 'normal', full: true };
+  cfg = { sens: 1, vol: 0.7, level: 'normal', full: true, gfx: 'medium', fps: false };
 let playing = false,
   locked = false,
   everLocked = false,
@@ -854,7 +863,7 @@ function poseFighter(f, dt, a) {
     v.knife.rotation.x = Loot.skin(f.look.knife).type === 'moth' ? 1.0 : 0.3; // a butterfly knife points ahead
     v.kick = v.flinch = 0;
     views.set(f, v);
-    for (const m of v.root.getChildMeshes()) if (m.name !== 'marker') shadow.addShadowCaster(m, false);
+    for (const m of v.root.getChildMeshes()) if (m.name !== 'marker') gfx.cast(m);
   }
   const x = mix(f.px, f.x, a),
     z = mix(f.pz, f.z, a);
@@ -1582,9 +1591,50 @@ const apply = () => {
   $('vol').value = cfg.vol;
   $('level').value = cfg.level;
   $('full').checked = cfg.full;
+  $('fps').checked = cfg.fps;
+  $('rate').hidden = !cfg.fps;
+  if (gfx.level !== cfg.gfx) cfg.gfx = gfx.set(cfg.gfx);
+  levels();
   $('fullRow').hidden = !canFill;
   match.level = cfg.level;
   setVolume(cfg.vol);
+};
+// ---- Settings panel
+function levels() {
+  $('gfx').replaceChildren(
+    ...Object.entries(GFX).map(([id, L]) => {
+      const b = document.createElement('button'),
+        n = document.createElement('b'),
+        t = document.createElement('small');
+      n.textContent = L.name;
+      t.textContent = L.about;
+      b.append(n, t);
+      b.id = 'gfx-' + id;
+      b.setAttribute('aria-pressed', id === cfg.gfx);
+      b.onclick = () => {
+        cfg.gfx = gfx.set(id);
+        save();
+        levels();
+        $('gfx-' + cfg.gfx).focus({ preventScroll: true });
+      };
+      return b;
+    }),
+  );
+}
+function settings(open) {
+  $('settings').hidden = !open;
+  $('menu').hidden = open;
+  $(open ? 'gfx-' + cfg.gfx : 'toSettings').focus({ preventScroll: true });
+}
+$('toSettings').onclick = () => settings(true);
+$('backSet').onclick = () => settings(false);
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' && !$('settings').hidden) settings(false);
+});
+$('fps').onchange = e => {
+  cfg.fps = e.target.checked;
+  $('rate').hidden = !cfg.fps;
+  save();
 };
 $('full').onchange = e => {
   cfg.full = e.target.checked;
@@ -1609,6 +1659,8 @@ try {
   if (s.vol >= 0) cfg.vol = s.vol;
   if (Sim.LEVELS[s.level]) cfg.level = s.level;
   if (s.full === false) cfg.full = false;
+  if (GFX[s.gfx]) cfg.gfx = s.gfx;
+  cfg.fps = s.fps === true;
 } catch {}
 const count = t => match.fighters.filter(f => f.bot && f.team === t).length;
 window.claude?.hot?.snapshot(() => ({
@@ -1640,30 +1692,30 @@ function start(d) {
     $('note').textContent = 'Grave Six needs a mouse and keyboard. Open it on a computer to play.';
     $('note').hidden = false;
   }
-  let slow = 0,
-    frames = 0,
-    sum = 0;
+  let frames = 0,
+    sum = 0,
+    told = false;
   if (!window.__still)
     engine.runRenderLoop(() => {
       const ms = engine.getDeltaTime();
       frame(Math.min(ms / 1000, 0.1));
       frames++;
       sum += ms;
-      if (frames >= 90) {
-        if (sum / frames > 24 && slow < 3) {
-          slow++;
-          if (slow === 1) glow.isEnabled = false;
-          engine.setHardwareScalingLevel(1 + (slow - 1) * 0.4);
-          if (slow === 3) scene.shadowsEnabled = false;
-        }
-        frames = sum = 0;
+      if (frames < 60) return;
+      if (cfg.fps) $('rate').textContent = `${Math.round((frames * 1000) / sum)} fps`;
+      // under about 40 frames a second: lower the resolution, and if that isn't enough, say what will help
+      if (playing && sum / frames > 25 && gfx.ease() && !told && cfg.gfx !== 'low') {
+        told = true;
+        feed([['Running slowly. Try a lower graphics level in Settings.']]);
       }
+      frames = sum = 0;
     });
 }
 new ResizeObserver(() => engine.resize()).observe(canvas);
 if (window.claude?.hot?.ready) window.claude.hot.ready(start);
 else start(window.claude?.hot?.data ?? {});
 window.flipSix = {
+  gfx,
   purse,
   openBox,
   stage,

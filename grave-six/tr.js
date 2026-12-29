@@ -89,6 +89,21 @@ const TR_DICT = {
   'The {#}D engine did not load. Reload the page.': '{#}D motoru yüklenemedi. Sayfayı yenile.',
   'This browser has WebGL turned off': 'Bu tarayıcıda WebGL kapalı',
   Armory: 'Cephanelik',
+  Settings: 'Ayarlar',
+  Graphics: 'Grafikler',
+  Low: 'Düşük',
+  Medium: 'Orta',
+  High: 'Yüksek',
+  Ultra: 'Ultra',
+  'Fastest. No shadows, firelight or glow.': 'En hızlısı. Gölge, ateş ışığı ve parıltı yok.',
+  'The original look.': 'Orijinal görünüm.',
+  'Rich surfaces, wet ground, mist, light shafts and film colour.':
+    'Zengin yüzeyler, ıslak zemin, sis, ışık huzmeleri ve film renkleri.',
+  'Adds puddle reflections, soft shadows and deep shading. For strong graphics cards.':
+    'Su birikintisi yansımaları, yumuşak gölgeler ve derin gölgeleme ekler. Güçlü ekran kartları için.',
+  'Show frame rate': 'Kare hızını göster',
+  'Running slowly. Try a lower graphics level in Settings.':
+    'Oyun yavaş çalışıyor. Ayarlardan daha düşük bir grafik seviyesi dene.',
   Back: 'Geri',
   'Loot box': 'Ganimet kutusu',
   'Open a loot box': 'Ganimet kutusu aç',

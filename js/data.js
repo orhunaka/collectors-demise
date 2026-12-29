@@ -608,6 +608,24 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '8.0.2',
+    date: '2026-12-29',
+    title: 'Grave Six: graphics',
+    intro: 'Choose how good the dead look.',
+    groups: [
+      [
+        'Grave Six',
+        [
+          'A Settings menu with four graphics levels: Low, Medium, High and Ultra. Medium is the look you know.',
+          'High brings cracked and mossy stone, wet ground, mist, light through the windows, candles and richer colour.',
+          'Ultra adds reflections in the puddles, soft shadows and deeper shading.',
+          'You can change the level at any time, and show the frame rate.',
+          'Fixed: the yard could turn dark when a bot carried the Void Moth.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '8.0.1',
     date: '2026-12-29',
     title: 'Grave Six: moths and motion',
