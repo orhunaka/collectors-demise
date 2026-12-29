@@ -147,7 +147,7 @@ function helpTopics() {
       'lb',
       'See how you rank against everyone.',
       [
-        'Four boards: Ascension, collection score, cards found and Delve depth. Each shows the top 3 and where you stand.',
+        'Four boards: collection score, Ascension, cards found and Delve depth. Each shows the top 3 and where you stand.',
         'Leaderboards need an account.',
       ],
     ],
