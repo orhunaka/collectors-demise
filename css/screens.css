@@ -2053,14 +2053,22 @@ button.trmini::after {
 }
 .ascset {
   display: grid;
-  grid-template-columns: 90px minmax(0, 1fr) 56px;
+  grid-template-columns: 128px minmax(0, 1fr) 68px;
   gap: 12px;
   align-items: center;
-  margin: 8px 0;
+  margin: 10px 0;
   font-weight: 700;
 }
 .ascset b {
+  min-width: 48px;
   text-align: right;
+  white-space: nowrap;
+}
+/* the "+ Holo & Alt Art" note sits on its own line under the set name */
+.ascset small {
+  display: block;
+  font-size: 12px;
+  white-space: nowrap;
 }
 .ascset.ok .bar i {
   background: linear-gradient(90deg, #b8a4ff, #7fe3ff);

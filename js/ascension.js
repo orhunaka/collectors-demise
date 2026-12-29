@@ -202,7 +202,7 @@ function vAscend() {
       const vv = lv >= varAsc(si),
         n = uniqIn(si) + (vv ? varIn(si, 1)[0] + varIn(si, 2)[0] : 0),
         t = setCards(si).length + (vv ? varIn(si, 1)[1] + varIn(si, 2)[1] : 0);
-      return `<div class="ascset ${n >= t ? 'ok' : ''}"><span>${s.n}${vv ? ' <small class="mute">+ Holo &amp; Alt Art</small>' : ''}</span><div class="bar"><i style="width:${(n / t) * 100}%"></i></div><b>${n}/${t}</b></div>`;
+      return `<div class="ascset ${n >= t ? 'ok' : ''}"><span>${s.n}${vv ? '<small class="mute">+ Holo &amp; Alt Art</small>' : ''}</span><div class="bar"><i style="width:${(n / t) * 100}%"></i></div><b>${n}/${t}</b></div>`;
     })
     .join('');
   return `<div class="vh"><h2>Ascension</h2>${lv ? `<span class="mute">Ascended ${lv} time${lv === 1 ? '' : 's'}</span>` : ''}</div>
