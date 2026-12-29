@@ -15,7 +15,8 @@ const upLoss = g => (g < 90 ? '1 or 2' : '1');
 const upCost = (c, g) => Math.max(UPG.minCost, Math.round(value(c, g) * UPG.costPct));
 // sel: the card on the anvil. last: the result of the last try, shown until the next one.
 // q: batch tries per card id
-let UP = { sel: null, busy: false, last: null, pg: 0, per: 30, q: {}, mode: 'n' };
+// picked: the player chose the top card themselves (with Select); otherwise it is only the first card on the list
+let UP = { sel: null, picked: false, busy: false, last: null, pg: 0, per: 30, q: {}, mode: 'n' };
 
 const VNAME = ['Normal', 'Holo', 'Alt Art'];
 const upKey = (id, v) => `${id}:${v}`;
@@ -99,6 +100,7 @@ async function upGo() {
 
 function upPick(key) {
   UP.sel = String(key);
+  UP.picked = true;
   UP.last = null;
   render();
   $('.forge')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -143,6 +145,7 @@ function upMode(m) {
   if (UP.mode === m || UP.busy) return;
   UP.mode = m;
   UP.sel = null;
+  UP.picked = false;
   UP.last = null;
   UP.pg = 0;
   UP.q = {};
@@ -155,8 +158,13 @@ function vForge() {
     const t = upParse(UP.sel);
     if (!t.c || (UP.mode === 'v') !== t.v > 0 || !copiesV(t.id, t.v).length) UP.sel = null;
   }
-  if (!UP.sel && list.length) UP.sel = list[0].key;
-  const t = UP.sel ? upParse(UP.sel) : null,
+  if (!UP.sel && list.length) {
+    UP.sel = list[0].key;
+    UP.picked = false;
+  }
+  // while a batch is set up (Max all, or − / +), the top shows no auto-picked card: only one the player selected
+  const showOne = UP.sel && (UP.picked || !batchTotal());
+  const t = showOne ? upParse(UP.sel) : null,
     pg = upPage(list.length),
     vm = UP.mode === 'v';
   return `<div class="vh"><h2>Grade Forge</h2></div>
@@ -174,7 +182,8 @@ function vForge() {
       .slice(pg.from, pg.to)
       .map(({ c: x, v, key, g }, i) => {
         const sp = fodderV(x.id, v).length;
-        return `<div class="row ${key === UP.sel ? 'on' : ''}" style="--i:${Math.min(i, 20)}">${thumb(x, v)}<div><b>${x.name}${v ? ` <span class="vtag ${v === 2 ? 'alt' : ''}">${VNAME[v]}</span>` : ''}</b><small>${RAR[x.ri].n} · Grade ${g} · ${sp} ${v ? 'spare' : 'dup'} · ${Math.round(upOdds(g) * 100)}%</small></div><span class="v"><span class="coin"></span>${fmt(upCost(x, g))}</span><div class="upq" aria-label="Tries in the batch"><button data-a="upqm" data-v="${key}" ${UP.q[key] ? '' : 'disabled'} aria-label="One try less">−</button><b>${UP.q[key] || 0}</b><button data-a="upqp" data-v="${key}" ${(UP.q[key] || 0) < sp ? '' : 'disabled'} aria-label="One try more">+</button></div><button data-a="upsel" data-v="${key}">${key === UP.sel ? 'Selected' : 'Select'}</button></div>`;
+        const on = showOne && key === UP.sel;
+        return `<div class="row ${on ? 'on' : ''}" style="--i:${Math.min(i, 20)}">${thumb(x, v)}<div><b>${x.name}${v ? ` <span class="vtag ${v === 2 ? 'alt' : ''}">${VNAME[v]}</span>` : ''}</b><small>${RAR[x.ri].n} · Grade ${g} · ${sp} ${v ? 'spare' : 'dup'} · ${Math.round(upOdds(g) * 100)}%</small></div><span class="v"><span class="coin"></span>${fmt(upCost(x, g))}</span><div class="upq" aria-label="Tries in the batch"><button data-a="upqm" data-v="${key}" ${UP.q[key] ? '' : 'disabled'} aria-label="One try less">−</button><b>${UP.q[key] || 0}</b><button data-a="upqp" data-v="${key}" ${(UP.q[key] || 0) < sp ? '' : 'disabled'} aria-label="One try more">+</button></div><button data-a="upsel" data-v="${key}">${on ? 'Selected' : 'Select'}</button></div>`;
       })
       .join('') ||
     `<div class="panel mute">${
