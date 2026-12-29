@@ -182,8 +182,15 @@ function ddClose(except) {
     d.querySelector('.mddb')?.setAttribute('aria-expanded', 'false');
   });
 }
+// packs waiting to be opened from one set (rewards land here), shown as a badge on the Pack Shop's set picker
+const setPacksN = si =>
+  Object.entries(S.packs || {}).reduce((n, [k, v]) => n + (PACKS[k] && PACKS[k].set === si ? v || 0 : 0), 0);
 const setTabs = (cur, act, mobile) => {
-  const label = si => `${unlocked(si) ? '' : '🔒 '}${SETS[si].n} · ${binderN(si).join('/')}`;
+  const pkB = si => {
+    const n = act === 'pset' ? setPacksN(si) : 0;
+    return n ? ` <span class="setpk" title="${tf('{#} packs to open', n)}">🎴 ${fmt(n)}</span>` : '';
+  };
+  const label = si => `${unlocked(si) ? '' : '🔒 '}${SETS[si].n} · ${binderN(si).join('/')}${pkB(si)}`;
   // the Binder also has the Creators Binder: every creator card you own
   const cr = act === 'cset' && ONLINE(),
     crN = CR.data ? CR.data.owned.length : null,

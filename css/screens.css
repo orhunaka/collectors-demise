@@ -3840,3 +3840,20 @@ button.danger {
   border: 1px solid #c18bff55;
   font-weight: 700;
 }
+
+/* Pack Shop set picker: packs waiting in a set */
+.setpk {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 0.82em;
+  font-weight: 900;
+  line-height: 1.5;
+  color: #2a1d00;
+  background: linear-gradient(135deg, #fff1b8, #ffcf4a 55%, #f0a830);
+  box-shadow: 0 0 10px #ffcf4a55;
+  vertical-align: middle;
+}
