@@ -525,7 +525,7 @@ const UPDATES = [
       [
         'Binder',
         [
-          'Collect every card of a set, plus every Holo and Alt Art of it, and the set is Mastered: its Binder page gets a gold background, a Mastered tag, and a ✦ next to its name.',
+          'Get every card of a set to Pristine 100, plus every Holo and Alt Art of it, and the set is Mastered: its Binder page gets a gold background, a Mastered tag, and a ✦ next to its name.',
         ],
       ],
     ],
