@@ -45,8 +45,8 @@ const fodder = id => {
   const k = kept(id);
   return sorted(id).filter(x => !x.v && !k.has(x.u));
 };
-// Once the set's variants can be found (Ascension, its Holo and Alt Art packs, or one already found) the binder has their slots too
-const vOn = si => ascLevel() >= varAsc(si) || varPackOk(si) || varIn(si, 1)[0] > 0 || varIn(si, 2)[0] > 0;
+// v8.0: every set's Holo and Alt Art can be found from the start, so the binder always has their slots
+const vOn = si => true;
 // v7.1.1: a set is mastered when every card is in the binder at Pristine 100, and every Epic, Legendary and Mythic
 // as a Pristine 100 Holo and Alt Art too: its Binder page gets its own gold background
 const setMastered = si => {

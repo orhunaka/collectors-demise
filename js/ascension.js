@@ -198,7 +198,7 @@ function vAscend() {
   const done = ASC.done && Date.now() - ASC.done.at < 60000 ? ASC.done : null;
   const prog = SETS.slice(0, ascSets(lv))
     .map((s, si) => {
-      // once a set's variants are unlocked, its Holo and Alt Art count too
+      // the sets you already ascended with count with their Holo and Alt Art too
       const vv = lv >= varAsc(si),
         n = uniqIn(si) + (vv ? varIn(si, 1)[0] + varIn(si, 2)[0] : 0),
         t = setCards(si).length + (vv ? varIn(si, 1)[1] + varIn(si, 2)[1] : 0);
@@ -209,13 +209,7 @@ function vAscend() {
   <div class="ascpg">
   ${done ? `<div class="panel ascdone"><div class="ascsigil">${perkIcon(done.k)}</div><div><h3>Ascension ${lv} complete</h3><p class="mute">${PERK[done.k][1]} is now level ${perkLv(done.k)}. Your binder is empty again; the hunt starts over.</p></div></div>` : ''}
   <div class="panel aschead"><div class="ascbig">✦ ${lv}</div><div><b>Ascension level</b><p class="mute">${ready ? `Ascending now banks <b>★ ${fmt(Math.round(0.2 * (score() - legacy())))}</b>.` : ''}</p></div></div>
-  <div class="panel"><h3 style="margin:0 0 12px;font-size:18px">${ready ? 'Ready to ascend' : 'Condition'}</h3>${prog}<p class="mute ascvar">${
-    lv
-      ? `Holo and Alt Art unlocked: ${SETS.filter((_, i) => lv >= varAsc(i))
-          .map(x => x.n)
-          .join(', ')}.`
-      : ''
-  }</p></div>
+  <div class="panel"><h3 style="margin:0 0 12px;font-size:18px">${ready ? 'Ready to ascend' : 'Condition'}</h3>${prog}</div>
   ${
     ready && offer.length
       ? `<div class="panel ascoffer"><h3 style="margin:0 0 4px;font-size:18px">Choose your perk</h3>

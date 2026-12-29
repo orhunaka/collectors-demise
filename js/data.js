@@ -99,8 +99,8 @@ const SETS = [
 ];
 // Each Ascension asks for one more full set: the 1st needs Genesis, the 2nd Genesis and Eclipse, and so on
 const ascSets = lv => Math.min(lv + 1, SETS.length);
-// Each Ascension unlocks Holo and Alt Art for one more set: Ascension 1 Genesis, 2 Eclipse, 3 Requiem, 4 Zenith,
-// 5 Abyss
+// From Ascension 1 on, the Holo and Alt Art of each set already ascended with count for the next Ascension:
+// Genesis at 1, Eclipse at 2, and so on (v8.0: they no longer wait for an Ascension to drop)
 const varAsc = si => si + 1;
 // Element advantage, for single-element cards and Fusion cards alike (a Fusion card counts as both elements)
 const els = x => (typeof x === 'string' ? [x] : [x.el, x.el2].filter(Boolean));
@@ -626,8 +626,8 @@ const UPDATES = [
       [
         'Holo and Alt Art',
         [
-          'Every Abyss Epic, Legendary and Mythic also comes as a Holo and an Alt Art. Ascension 5 unlocks them in normal packs.',
-          'Abyss Holo and Alt Art packs open once you own every normal Abyss card.',
+          'Holo and Alt Art no longer wait for an Ascension: in every set, Epic and better pulls can come out as a Holo or an Alt Art from the start.',
+          'Every Abyss Epic, Legendary and Mythic comes as a Holo and an Alt Art too. Abyss Holo and Alt Art packs open once you own every normal Abyss card.',
         ],
       ],
       [

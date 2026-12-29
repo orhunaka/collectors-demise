@@ -46,7 +46,7 @@ const A = {
     const [id, k] = v.split(':').map(Number),
       c = CARDS[id - 1];
     toast(
-      `${VAR[k]} ${cnoV(c, k)} undiscovered · ${SETS[c.set].n} ${RAR[c.ri].n} pulls can be ${VAR[k]} from Ascension ${varAsc(c.set)}, or find it in the ${SETS[c.set].n} ${VAR[k]} Pack`,
+      `${VAR[k]} ${cnoV(c, k)} undiscovered · ${SETS[c.set].n} ${RAR[c.ri].n} pulls can come out as ${VAR[k]}, or find it in the ${SETS[c.set].n} ${VAR[k]} Pack`,
     );
   },
   miss: v => {

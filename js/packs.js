@@ -399,10 +399,10 @@ function bulkSummary(k, n, pulls, gain, buy = true) {
   if (top >= 2 && first) setTimeout(() => burst(first, RAR[top].col, top >= 4 ? 30 : 16), 600);
 }
 
-// Once Ascension unlocks a set's variants, an Epic or better pull from it is a Holo 10% of the time and an Alt Art 4%
-// (offline; the server does the same)
+// An Epic or better pull is a Holo 10% of the time and an Alt Art 4%, in every set (offline; the server does the same).
+// v8.0: they no longer wait for an Ascension.
 const rollVariant = c => {
-  if (c.ri < 3 || ascLevel() < varAsc(c.set)) return 0;
+  if (c.ri < 3) return 0;
   const x = Math.random();
   return x < 0.04 ? 2 : x < 0.14 ? 1 : 0;
 };

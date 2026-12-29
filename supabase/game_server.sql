@@ -1008,10 +1008,10 @@ end $$;
 
 create or replace function game.vmult(v int) returns int language sql immutable set search_path = '' as $$
   select case v when 1 then 2 when 2 then 3 else 1 end $$;
--- The variant of a new pull. Each Ascension unlocks Holo and Alt Art for one more set (Ascension 1 Genesis,
--- 2 Eclipse, 3 Requiem, 4 Zenith); there an Epic or better card is a Holo 10% of the time and an Alt Art 4%.
+-- The variant of a new pull. v8.0: no Ascension needed any more; in every set an Epic or better card is a
+-- Holo 10% of the time and an Alt Art 4%.
 create or replace function game.roll_variant(u uuid, r int, s int) returns int language sql volatile set search_path = '' as $$
-  select case when r < 3 or (select asc_level from game.players where user_id = u) < s + 1 then 0
+  select case when r < 3 then 0
               else (select case when x < 0.04 then 2 when x < 0.14 then 1 else 0 end from (select random() x) y) end $$;
 
 -- v6.7.1: one pack opened, for the player already locked by the caller; returns its pulls (no state, so that

@@ -3018,13 +3018,6 @@ button.danger {
   vertical-align: 1px;
 }
 
-/* Ascension: which sets have Holo and Alt Art unlocked (v6.0) */
-.ascvar {
-  margin: 12px 0 0;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
 /* Raider's Crest frame: animated */
 .rc-spin,
 .rc-orbit {
