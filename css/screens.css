@@ -3214,9 +3214,32 @@ button.danger {
   .vplock {
     grid-template-columns: 1fr;
   }
+  /* phones: the box and the headline side by side, the text and the button full width under them */
   .crpack {
-    grid-template-columns: minmax(0, 110px) minmax(0, 1fr);
-    align-items: start;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px 14px;
+    align-items: center;
+  }
+  .crpack > div:last-child {
+    display: contents;
+  }
+  .crpack > div:last-child > :not(b) {
+    grid-column: 1 / -1;
+  }
+  .crpack > div:last-child > b {
+    font-size: 16px;
+    line-height: 1.3;
+  }
+  .crpack .vplock p,
+  .crpack > div:last-child > p {
+    margin: 0;
+  }
+  .crpack .gold {
+    width: 100%;
+  }
+  /* the small box needs no name over the palette: the heading says what it is */
+  .crpack .pbox h3 {
+    display: none;
   }
 }
 
