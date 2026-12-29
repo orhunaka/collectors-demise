@@ -75,8 +75,8 @@ const TR_DICT = {
   'Easy bots ×{#}': 'Kolay botlar ×{#}',
   'The browser needs a second before it takes the mouse again. Click once more.':
     'Tarayıcının fareyi yeniden alması bir saniye sürüyor. Bir kez daha tıkla.',
-  'Mouse lock is off here. Push the cursor to an edge to keep turning.':
-    'Fare kilidi burada kapalı. Dönmeye devam etmek için imleci kenara it.',
+  'Mouse lock is off here. Push the mouse all the way to one side to keep turning.':
+    'Fare kilidi burada kapalı. Dönmeye devam etmek için fareyi bir yana sonuna kadar it.',
   'This prototype needs a mouse and keyboard. Open it on a computer to play.':
     'Bu oyun fare ve klavye ister. Oynamak için bir bilgisayarda aç.',
   'Grave Six needs a mouse and keyboard. Open it on a computer to play.':

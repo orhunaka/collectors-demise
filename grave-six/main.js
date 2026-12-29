@@ -1,14 +1,14 @@
-import * as Sim from './sim.js?v=20261229175148';
-import * as Loot from './loot.js?v=20261229175148';
-import { play, wake, setVolume } from './audio.js?v=20261229175148';
+import * as Sim from './sim.js?v=20261229175421';
+import * as Loot from './loot.js?v=20261229175421';
+import { play, wake, setVolume } from './audio.js?v=20261229175421';
 const $ = id => document.getElementById(id),
   PI = Math.PI;
 if (!window.BABYLON) {
   $('play').textContent = 'The 3D engine did not load. Reload the page.';
   throw new Error('Babylon.js missing');
 }
-const M = await import('./models.js?v=20261229175148'),
-  Skins = await import('./skins.js?v=20261229175148');
+const M = await import('./models.js?v=20261229175421'),
+  Skins = await import('./skins.js?v=20261229175421');
 const B = window.BABYLON,
   V = (x, y, z) => new B.Vector3(x, y, z),
   R = Sim.RELOAD;
@@ -907,7 +907,7 @@ function begin() {
   bots();
 }
 const refused = () => {
-  // no mouse lock here: steer with the plain cursor instead
+  // no mouse lock here: steer with the plain cursor instead, hidden
   if (locked || playing) return;
   if (everLocked) {
     $('note').textContent = 'The browser needs a second before it takes the mouse again. Click once more.';
@@ -916,8 +916,9 @@ const refused = () => {
   }
   begin();
   freeLook = true;
-  canvas.style.cursor = 'crosshair';
-  feed([['Mouse lock is off here. Push the cursor to an edge to keep turning.']]);
+  canvas.style.cursor = 'none';
+  edge = 0;
+  feed([['Mouse lock is off here. Push the mouse all the way to one side to keep turning.']]);
 };
 $('play').onclick = () => {
   wake();
@@ -950,7 +951,11 @@ document.addEventListener('mousemove', e => {
   pitch = clamp(pitch + e.movementY * s, -1.5, 1.5);
   cur.swayX = clamp(cur.swayX - e.movementX * 0.004, -1, 1);
   cur.swayY = clamp(cur.swayY - e.movementY * 0.004, -1, 1);
-  if (freeLook) edge = e.clientX < innerWidth * 0.08 ? -1 : e.clientX > innerWidth * 0.92 ? 1 : 0;
+  if (freeLook) {
+    // at the side of the window the view keeps turning, until the mouse moves back the other way
+    const side = e.clientX < innerWidth * 0.03 ? -1 : e.clientX > innerWidth * 0.97 ? 1 : 0;
+    edge = e.movementX * side < 0 ? 0 : side;
+  }
 });
 canvas.addEventListener('mousedown', e => {
   if (!playing) return;
