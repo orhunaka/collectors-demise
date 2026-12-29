@@ -52,6 +52,7 @@ h2{margin:0;font-size:22px;line-height:1.1;font-weight:600}
 #toArmory{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}
 .purse{display:inline-flex;align-items:center;gap:6px;color:var(--soul);white-space:nowrap}.purse i{width:12px;height:16px;background:var(--soul);clip-path:polygon(50% 0,85% 45%,100% 70%,75% 100%,25% 100%,0 70%,15% 45%)}
 #home{display:flex;align-items:center;justify-content:center;min-height:44px;color:var(--ink);text-underline-offset:4px}#home:focus-visible{outline:3px solid var(--ember)}
+.tick{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;cursor:pointer}.tick input{width:20px;height:20px;margin:0;accent-color:var(--ember)}.tick[hidden]{display:none}
 #note{margin:0;font-size:15px;color:var(--ember)}
 </style>
 <main id="menu">
@@ -68,9 +69,10 @@ h2{margin:0;font-size:22px;line-height:1.1;font-weight:600}
     <label for="level">Bot skill</label><select id="level"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select>
     <label for="sens">Mouse speed</label><input id="sens" type="range" min="0.2" max="3" step="0.05" value="1">
     <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.7">
+    <label id="fullRow" class="tick" hidden><input id="full" type="checkbox" checked> Full screen (keeps Ctrl+W from closing the tab)</label>
   </section>
   <dl class="keys">
-    <dt>W A S D, Space</dt><dd>Move, jump</dd><dt>Left click</dt><dd>Shoot or slash</dd><dt>Right click</dt><dd>Fan the hammer, or heavy stab</dd>
+    <dt>W A S D, Space</dt><dd>Move, jump</dd><dt>Shift</dt><dd>Run</dd><dt>Ctrl or C</dt><dd>Crouch, or slide while running</dd><dt>Left click</dt><dd>Shoot or slash</dd><dt>Right click</dt><dd>Fan the hammer, or heavy stab</dd>
     <dt>R</dt><dd>Flip reload</dd><dt>1, 2, Q, wheel</dt><dd>Revolver, karambit, swap</dd><dt>F</dt><dd>Show off your weapon</dd><dt>B, N</dt><dd>Add enemy bot, add ally bot</dd><dt>Tab, Esc</dt><dd>Scores, pause</dd>
   </dl>
   <button id="restart">Restart match</button>
@@ -129,7 +131,7 @@ h2{margin:0;font-size:22px;line-height:1.1;font-weight:600}
   <div id="hint" role="status" hidden></div>
   <div id="board" hidden><table><thead><tr><th>Fighter</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="rows"></tbody></table></div>
 </div>
-<script src="tr.js?v=20261229175421"></script><script src="../js/i18n.js?v=20261229175421"></script>
+<script src="tr.js?v=20261229181053"></script><script src="../js/i18n.js?v=20261229181053"></script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js"></script>
-<script type="module" src="main.js?v=20261229175421"></script>
+<script type="module" src="main.js?v=20261229181053"></script>
 </body></html>

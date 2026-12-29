@@ -85,7 +85,8 @@ function createWindow() {
     if (input.key === 'F11') {
       win.setFullScreen(!win.isFullScreen());
       e.preventDefault();
-    } else if (input.key === 'F5' || ((input.control || input.meta) && input.key.toLowerCase() === 'r')) {
+    } else if (input.key === 'F5' || ((process.platform === 'darwin' ? input.meta : input.control && !win.webContents.getURL().includes('/grave-six/')) &&
+        input.key.toLowerCase() === 'r')) {
       win.webContents.reload();
       e.preventDefault();
     }

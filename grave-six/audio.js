@@ -162,6 +162,10 @@ const S = {
   step(v, p) {
     hiss(0.1 * v, 0.07, 'lowpass', 700, 240, 0.8, p);
   },
+  slide(v, p) {
+    hiss(0.42 * v, 0.6, 'bandpass', 1300, 320, 0.9, p);
+    hiss(0.22 * v, 0.5, 'lowpass', 500, 160, 0.8, p);
+  },
   thud(v, p) {
     hiss(0.25 * v, 0.1, 'lowpass', 500, 140, 0.8, p);
   },

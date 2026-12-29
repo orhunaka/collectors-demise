@@ -4,6 +4,10 @@
 export const TICK = 1 / 60,
   WIN = 20,
   MAX_PER_TEAM = 4;
+// Metres per second. The knife makes you a little faster at every pace.
+export const SPEED = { walk: 3.8, run: 6, crouch: 2.2, knife: 1.2 };
+export const SLIDE = { time: 0.75, from: 9, to: 3, rest: 0.45 };
+export const DROP = 0.7; // how far a full crouch lowers the head
 export const EYE = 1.62,
   RADIUS = 0.34,
   HEIGHT = 1.8;
@@ -13,9 +17,9 @@ export const RELOAD = { eject: 0.2, toss: 0.3, fill: 0.62, catch: 0.95, ready: 1
 export const GUN = { body: 55, head: 120, single: 0.4, fan: 0.13, fanSpread: 4.5 };
 export const KNIFE = { light: 45, heavy: 80, back: 200, range: 2.2, lightTime: 0.42, heavyTime: 0.85 };
 export const LEVELS = {
-  easy: { react: 0.7, err: 4.6, turn: 3.5, gap: 0.95 },
-  normal: { react: 0.42, err: 2.7, turn: 5.5, gap: 0.66 },
-  hard: { react: 0.24, err: 1.3, turn: 9, gap: 0.46 },
+  easy: { react: 0.7, err: 4.6, turn: 3.5, gap: 0.95, duck: 0.08 },
+  normal: { react: 0.42, err: 2.7, turn: 5.5, gap: 0.66, duck: 0.16 },
+  hard: { react: 0.24, err: 1.3, turn: 9, gap: 0.46, duck: 0.26 },
 };
 const NAMES = [
   'Morvane',
@@ -105,9 +109,11 @@ export function rayWorld(o, d, max = 90) {
   for (const b of boxes) t = Math.min(t, rayBox(o, d, b.x0, b.y0, b.z0, b.x1, b.y1, b.z1));
   return t;
 }
+export const eyeY = f => f.y + EYE - DROP * f.crouch;
 export function sees(a, b) {
-  const o = { x: a.x, y: a.y + EYE, z: a.z };
-  for (const h of [1.6, 1]) {
+  const o = { x: a.x, y: eyeY(a), z: a.z },
+    low = DROP * b.crouch;
+  for (const h of [1.6 - low, 1 - low * 0.7]) {
     const v = { x: b.x - o.x, y: b.y + h - o.y, z: b.z - o.z },
       l = Math.hypot(v.x, v.y, v.z) || 1;
     if (rayWorld(o, { x: v.x / l, y: v.y / l, z: v.z / l }, l) >= l - 0.01) return true;
@@ -196,6 +202,8 @@ export const emptyInput = () => ({
   mx: 0,
   mz: 0,
   jump: false,
+  run: false,
+  crouch: false,
   fire: false,
   alt: false,
   reload: false,
@@ -253,6 +261,14 @@ export class Match {
       kills: 0,
       deaths: 0,
       step: 0,
+      crouch: 0, // 0 standing, 1 down
+      pcrouch: 0,
+      slide: 0, // seconds of slide left
+      slideRest: 0,
+      slideX: 0,
+      slideZ: 0,
+      ducked: false,
+      wantSlide: false,
     };
     if (bot)
       f.ai = {
@@ -269,6 +285,7 @@ export class Match {
         errT: 0,
         gap: 0,
         stuck: 0,
+        duck: 0,
       };
     this.fighters.push(f);
     this.spawn(f);
@@ -326,8 +343,14 @@ export class Match {
       loaded: true,
       swing: null,
       grounded: true,
+      crouch: 0,
+      pcrouch: 0,
+      slide: 0,
+      slideRest: 0,
+      ducked: false,
+      wantSlide: false,
     });
-    if (f.ai) Object.assign(f.ai, { seen: null, seenFor: 0, last: null, path: [], repath: 0 });
+    if (f.ai) Object.assign(f.ai, { seen: null, seenFor: 0, last: null, path: [], repath: 0, duck: 0 });
     this.emit('spawn', { f });
   }
 
@@ -339,6 +362,7 @@ export class Match {
       f.px = f.x;
       f.py = f.y;
       f.pz = f.z;
+      f.pcrouch = f.crouch;
       if (!f.alive) {
         f.respawn -= dt;
         if (f.respawn <= 0 && !this.over) this.spawn(f);
@@ -357,14 +381,43 @@ export class Match {
 
   move(f, inp, dt) {
     const l = Math.max(1, Math.hypot(inp.mx, inp.mz)),
-      top = f.weapon === 'knife' ? 7.2 : 6;
+      quick = f.weapon === 'knife' ? SPEED.knife : 1,
+      now = Math.hypot(f.vx, f.vz);
+    // Pressing crouch at a run starts a slide (in the air, it starts on landing). Otherwise it is a crouch.
+    if (inp.crouch && !f.ducked) f.wantSlide = true;
+    if (!inp.crouch) f.wantSlide = false;
+    f.ducked = inp.crouch;
+    f.slideRest -= dt;
+    if (f.wantSlide && f.grounded && f.slide <= 0) {
+      f.wantSlide = false;
+      if (now > SPEED.run * 0.8 && f.slideRest <= 0) {
+        f.slide = SLIDE.time;
+        f.slideX = f.vx / now;
+        f.slideZ = f.vz / now;
+        this.emit('slide', { f });
+      }
+    } else if (f.slide > 0) {
+      f.slide -= dt;
+      if (now < 1.5 || inp.jump) f.slide = 0; // ran into something, or jumped out of it
+      if (f.slide <= 0) f.slideRest = SLIDE.rest;
+    }
+    const down = inp.crouch || f.slide > 0;
+    f.crouch = clamp(f.crouch + (down ? 9 : -7) * dt, 0, 1);
+    const top = (f.crouch > 0.5 ? SPEED.crouch : inp.run && !down ? SPEED.run : SPEED.walk) * quick;
     const s = Math.sin(f.yaw),
       c = Math.cos(f.yaw);
     const wx = ((inp.mx * c + inp.mz * s) / l) * top,
       wz = ((inp.mz * c - inp.mx * s) / l) * top;
     const k = 1 - Math.exp(-(f.grounded ? 13 : 2.5) * dt);
-    f.vx += (wx - f.vx) * k;
-    f.vz += (wz - f.vz) * k;
+    if (f.slide > 0 && f.grounded) {
+      const t = 1 - f.slide / SLIDE.time,
+        v = (SLIDE.from + (SLIDE.to - SLIDE.from) * t * t) * quick;
+      f.vx = f.slideX * v;
+      f.vz = f.slideZ * v;
+    } else {
+      f.vx += (wx - f.vx) * k;
+      f.vz += (wz - f.vz) * k;
+    }
     f.vy -= 19 * dt;
     if (inp.jump && f.grounded) {
       f.vy = 6.7;
@@ -423,7 +476,7 @@ export class Match {
       }
     }
     const speed = Math.hypot(f.vx, f.vz);
-    if (f.grounded && speed > 1.5) {
+    if (f.grounded && speed > 1.5 && f.slide <= 0) {
       f.step += speed * dt;
       if (f.step > 2.3) {
         f.step = 0;
@@ -490,11 +543,12 @@ export class Match {
     f.safe = 0;
     const spread =
       ((0.12 + (Math.hypot(f.vx, f.vz) / 6) * 0.9 + (f.grounded ? 0 : 2.4) + (fan ? GUN.fanSpread : 0)) *
+        (f.crouch > 0.5 && f.slide <= 0 ? 0.65 : 1) * // a crouch steadies the hand
         Math.PI) /
       180;
     const a = rnd(Math.PI * 2),
       r = Math.sqrt(Math.random()) * spread;
-    const o = { x: f.x, y: f.y + EYE, z: f.z },
+    const o = { x: f.x, y: eyeY(f), z: f.z },
       d = dirOf(f.yaw + Math.cos(a) * r, f.pitch - f.kick + Math.sin(a) * r);
     let t = rayWorld(o, d),
       hit = null,
@@ -502,8 +556,9 @@ export class Match {
     const wall = t;
     for (const e of this.fighters) {
       if (!e.alive || e.team === f.team) continue;
-      const h = rayBox(o, d, e.x - 0.2, e.y + 1.42, e.z - 0.2, e.x + 0.2, e.y + 1.84, e.z + 0.2);
-      const b = rayBox(o, d, e.x - 0.3, e.y, e.z - 0.3, e.x + 0.3, e.y + 1.42, e.z + 0.3);
+      const neck = e.y + 1.42 - DROP * e.crouch;
+      const h = rayBox(o, d, e.x - 0.2, neck, e.z - 0.2, e.x + 0.2, neck + 0.42, e.z + 0.2);
+      const b = rayBox(o, d, e.x - 0.3, e.y, e.z - 0.3, e.x + 0.3, neck, e.z + 0.3);
       if (Math.min(h, b) < t) {
         t = Math.min(h, b);
         hit = e;
@@ -550,7 +605,7 @@ export class Match {
       );
       return;
     }
-    const o = { x: f.x, y: f.y + EYE, z: f.z },
+    const o = { x: f.x, y: eyeY(f), z: f.z },
       a = dirOf(f.yaw, f.pitch),
       t = rayWorld(o, a, 1.9);
     if (t < 1.9)
@@ -597,6 +652,9 @@ export class Match {
       }
     }
     if (foe !== ai.seen) {
+      // caught in the open at a run: sometimes they slide into the fight
+      if (foe && !ai.seen && fd > 5 && Math.hypot(f.vx, f.vz) > 5 && Math.random() < L.duck * 2)
+        ai.duck = SLIDE.time;
       ai.seen = foe;
       ai.seenFor = 0;
     }
@@ -604,6 +662,7 @@ export class Match {
     ai.errT -= dt;
     ai.strafeT -= dt;
     ai.repath -= dt;
+    ai.duck -= dt;
     let wantYaw = f.yaw,
       wantPitch = 0;
     if (foe) {
@@ -616,10 +675,11 @@ export class Match {
         ai.errT = rnd(0.5, 0.25);
       }
       wantYaw = Math.atan2(foe.x - f.x, foe.z - f.z) + ai.ex;
-      wantPitch = -Math.atan2(foe.y + 1.15 - f.y - EYE, fd) + ai.ey + f.kick * 0.7;
+      wantPitch = -Math.atan2(foe.y + 1.15 - DROP * foe.crouch * 0.8 - eyeY(f), fd) + ai.ey + f.kick * 0.7;
       if (ai.strafeT <= 0) {
         ai.strafe = Math.random() < 0.5 ? -1 : 1;
         ai.strafeT = rnd(1.1, 0.4);
+        if (Math.random() < L.duck) ai.duck = rnd(0.9, 0.5);
       }
       const rush = f.ammo === 0 || !f.loaded;
       if ((rush && fd < 5) || fd < 1.9) inp.weapon = 'knife';
@@ -628,6 +688,8 @@ export class Match {
       inp.mx = knife ? 0 : ai.strafe;
       inp.mz = knife ? 1 : fd > 13 ? 0.7 : fd < 5 ? -0.6 : 0;
       const aimed = Math.abs(angle(wantYaw - f.yaw)) < 0.06;
+      inp.run = knife;
+      inp.crouch = !knife && ai.duck > 0;
       if (knife) inp.fire = fd < 2;
       else if (aimed && ai.seenFor > L.react && ai.gap <= 0) {
         inp.fire = true;
@@ -664,6 +726,7 @@ export class Match {
           rel = angle(go - f.yaw);
         inp.mx = Math.sin(rel);
         inp.mz = Math.cos(rel);
+        inp.run = true;
         wantYaw = go;
         ai.stuck = Math.hypot(f.vx, f.vz) < 0.8 ? ai.stuck + dt : 0;
         if (ai.stuck > 0.6) {

@@ -766,22 +766,13 @@ export function fighter(scene, mats, team) {
   });
   const hand = node('hand', scene, arms[1], 0, 0.07, 0.47),
     spin = node('spin', scene, hand);
-  const gun = new Geo()
-    .box(0, 0.05, 0.17, 0.035, 0.045, 0.24, STEEL)
-    .prism(0, 0.04, 0.03, 0.04, 0.04, 0.09, '#9a9fb4', 6, 'z')
-    .box(0, -0.05, -0.04, 0.035, 0.13, 0.05, BONE, 0.4)
-    .mesh('tpGun', scene, mats.steel, spin);
-  const knife = karambit(scene, mats).root;
-  knife.parent = hand;
-  knife.scaling.setAll(1.7);
-  knife.rotation.x = 0.3;
   const marker = new Geo()
     .prism(0, 0, 0, 0.002, 0.075, 0.16, T, 4)
     .prism(0, 0.12, 0, 0.075, 0.002, 0.08, T, 4)
     .mesh('marker', scene, mats.flash, root);
   marker.position.y = 2.35;
   marker.setEnabled(team === 0);
-  return { root, body, head, legs, arms, hand, spin, gun, knife, marker, phase: 0, fall: 0 };
+  return { root, body, head, legs, arms, hand, spin, marker, phase: 0, fall: 0 };
 }
 
 // ---- The yard: a ruined chapel court under a huge moon ----------------------

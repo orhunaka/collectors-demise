@@ -1,6 +1,6 @@
 // The unlockable weapons. Every revolver keeps the same grip, cylinder pivot and muzzle line,
 // so the flip reload works on all of them, but the body around it is its own thing.
-import { Geo, revolver, karambit, oval } from './models.js?v=20261229175421';
+import { Geo, revolver, karambit, oval } from './models.js?v=20261229181053';
 const B = window.BABYLON,
   V = (x, y, z) => new B.Vector3(x, y, z),
   PI = Math.PI,
@@ -760,6 +760,40 @@ const BUILD = {
 };
 export function build(id, scene, mats) {
   return BUILD[id](scene, mats);
+}
+
+// The same weapons in other fighters' hands: each skin is baked down to two or three meshes once,
+// and every fighter carrying it shares them.
+const baked = {};
+export function carry(id, scene, mats, parent, color) {
+  if (!baked[id]) {
+    const w = build(id, scene, mats),
+      groups = new Map();
+    w.root.computeWorldMatrix(true);
+    for (const m of w.root.getChildMeshes()) {
+      m.computeWorldMatrix(true);
+      if (!groups.has(m.material)) groups.set(m.material, []);
+      groups.get(m.material).push(m);
+    }
+    baked[id] = [...groups].map(([mat, list]) => {
+      const glow = list.find(m => m.shine)?.shine,
+        one = B.Mesh.MergeMeshes(list, true, true);
+      one.name = 'carried';
+      one.material = mat;
+      one.isPickable = false;
+      one.setEnabled(false);
+      return { one, glow, lit: mat === mats.flash };
+    });
+    w.root.dispose();
+  }
+  const hold = node('held', scene, parent);
+  for (const { one, glow, lit } of baked[id]) {
+    const m = one.clone('carried', hold);
+    m.setEnabled(true);
+    m.isPickable = false;
+    if (lit) glow ? (m.shine = glow) : shine(m, color, 0.6);
+  }
+  return hold;
 }
 
 // ---- Loot box: a horned reliquary with a lid that throws open --------------

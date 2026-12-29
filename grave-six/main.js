@@ -1,14 +1,14 @@
-import * as Sim from './sim.js?v=20261229175421';
-import * as Loot from './loot.js?v=20261229175421';
-import { play, wake, setVolume } from './audio.js?v=20261229175421';
+import * as Sim from './sim.js?v=20261229181053';
+import * as Loot from './loot.js?v=20261229181053';
+import { play, wake, setVolume } from './audio.js?v=20261229181053';
 const $ = id => document.getElementById(id),
   PI = Math.PI;
 if (!window.BABYLON) {
   $('play').textContent = 'The 3D engine did not load. Reload the page.';
   throw new Error('Babylon.js missing');
 }
-const M = await import('./models.js?v=20261229175421'),
-  Skins = await import('./skins.js?v=20261229175421');
+const M = await import('./models.js?v=20261229181053'),
+  Skins = await import('./skins.js?v=20261229181053');
 const B = window.BABYLON,
   V = (x, y, z) => new B.Vector3(x, y, z),
   R = Sim.RELOAD;
@@ -349,7 +349,7 @@ const match = new Sim.Match();
 let me = match.add('You', 0, false);
 const tally = { skulls: 0, claws: 0 }; // for the souls paid at the end
 const views = new Map(),
-  cfg = { sens: 1, vol: 0.7, level: 'normal' };
+  cfg = { sens: 1, vol: 0.7, level: 'normal', full: true };
 let playing = false,
   locked = false,
   everLocked = false,
@@ -376,6 +376,8 @@ const cur = {
   show: 0,
   draw: 0,
   punch: 0,
+  slide: 0,
+  run: 0,
   stepY: 0,
   hurt: 0,
   mark: 0,
@@ -525,12 +527,14 @@ const on = {
       flash.rotation.z = rnd(0, 6);
     } else {
       const v = views.get(f);
-      from = v ? v.gun.getAbsolutePosition().clone() : V(f.x, f.y + 1.4, f.z);
+      from = v
+        ? v.gun.getAbsolutePosition().add(v.gun.getDirection(V(0, 0.07, 0.42)))
+        : V(f.x, f.y + 1.4, f.z);
       if (v) v.kick = 1;
     }
     pop.position.copyFrom(from);
     pop.intensity = 1.6;
-    const hue = f === me ? gun.color : '#ffb35c';
+    const hue = f === me ? gun.color : f.look ? Loot.skin(f.look.gun).color : '#ffb35c';
     pop.diffuse = B.Color3.FromHexString(hue);
     tracer(from, end, hue);
     heard('shot', f, f === me ? 0.9 : 0.8, 60);
@@ -636,7 +640,23 @@ const on = {
       cur.drum = 0;
     }
   },
-  step: ({ f }) => heard('step', f, f === me ? 0.7 : 1.6, 14),
+  // running is loud, walking is quiet and a crouch makes hardly a sound
+  step: ({ f }) => {
+    const v = clamp(Math.hypot(f.vx, f.vz) / 6, 0.2) ** 1.5;
+    heard('step', f, (f === me ? 0.7 : 1.6) * v, 5 + 9 * v);
+  },
+  slide({ f }) {
+    heard('slide', f, 1, 16);
+    for (let i = 0; i < 8; i++)
+      chip(
+        V(f.x, f.y + 0.05, f.z),
+        V(f.vx * 0.3 + rnd(-0.8, 0.8), rnd(0.3, 1.2), f.vz * 0.3 + rnd(-0.8, 0.8)),
+        rnd(0.03, 0.08),
+        '#6a6072',
+        0.5,
+        3,
+      );
+  },
   jump: ({ f }) => heard('step', f, 1, 12),
   land({ f }) {
     heard('thud', f, 1, 14);
@@ -712,7 +732,7 @@ function poseHands(dt, f, menu) {
     by = -Math.abs(Math.cos(cur.bob)) * 0.01 * cur.bobAmt,
     breathe = calm ? 0 : Math.sin(clock * 1.7) * 0.0022;
   rig.position.set(bx + cur.swayX * 0.02, by + breathe - cur.land * 0.03 + cur.swayY * 0.02, 0);
-  rig.rotation.set(cur.swayY * 0.05, cur.swayX * 0.06, -cur.swayX * 0.05);
+  rig.rotation.set(cur.swayY * 0.05 + cur.run * 0.03, cur.swayX * 0.06, -cur.swayX * 0.05 + cur.slide * 0.16);
   gunHold.setEnabled(isGun);
   knifeHold.setEnabled(!isGun);
   if (isGun) {
@@ -808,10 +828,23 @@ function poseHands(dt, f, menu) {
     knife.root.rotation.x = spin;
   }
 }
+// Bots pick the weapon look that the fewest others are carrying, so a full yard shows them all.
+function spare(kind) {
+  const n = id => match.fighters.filter(f => f.look && f.look[kind] === id).length + Math.random() * 0.9;
+  return Loot.SKINS.filter(s => s.kind === kind)
+    .map(s => [n(s.id), s.id])
+    .sort((a, b) => a[0] - b[0])[0][1];
+}
 function poseFighter(f, dt, a) {
   let v = views.get(f);
   if (!v) {
     v = M.fighter(scene, mats, f.team);
+    f.look ||= { gun: spare('gun'), knife: spare('knife') };
+    v.gun = Skins.carry(f.look.gun, scene, mats, v.spin, Loot.skin(f.look.gun).color);
+    v.gun.scaling.setAll(1.3);
+    v.knife = Skins.carry(f.look.knife, scene, mats, v.hand, Loot.skin(f.look.knife).color);
+    v.knife.scaling.setAll(1.7);
+    v.knife.rotation.x = 0.3;
     v.kick = v.flinch = 0;
     views.set(f, v);
     for (const m of v.root.getChildMeshes()) if (m.name !== 'marker') shadow.addShadowCaster(m, false);
@@ -823,7 +856,10 @@ function poseFighter(f, dt, a) {
   v.fall = f.alive ? 0 : Math.min(1, v.fall + dt * 2.6);
   const fall = v.fall * v.fall;
   v.body.rotation.x = (-fall * PI) / 2;
-  v.body.position.y = fall * 0.14;
+  const low = mix(f.pcrouch, f.crouch, a) * (1 - fall);
+  v.lean = mix(v.lean || 0, f.slide > 0 ? 1 : 0, 1 - Math.exp(-14 * dt));
+  v.body.position.y = fall * 0.14 - low * Sim.DROP;
+  v.body.rotation.x -= v.lean * 0.3 * (1 - fall);
   v.root.setEnabled(f.alive || f.respawn > 0.4);
   v.marker.setEnabled(f.alive && f.team === 0);
   const s = Math.sin(f.yaw),
@@ -834,6 +870,9 @@ function poseFighter(f, dt, a) {
   const sw = Math.sin(v.phase) * clamp(spd / 5) * 0.75 * (1 - fall);
   v.legs[0].rotation.x = f.grounded ? sw : 0.5;
   v.legs[1].rotation.x = f.grounded ? -sw : -0.3;
+  // down on one knee, or both feet out in front for a slide
+  v.legs[0].rotation.x = mix(v.legs[0].rotation.x, mix(-1.35 + sw * 0.4, -1.2, v.lean), low);
+  v.legs[1].rotation.x = mix(v.legs[1].rotation.x, mix(1.35 - sw * 0.4, -1.45, v.lean), low);
   v.kick *= Math.exp(-9 * dt);
   v.flinch *= Math.exp(-8 * dt);
   v.head.rotation.x = f.pitch * 0.7 - v.flinch * 0.4;
@@ -920,6 +959,21 @@ const refused = () => {
   edge = 0;
   feed([['Mouse lock is off here. Push the mouse all the way to one side to keep turning.']]);
 };
+// On Windows and Linux, Ctrl+W closes the tab. Chrome and Edge hand such keys to a page only in full screen,
+// so the game plays in full screen there unless it is switched off in the menu. C always crouches too.
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform),
+  canFill =
+    !isMac &&
+    !!navigator.keyboard?.lock &&
+    document.fullscreenEnabled &&
+    !/CollectorsDemiseDesktop/.test(navigator.userAgent);
+function fillScreen() {
+  if (document.fullscreenElement) return;
+  document.documentElement
+    .requestFullscreen()
+    .then(() => navigator.keyboard.lock(['KeyW', 'KeyN', 'KeyT', 'KeyR']))
+    .catch(() => {});
+}
 $('play').onclick = () => {
   wake();
   $('note').hidden = true;
@@ -927,6 +981,7 @@ $('play').onclick = () => {
   try {
     const p = canvas.requestPointerLock();
     if (p && p.catch) p.catch(refused);
+    if (canFill && cfg.full) fillScreen();
   } catch {
     refused();
   }
@@ -989,6 +1044,7 @@ addEventListener(
 addEventListener('keydown', e => {
   if (!playing) return;
   const c = e.code;
+  if (e.ctrlKey && !e.metaKey) e.preventDefault(); // Ctrl is crouch here, not a shortcut
   if (c === 'Tab' || c === 'Space' || c.startsWith('Arrow') || c === 'Quote' || c === 'Slash')
     e.preventDefault();
   if (e.repeat) return;
@@ -1019,6 +1075,10 @@ addEventListener('blur', () => {
   altHeld = false;
   if (playing && freeLook) pause();
 });
+// Ctrl+W can't be blocked by a page. If it does get through while you crouch, the browser asks first.
+addEventListener('beforeunload', e => {
+  if (playing && (keys.has('ControlLeft') || keys.has('ControlRight'))) e.preventDefault();
+});
 const input = new Map();
 function myInput() {
   const k = (...c) => (c.some(x => keys.has(x)) ? 1 : 0),
@@ -1026,6 +1086,8 @@ function myInput() {
       mx: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'),
       mz: k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'),
       jump: keys.has('Space'),
+      run: !!k('ShiftLeft', 'ShiftRight'),
+      crouch: !!k('ControlLeft', 'ControlRight', 'KeyC'),
       fire: once.fire > clock,
       alt: altHeld || once.alt > clock,
       reload: once.reload,
@@ -1095,6 +1157,11 @@ function frame(dt) {
   cur.mark -= dt;
   cur.show = Math.max(0, cur.show - dt);
   pop.intensity = Math.max(0, pop.intensity - dt * 26);
+  const ends = (k, on, r) =>
+    (cur[k] += ((on && playing && me.alive ? 1 : 0) - cur[k]) * (1 - Math.exp(-r * dt)));
+  ends('slide', me.slide > 0, 11);
+  ends('run', me.grounded && me.crouch < 0.5 && Math.hypot(me.vx, me.vz) > 5, 8);
+  cam.fov = 1.18 + (calm ? 0 : cur.slide * 0.1 + cur.run * 0.04);
   const spd = Math.hypot(me.vx, me.vz),
     run = playing && me.grounded ? clamp(spd / 6) : 0;
   cur.bobAmt += (run - cur.bobAmt) * (1 - Math.exp(-9 * dt));
@@ -1104,13 +1171,18 @@ function frame(dt) {
       cam.position.set(
         mix(me.px, me.x, a),
         mix(me.py, me.y, a) +
-          Sim.EYE +
+          Sim.EYE -
+          Sim.DROP * mix(me.pcrouch, me.crouch, a) +
           cur.stepY -
           cur.land * 0.07 -
           (calm ? 0 : Math.abs(Math.cos(cur.bob)) * 0.022 * cur.bobAmt),
         mix(me.pz, me.z, a),
       );
-      cam.rotation.set(pitch - me.kick + cur.punch * 0.012, yaw, cur.hurt * 0.02);
+      cam.rotation.set(
+        pitch - me.kick + cur.punch * 0.012,
+        yaw,
+        cur.hurt * 0.02 + (calm ? 0 : cur.slide * 0.045),
+      );
     } else {
       const u = clamp((2.5 - me.respawn) * 3);
       cam.position.y += (me.y + 0.45 - cam.position.y) * (1 - Math.exp(-9 * dt));
@@ -1499,8 +1571,14 @@ const apply = () => {
   $('sens').value = cfg.sens;
   $('vol').value = cfg.vol;
   $('level').value = cfg.level;
+  $('full').checked = cfg.full;
+  $('fullRow').hidden = !canFill;
   match.level = cfg.level;
   setVolume(cfg.vol);
+};
+$('full').onchange = e => {
+  cfg.full = e.target.checked;
+  save();
 };
 $('sens').oninput = e => {
   cfg.sens = +e.target.value;
@@ -1520,6 +1598,7 @@ try {
   if (s.sens > 0) cfg.sens = s.sens;
   if (s.vol >= 0) cfg.vol = s.vol;
   if (Sim.LEVELS[s.level]) cfg.level = s.level;
+  if (s.full === false) cfg.full = false;
 } catch {}
 const count = t => match.fighters.filter(f => f.bot && f.team === t).length;
 window.claude?.hot?.snapshot(() => ({

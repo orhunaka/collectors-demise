@@ -608,6 +608,22 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '8.0.1',
+    date: '2026-12-29',
+    title: 'Grave Six: on the move',
+    intro: 'New ways to move through the yard.',
+    groups: [
+      [
+        'Grave Six',
+        [
+          'Walking is slower and quieter. Hold Shift to run.',
+          'Ctrl or C crouches: a smaller target, a steadier aim, and low walls hide you. Press it while running to slide.',
+          'Bots run, crouch and slide too, and each one carries its own revolver and karambit look.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '8.0',
     date: '2026-12-29',
     title: 'Abyss',
