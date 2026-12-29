@@ -387,7 +387,7 @@ Vent Wyrm|ember|R|Swims through boiling springs.
 Molten Hermit|ember|R|Wears a volcano for a shell.
 Trench Shark|tide|R|Never stops, never sleeps.
 Abyssal Siren|tide|R|Her song pulls sailors deeper.
-Maelstrom Orca|tide|R|Spins whirlpools for fun.
+Maelstrom Orca|tide|L|Spins whirlpools for fun.
 Kelp Shaman|grove|R|Speaks with the forest of the deep.
 Bloomshell Turtle|grove|R|A whole reef rides on its back.
 Thunder Manta|storm|R|Glides on currents of lightning.
@@ -396,7 +396,7 @@ Pearl Warden|stone|R|Guards the oyster beds of kings.
 Pressure Golem|stone|R|Made strong by the weight of the sea.
 Gloom Kraken|void|R|Its arms reach up from the dark.
 Hollow Diver|void|R|An empty suit that still walks the sea floor.
-Eyeless Seer|void|R|Sees everything the light forgot.
+Eyeless Seer|void|L|Sees everything the light forgot.
 Hydrothermal Drake|ember|E|Breathes boiling water.
 Forgeheart Crab|ember|E|Its claws are the anvils of the deep.
 Tidal Leviathan|tide|E|Its yawn becomes a tidal wave.
