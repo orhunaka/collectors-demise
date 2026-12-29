@@ -135,13 +135,7 @@ function header() {
   const bd = {
     quests: S.quests.filter(q => q.p >= q.n).length,
     market: dupes().length,
-    col: SETS.reduce(
-      (s, _, si) =>
-        s +
-        msFor(si).filter(m => uniqIn(si) >= m.n && !S.claimed.includes(pre(si) + 'm' + m.n)).length +
-        ELK.filter(k => setDone(si, k) && !S.claimed.includes(pre(si) + 'e' + k)).length,
-      0,
-    ),
+    col: SETS.reduce((s, _, si) => s + setClaimN(si), 0),
     packs: Object.values(S.packs).reduce((a, b) => a + b, 0) + freeReady(),
     friends: ONLINE() ? (S.friendReqs || 0) + (S.tradeReqs || 0) : 0,
     asc: ascReady() && ascOffer().length ? '✦' : 0,
@@ -183,12 +177,21 @@ function ddClose(except) {
   });
 }
 // packs waiting to be opened from one set (rewards land here), shown as a badge on the Pack Shop's set picker
+// Binder rewards of a set that are ready to claim: card milestones and finished elements
+const setClaimN = si =>
+  msFor(si).filter(m => uniqIn(si) >= m.n && !S.claimed.includes(pre(si) + 'm' + m.n)).length +
+  ELK.filter(k => setDone(si, k) && !S.claimed.includes(pre(si) + 'e' + k)).length;
 const setPacksN = si =>
   Object.entries(S.packs || {}).reduce((n, [k, v]) => n + (PACKS[k] && PACKS[k].set === si ? v || 0 : 0), 0);
 const setTabs = (cur, act, mobile) => {
   const pkB = si => {
-    const n = act === 'pset' ? setPacksN(si) : 0;
-    return n ? ` <span class="setpk" title="${tf('{#} packs to open', n)}">🎴 ${fmt(n)}</span>` : '';
+    const n = act === 'pset' ? setPacksN(si) : 0,
+      c = act === 'cset' ? setClaimN(si) : 0;
+    return n
+      ? ` <span class="setpk" title="${tf('{#} packs to open', n)}">🎴 ${fmt(n)}</span>`
+      : c
+        ? ` <span class="setpk" title="${tf('{#} rewards to claim', c)}">🎁 ${fmt(c)}</span>`
+        : '';
   };
   const label = si =>
     `${unlocked(si) ? '' : '🔒 '}${act === 'cset' && setMastered(si) ? '✦ ' : ''}${SETS[si].n} · ${binderN(si).join('/')}${pkB(si)}`;
