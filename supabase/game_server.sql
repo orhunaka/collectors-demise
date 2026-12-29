@@ -1888,10 +1888,13 @@ end $$;
 drop function if exists public.cd_upgrade(int);
 create or replace function public.cd_upgrade(p_card int, p_v int default 0) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); pl game.players;
+declare u uuid := game.me(); pl game.players; r jsonb;
 begin
   pl := game.lock_player(u);
-  return game.forge_once(u, p_card, p_v) || jsonb_build_object('state', game.state(u));
+  -- forge first, in its own statement: game.state is STABLE, so read in the same statement it would still show
+  -- the cards from before this try (the spare just used, the old grade)
+  r := game.forge_once(u, p_card, p_v);
+  return r || jsonb_build_object('state', game.state(u));
 end $$;
 
 -- Forge many cards at once: p_n[i] tries on card p_cards[i] (at most 200 tries in all). Each card stops early when it
