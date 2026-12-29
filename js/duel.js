@@ -11,6 +11,20 @@ const GAME_TABS = [
   ['gs', 'Grave Six'],
 ];
 
+// Its Turkish lives here, not in tr.js, because tr.js is rebuilt from tables that don't have it.
+Object.assign(TR_DICT, {
+  'Grave Six': 'Grave Six',
+  'Play Grave Six': 'Grave Six oyna',
+  'A first-person shooter in the yard of {@}. One revolver, one karambit, and bots on both sides.':
+    '{@} avlusunda birinci şahıs nişancı oyunu. Bir altıpatlar, bir karambit ve iki tarafta botlar.',
+  'Finished matches pay souls, which open loot boxes with new looks for your weapons. Souls and weapon skins are kept in this browser, apart from your coins and cards.':
+    'Biten maçlar ruh kazandırır; ruhlar, silahların için yeni görünümler içeren ganimet kutularını açar. Ruhlar ve silah görünümleri bu tarayıcıda tutulur, altınlarından ve kartlarından ayrıdır.',
+  'Grave Six needs a mouse and keyboard. Open it on a computer to play.':
+    'Grave Six fare ve klavye ister. Oynamak için bir bilgisayarda aç.',
+  '<b>Grave Six</b> (on a computer): a first-person shooter with bots. Finished matches pay souls for loot boxes with weapon looks. Souls and looks stay in your browser and are separate from your coins and cards.':
+    '<b>Grave Six</b> (bilgisayarda): botlarla birinci şahıs nişancı oyunu. Biten maçlar, silah görünümleri içeren ganimet kutuları için ruh kazandırır. Ruhlar ve görünümler tarayıcında kalır, altınlarından ve kartlarından ayrıdır.',
+});
+
 // Grave Six is a first-person shooter on its own page (grave-six/). It needs a mouse and keyboard, so the
 // iOS app doesn't list it and phones on the website get a note instead of the button.
 const gsTouch = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
