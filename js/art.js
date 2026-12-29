@@ -49,6 +49,19 @@ const SYM = [
     stone: 'M50 14L60 34L56 84L44 84L40 34ZM31 40L38 53L36 84L26 84L24 53ZM69 40L76 53L74 84L64 84L62 53Z',
     void: star(8, 37, 13) + 'M50 45A7 7 0 1 0 50.1 45Z',
   },
+  // Abyss: a smoking vent, an anchor, kelp, a jellyfish, a pearl in its shell, a curling tentacle with a lure
+  {
+    ember:
+      'M40 86L44 60L56 60L60 86ZM44 58C36 52 40 42 47 41C45 32 52 24 59 27C66 23 74 32 67 39C73 46 66 56 56 58Z',
+    tide: 'M50 13A8 8 0 1 0 50.1 13ZM50 18A3 3 0 1 1 49.9 18ZM47 28L53 28L53 34L64 34L64 40L53 40L53 77C62 76 69 70 72 62L66 62L76 51L82 64L77 63C73 75 62 83 50 85C38 83 27 75 23 63L18 64L24 51L34 62L28 62C31 70 38 76 47 77L47 40L36 40L36 34L47 34Z',
+    grove:
+      'M47 86C42 70 56 56 48 40C43 30 50 22 49 13C58 23 55 32 59 42C66 56 54 70 55 86ZM36 86C31 74 39 64 31 52C27 44 31 38 27 31C37 39 38 46 41 54C46 66 39 76 42 86ZM62 86C61 76 54 66 61 54C65 46 65 40 72 31C72 40 68 46 69 53C74 64 67 74 69 86Z',
+    storm:
+      'M22 52C22 26 78 26 78 52C72 48 66 54 60 50C55 54 45 54 40 50C34 54 28 48 22 52ZM30 54L35 64L28 72L33 86L36 72L41 64L36 54ZM44 56L48 66L42 76L47 88L50 76L54 66L50 56ZM58 56L62 66L57 76L61 88L64 76L68 66L64 56ZM70 54L72 62L68 70L72 80L74 70L77 62L75 54Z',
+    stone:
+      'M16 50C16 20 84 20 84 50L60 50A10 10 0 0 0 40 50ZM50 47A9 9 0 1 0 50.1 47ZM20 62L40 62A10 10 0 0 0 60 62L80 62C76 82 24 82 20 62Z',
+    void: 'M30 86C26 60 44 44 62 46C76 48 79 66 67 70C58 73 53 63 59 58C57 64 64 66 68 61C71 54 64 50 58 52C45 56 39 70 43 86ZM66 14A8 8 0 1 0 66.1 14ZM64 29C60 34 58 40 60 46L64 46C62 40 64 35 68 30Z',
+  },
 ];
 const artCache = {};
 function art(c) {
@@ -91,6 +104,12 @@ function art(c) {
         l = i % 2 ? 52 : 60;
       p += `<line x1="${(50 + Math.cos(a) * 45).toFixed(1)}" y1="${(52 + Math.sin(a) * 45).toFixed(1)}" x2="${(50 + Math.cos(a) * l).toFixed(1)}" y2="${(52 + Math.sin(a) * l).toFixed(1)}" stroke="#ffe08a" stroke-width="${i % 2 ? 0.6 : 1.1}" opacity=".55"/>`;
     }
+  }
+  if (c.set === 4) {
+    // Abyss: shafts of light from far above, a dark sea floor, and bubbles drifting up
+    p += `<path d="M30 -5L42 -5L30 110L8 110Z" fill="#bff6ff" opacity=".07"/><path d="M52 -5L60 -5L62 110L44 110Z" fill="#bff6ff" opacity=".06"/><path d="M70 -5L80 -5L104 110L82 110Z" fill="#bff6ff" opacity=".05"/><ellipse cx="50" cy="104" rx="70" ry="18" fill="#01060b" opacity=".7"/><circle cx="50" cy="52" r="40" fill="none" stroke="#3fe0d0" stroke-opacity=".5" stroke-width="1" stroke-dasharray="1 4"/>`;
+    for (let i = 0; i < 6 + c.ri; i++)
+      p += `<circle cx="${(8 + s() * 84).toFixed(1)}" cy="${(10 + s() * 85).toFixed(1)}" r="${(0.8 + s() * 2.4).toFixed(1)}" fill="#bff6ff" fill-opacity=".08" stroke="#bff6ff" stroke-opacity=".55" stroke-width=".5"/>`;
   }
   for (let i = 0; i < c.ri; i++)
     p += `<circle cx="50" cy="52" r="${31 + i * 6}" fill="none" stroke="#fff" stroke-opacity="${(0.3 - i * 0.04).toFixed(2)}" stroke-width=".7"${i % 2 ? ' stroke-dasharray="2 3"' : ''}/>`;

@@ -86,7 +86,10 @@ insert into game.packs values
   ('req_elite',  2,'elite',  4688, 3, '{0,0,60,28,10,2}',        0.14, null),
   ('zen_basic',  3,'basic',   1250, 5, '{62,25,9.5,2.8,1.2,0.3}',  0.03, null),
   ('zen_premium',3,'premium', 3750, 5, '{38,32,20,7.5,4,1.5}',     0.06, 2),
-  ('zen_elite',  3,'elite',   9375, 3, '{0,0,60,28,20,6}',         0.14, null)
+  ('zen_elite',  3,'elite',   9375, 3, '{0,0,60,28,20,6}',         0.14, null),
+  ('aby_basic',  4,'basic',   2500, 5, '{62,25,9.5,2.8,1.2,0.3}',  0.03, null),
+  ('aby_premium',4,'premium', 7500, 5, '{38,32,20,7.5,4,1.5}',     0.06, 2),
+  ('aby_elite',  4,'elite',  18750, 3, '{0,0,60,28,20,6}',         0.14, null)
 on conflict (key) do update set set_idx=excluded.set_idx, tier=excluded.tier, price=excluded.price,
   k=excluded.k, odds=excluded.odds, gem=excluded.gem, guar=excluded.guar;
 -- v6.1 Holo and Alt Art packs: 3 cards, all Epic or better, every one a Holo (or an Alt Art).
@@ -99,7 +102,9 @@ insert into game.packs (key, set_idx, tier, price, k, odds, gem, guar, var) valu
   ('req_holo', 2,'holo',15625, 3, '{0,0,0,75,20,5}',  0.10, null, 1),
   ('req_alt',  2,'alt', 23438, 3, '{0,0,0,75,20,5}',  0.10, null, 2),
   ('zen_holo', 3,'holo',31250, 3, '{0,0,0,65,25,10}', 0.10, null, 1),
-  ('zen_alt',  3,'alt', 46875, 3, '{0,0,0,65,25,10}', 0.10, null, 2)
+  ('zen_alt',  3,'alt', 46875, 3, '{0,0,0,65,25,10}', 0.10, null, 2),
+  ('aby_holo', 4,'holo',62500, 3, '{0,0,0,65,25,10}', 0.10, null, 1),
+  ('aby_alt',  4,'alt', 93750, 3, '{0,0,0,65,25,10}', 0.10, null, 2)
 on conflict (key) do update set set_idx=excluded.set_idx, tier=excluded.tier, price=excluded.price,
   k=excluded.k, odds=excluded.odds, gem=excluded.gem, guar=excluded.guar, var=excluded.var;
 
@@ -131,17 +136,17 @@ create or replace function game.beats(e text) returns text language sql immutabl
   select case e when 'ember' then 'grove' when 'grove' then 'stone' when 'stone' then 'storm'
                 when 'storm' then 'tide' when 'tide' then 'void' when 'void' then 'ember' end $$;
 
--- Sets: 0 Genesis, 1 Eclipse, 2 Requiem, 3 Zenith. Each set scores 1.5x more than the one before; packs cost
--- 2.5x more, except Zenith at 2x (it is a bigger set).
+-- Sets: 0 Genesis, 1 Eclipse, 2 Requiem, 3 Zenith, 4 Abyss (v8.0). Each set scores 1.5x more than the one before;
+-- packs cost 2.5x more, except Zenith and Abyss at 2x (they are bigger sets).
 create or replace function game.set_mult(s int) returns numeric language sql immutable set search_path = '' as $$
-  select case s when 1 then 2.5 when 2 then 6.25 when 3 then 12.5 else 1 end::numeric $$;
+  select case s when 1 then 2.5 when 2 then 6.25 when 3 then 12.5 when 4 then 25 else 1 end::numeric $$;
 create or replace function game.set_pts(s int) returns numeric language sql immutable set search_path = '' as $$
-  select case s when 1 then 1.5 when 2 then 2.25 when 3 then 3.375 else 1 end::numeric $$;
+  select case s when 1 then 1.5 when 2 then 2.25 when 3 then 3.375 when 4 then 5.0625 else 1 end::numeric $$;
 -- Prefix used in pack keys ('ecl_basic') and claimed rewards ('ecl:m10'). Genesis has none.
 create or replace function game.set_pre(s int) returns text language sql immutable set search_path = '' as $$
-  select case s when 1 then 'ecl' when 2 then 'req' when 3 then 'zen' else '' end $$;
+  select case s when 1 then 'ecl' when 2 then 'req' when 3 then 'zen' when 4 then 'aby' else '' end $$;
 create or replace function game.set_name(s int) returns text language sql immutable set search_path = '' as $$
-  select case s when 1 then 'Eclipse' when 2 then 'Requiem' when 3 then 'Zenith' else 'Genesis' end $$;
+  select case s when 1 then 'Eclipse' when 2 then 'Requiem' when 3 then 'Zenith' when 4 then 'Abyss' else 'Genesis' end $$;
 -- The number of sets, and the number of cards in one
 create or replace function game.set_count() returns int language sql stable set search_path = '' as $$
   select count(distinct set_idx)::int from game.cards $$;
@@ -512,15 +517,20 @@ begin
         v_new := v_new || jsonb_build_object(k, v_now); end if;
     end loop;
   end loop;
-  -- v6.0: every Fusion card, and every Zenith Mythic
-  if not pl.badges ? 'fusion' and exists (select 1 from game.cards where el2 is not null)
-     and not exists (select 1 from game.cards g where g.el2 is not null
+  -- v6.0: every Zenith Fusion card, and every Zenith Mythic
+  if not pl.badges ? 'fusion' and exists (select 1 from game.cards where el2 is not null and set_idx = 3)
+     and not exists (select 1 from game.cards g where g.el2 is not null and g.set_idx = 3
                       and not exists (select 1 from game.copies c where c.user_id = u and c.card_id = g.id)) then
     v_new := v_new || jsonb_build_object('fusion', v_now); end if;
   if not pl.badges ? 'pantheon' and exists (select 1 from game.cards where set_idx = 3 and rarity = 5)
      and not exists (select 1 from game.cards g where g.set_idx = 3 and g.rarity = 5
                       and not exists (select 1 from game.copies c where c.user_id = u and c.card_id = g.id)) then
     v_new := v_new || jsonb_build_object('pantheon', v_now); end if;
+  -- v8.0: every Abyss Mythic
+  if not pl.badges ? 'deep' and exists (select 1 from game.cards where set_idx = 4 and rarity = 5)
+     and not exists (select 1 from game.cards g where g.set_idx = 4 and g.rarity = 5
+                      and not exists (select 1 from game.copies c where c.user_id = u and c.card_id = g.id)) then
+    v_new := v_new || jsonb_build_object('deep', v_now); end if;
   for k in select x.k from (values
       ('dv1', coalesce((pl.stats ->> 'dvr')::int, 0)),
       ('dv10', case when pl.dv_best >= 10 then 1 else 0 end), ('dv20', case when pl.dv_best >= 20 then 1 else 0 end),
@@ -577,7 +587,7 @@ select game.award_badges(user_id) from game.players;
 
 -- Perfect-set badges add 5,000 x set weight to the collection score each, and stay once earned.
 create or replace function game.perf_bonus(b jsonb) returns int language sql immutable set search_path = '' as $$
-  select coalesce(sum(5000 * game.set_pts(s)) filter (where b ? ('perf' || s)), 0)::int from generate_series(0, 3) s $$;
+  select coalesce(sum(5000 * game.set_pts(s)) filter (where b ? ('perf' || s)), 0)::int from generate_series(0, game.set_count() - 1) s $$;
 
 -- ---------- coin income ----------
 -- Collection score for one player (the same formula as the game and the leaderboards).
@@ -892,7 +902,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
   from game.players p where p.user_id = u $$;
 
 create or replace function game.fresh_packs() returns jsonb language sql immutable set search_path = '' as $$
-  select '{"basic":2,"premium":1,"elite":0,"ecl_basic":0,"ecl_premium":0,"ecl_elite":0,"req_basic":0,"req_premium":0,"req_elite":0,"zen_basic":0,"zen_premium":0,"zen_elite":0}'::jsonb $$;
+  select '{"basic":2,"premium":1,"elite":0,"ecl_basic":0,"ecl_premium":0,"ecl_elite":0,"req_basic":0,"req_premium":0,"req_elite":0,"zen_basic":0,"zen_premium":0,"zen_elite":0,"aby_basic":0,"aby_premium":0,"aby_elite":0}'::jsonb $$;
 
 -- ---------- actions players can call ----------
 create or replace function public.cd_get_state() returns jsonb
@@ -1832,7 +1842,7 @@ begin
   insert into game.week_paid (week) values (w);
   for k in select * from game.week_kills where week = w and n > 0 order by n desc, at limit 3 loop
     i := i + 1;
-    v_key := (array['elite', 'ecl_elite', 'req_elite', 'zen_elite'])[1 + (select max(x) from generate_series(0, game.set_count() - 1) x where game.unlocked(k.user_id, x))];
+    v_key := (array['elite', 'ecl_elite', 'req_elite', 'zen_elite', 'aby_elite'])[1 + (select max(x) from generate_series(0, game.set_count() - 1) x where game.unlocked(k.user_id, x))];
     update game.players set coins = coins + (array[5000, 3000, 1500])[i],
            packs = jsonb_set(packs, array[v_key], to_jsonb(coalesce((packs ->> v_key)::int, 0) + (array[3, 2, 1])[i]))
      where user_id = k.user_id;
@@ -2213,7 +2223,7 @@ create or replace function game.dv_save(d game.delve) returns void language sql 
   where user_id = d.user_id $$;
 -- the best pack a player can get: the Elite pack of their newest unlocked set
 create or replace function game.dv_pack(u uuid) returns text language sql stable set search_path = '' as $$
-  select (array['elite', 'ecl_elite', 'req_elite', 'zen_elite'])[1 + (select max(x) from generate_series(0, game.set_count() - 1) x
+  select (array['elite', 'ecl_elite', 'req_elite', 'zen_elite', 'aby_elite'])[1 + (select max(x) from generate_series(0, game.set_count() - 1) x
            where game.unlocked(u, x))] $$;
 -- the end of a run: leaving on the stairs keeps every pack, falling keeps half. Coins found stay in the Delve.
 create or replace function game.dv_end(u uuid, d game.delve, p_left boolean) returns jsonb language plpgsql set search_path = '' as $$
@@ -3207,7 +3217,7 @@ begin
   for p in select * from game.wb_players where wb_id = p_id and dmg > 0 loop
     r := game.wb_reward(p_id, p.user_id);
     -- packs are Elite packs of the newest set the player has unlocked
-    v_key := (array['elite', 'ecl_elite', 'req_elite', 'zen_elite'])[1 + (select max(s) from generate_series(0, game.set_count() - 1) s where game.unlocked(p.user_id, s))];
+    v_key := (array['elite', 'ecl_elite', 'req_elite', 'zen_elite', 'aby_elite'])[1 + (select max(s) from generate_series(0, game.set_count() - 1) s where game.unlocked(p.user_id, s))];
     update game.players set coins = coins + (r ->> 'coins')::int,
            packs = jsonb_set(packs, array[v_key], to_jsonb(coalesce((packs ->> v_key)::int, 0) + (r ->> 'packs')::int)),
            badges = badges || case when b.status = 'won' and not badges ? 'wb0' then jsonb_build_object('wb0', v_now) else '{}' end
@@ -3663,3 +3673,6 @@ begin
   return jsonb_build_object('arena', v_ar, 'wb', v_wb);
 end $$;
 revoke all on function game.cleanup() from public;
+
+-- v8.0 Abyss: the fifth set. Players who already exist get its (empty) pack slots.
+update game.players set packs = '{"aby_basic":0,"aby_premium":0,"aby_elite":0}'::jsonb || packs where not packs ? 'aby_basic';

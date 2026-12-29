@@ -17,9 +17,9 @@ function helpTopics() {
       null,
       'Cards, rarities, grades and your score.',
       [
-        `There are four sets: <b>Genesis</b>, <b>Eclipse</b>, <b>Requiem</b> and <b>Zenith</b>. Each new set opens once you have found ${UNLOCK_AT} different cards from the one before it.`,
+        `There are five sets: <b>Genesis</b>, <b>Eclipse</b>, <b>Requiem</b>, <b>Zenith</b> and <b>Abyss</b>. Each new set opens once you have found ${UNLOCK_AT} different cards from the one before it.`,
         'Every card has an <b>element</b>: Ember, Tide, Grove, Storm, Stone or Void. Each one beats the next: Ember beats Grove, Grove beats Stone, Stone beats Storm, Storm beats Tide, Tide beats Void and Void beats Ember.',
-        'Zenith has three <b>Fusion</b> cards (marked ⟡) with two elements. They count as both: strong against what either element beats, and weak to what beats either one.',
+        'Zenith has three <b>Fusion</b> cards (marked ⟡) and Abyss has one, each with two elements. They count as both: strong against what either element beats, and weak to what beats either one.',
         `<span>Every card has a <b>rarity</b>:</span> ${RAR.map(r => `<span class="hrar" style="--rc:${r.col}">${r.n}</span>`).join(' ')}`,
         'Every copy you pull also gets a <b>grade</b> from 1 to 100: 80 and up is Near Mint, 90 Mint, 95 Gem Mint, and a perfect 100 is Pristine, the rarest thing in the game.',
         'Your <b>collection score</b> (★ at the top) counts the best copy of every card you own by rarity and grade (your best Holo and Alt Art of a card count too), plus bonuses for finishing sets and element groups. Your score sets your rank, from Novice upward.',
@@ -135,11 +135,11 @@ function helpTopics() {
       'asc',
       'Start over, stronger, once you have every card.',
       [
-        'Each Ascension asks for one more complete set: your first needs only Genesis, the second Genesis and Eclipse, the third adds Requiem and the fourth Zenith. Once the Holo and Alt Art of a set are unlocked, they count too: your second Ascension needs every Genesis Holo and Alt Art as well. Your cards, packs and coins reset; your badges, friends, stats and perks stay.',
+        'Each Ascension asks for one more complete set: your first needs only Genesis, the second Genesis and Eclipse, the third adds Requiem, the fourth Zenith and the fifth Abyss. Once the Holo and Alt Art of a set are unlocked, they count too: your second Ascension needs every Genesis Holo and Alt Art as well. Your cards, packs and coins reset; your badges, friends, stats and perks stay.',
         'It still pays to collect more before you ascend: every card adds to your score, and 20% of your score is banked forever as Legacy.',
         'Each time you ascend you pick one of three <b>perks</b> that last forever, like more coins an hour or better odds in packs. Not happy with the three on offer? A <b>Perk Reroll</b> shows three new ones for 50,000 coins, 15% more each time, back to 50,000 after you ascend.',
         'Each Ascension level adds 10% to your score, and 20% of your score is banked forever as <b>Legacy</b>.',
-        "Every Ascension unlocks <b>Holo</b> and sketchbook <b>Alt Art</b> cards for one more set: Genesis at Ascension 1, Eclipse at 2, Requiem at 3 and Zenith at 4. In an unlocked set, Epic and better pulls can come out as a Holo or an Alt Art. Before that, a set's Holo and Alt Art packs already bring them.",
+        "Every Ascension unlocks <b>Holo</b> and sketchbook <b>Alt Art</b> cards for one more set: Genesis at Ascension 1, Eclipse at 2, Requiem at 3, Zenith at 4 and Abyss at 5. In an unlocked set, Epic and better pulls can come out as a Holo or an Alt Art. Before that, a set's Holo and Alt Art packs already bring them.",
       ],
     ],
     [

@@ -36,7 +36,7 @@ const RAR = [
 const RK = { C: 0, U: 1, R: 2, E: 3, L: 4, M: 5 };
 const RP = [10, 16, 24, 34, 46, 62];
 
-// Each new set costs more (2.5x, and 2x for Zenith); unlocks after 15 cards of the previous set.
+// Each new set costs more (2.5x, and 2x for Zenith and Abyss); unlocks after 15 cards of the previous set.
 const SETS = [
   {
     id: 'gen',
@@ -81,10 +81,26 @@ const SETS = [
       elite: [0, 0, 60, 28, 20, 6],
     },
   },
+  // v8.0: 75 deep-sea cards, a climb from Common to Mythic for every element, plus one Fusion Legendary
+  {
+    id: 'aby',
+    n: 'Abyss',
+    code: 'A',
+    mult: 25,
+    pts: 5.0625,
+    tiers: ['Shallows', 'Trench', 'Leviathan'],
+    pel: ['tide', 'stone', 'void'],
+    odds: {
+      basic: [62, 25, 9.5, 2.8, 1.2, 0.3],
+      premium: [38, 32, 20, 7.5, 4, 1.5],
+      elite: [0, 0, 60, 28, 20, 6],
+    },
+  },
 ];
 // Each Ascension asks for one more full set: the 1st needs Genesis, the 2nd Genesis and Eclipse, and so on
 const ascSets = lv => Math.min(lv + 1, SETS.length);
-// Each Ascension unlocks Holo and Alt Art for one more set: Ascension 1 Genesis, 2 Eclipse, 3 Requiem, 4 Zenith
+// Each Ascension unlocks Holo and Alt Art for one more set: Ascension 1 Genesis, 2 Eclipse, 3 Requiem, 4 Zenith,
+// 5 Abyss
 const varAsc = si => si + 1;
 // Element advantage, for single-element cards and Fusion cards alike (a Fusion card counts as both elements)
 const els = x => (typeof x === 'string' ? [x] : [x.el, x.el2].filter(Boolean));
@@ -331,6 +347,81 @@ Sylvaris, the First Bloom|grove|M|Life itself began as her seed.
 Fulgor, Crown of Storms|storm|M|The thunder is only his footsteps.
 Adamant, the Unbroken|stone|M|Nothing has ever moved it. Nothing will.
 Zenith, the Last Light|void|M|The highest point. The final word.`,
+  `Vent Shrimp|ember|C|Lives where the sea floor boils.
+Cinder Snail|ember|C|Its shell is cooled lava, still warm inside.
+Ember Puffer|ember|C|Swells up hot when frightened.
+Bubble Fry|tide|C|Its first breath was a bubble.
+Glassfish|tide|C|You can see its heart beating.
+Drift Jelly|tide|C|Goes down, and down, and down.
+Kelp Sprite|grove|C|Hides in the swaying forest.
+Sea Sponge|grove|C|Has never once moved. Proudly.
+Polyp Bud|grove|C|A whole reef, one day.
+Spark Plankton|storm|C|A thousand tiny lightning bolts.
+Glow Shrimp|storm|C|Lights the way for those behind it.
+Static Ray|storm|C|Tickles anything it swims over.
+Pearl Clam|stone|C|Guards one pearl and many secrets.
+Barnacle Imp|stone|C|Clings to shipwrecks out of habit.
+Helm Crab|stone|C|Wears a sunken helmet as its home.
+Lantern Fry|void|C|Its tiny light lures nothing yet.
+Ink Wisp|void|C|A drop of ink that wandered off.
+Gulper Eel|void|C|Its mouth is bigger than its courage.
+Vent Crab|ember|U|Cooks its dinner on the sea floor.
+Magma Urchin|ember|U|Every spine glows like a coal.
+Brimstone Eel|ember|U|Leaves a trail of warm bubbles.
+Pressure Seal|tide|U|Dives deeper than its mother dared.
+Current Ray|tide|U|Rides the deep rivers of the sea.
+Siren Hatchling|tide|U|Its first song cracked a porthole.
+Kelp Stalker|grove|U|Moves only when the forest sways.
+Coral Hermit|grove|U|Grows a garden on its shell.
+Tubeworm Elder|grove|U|Has stood in one spot for a thousand tides.
+Volt Jelly|storm|U|Its sting is a small thunderstorm.
+Shock Eel|storm|U|Speaks only in sparks.
+Lumen Squid|storm|U|Flashes messages nobody can read.
+Nautilus Sage|stone|U|Counts the years in its chambers.
+Pearl Diver|stone|U|Never comes back up empty-handed.
+Wreck Golem|stone|U|Built from three sunken ships.
+Anglerfish|void|U|Its light is the last thing you see.
+Dread Octopus|void|U|Eight arms, and a plan for each.
+Blind Crawler|void|U|Never needed eyes down here.
+Vent Wyrm|ember|R|Swims through boiling springs.
+Molten Hermit|ember|R|Wears a volcano for a shell.
+Trench Shark|tide|R|Never stops, never sleeps.
+Abyssal Siren|tide|R|Her song pulls sailors deeper.
+Maelstrom Orca|tide|R|Spins whirlpools for fun.
+Kelp Shaman|grove|R|Speaks with the forest of the deep.
+Bloomshell Turtle|grove|R|A whole reef rides on its back.
+Thunder Manta|storm|R|Glides on currents of lightning.
+Storm Cuttlefish|storm|R|Paints lightning across its skin.
+Pearl Warden|stone|R|Guards the oyster beds of kings.
+Pressure Golem|stone|R|Made strong by the weight of the sea.
+Gloom Kraken|void|R|Its arms reach up from the dark.
+Hollow Diver|void|R|An empty suit that still walks the sea floor.
+Eyeless Seer|void|R|Sees everything the light forgot.
+Hydrothermal Drake|ember|E|Breathes boiling water.
+Forgeheart Crab|ember|E|Its claws are the anvils of the deep.
+Tidal Leviathan|tide|E|Its yawn becomes a tidal wave.
+Drownsong Queen|tide|E|Leads the choir of the drowned.
+Coral Colossus|grove|E|A living reef that walks.
+Kelpwood Matriarch|grove|E|Mother of the forest under the sea.
+Fulgurite Eel|storm|E|Its body is a bolt of lightning.
+Abyssal Stormray|storm|E|Brings thunder to the silent deep.
+Sunken Citadel|stone|E|A drowned city that still keeps watch.
+Pearlback Behemoth|stone|E|Carries a pearl the size of the moon.
+Trench Horror|void|E|Nothing that saw it ever surfaced.
+Ink Sovereign|void|E|Rules the dark in a cloak of ink.
+Magma Kraken|ember|L|The volcano beneath the sea has arms.
+Charybdis Maw|tide|L|Swallows the sea, then breathes it out.
+Elder Kelp Titan|grove|L|Its roots hold the ocean floor together.
+Tempest Leviathan|storm|L|Its wake is a storm.
+Atlantean Colossus|stone|L|The last guardian of the drowned kingdom.
+Abyssal Watcher|void|L|An eye as wide as the trench itself.
+Reefbound Titan|tide+stone|L|Half ocean, half mountain, wholly ancient.
+Vulcara, Heart of the Vent|ember|M|The sea's own fire, burning since the first tide.
+Leviathan, the Endless Deep|tide|M|The ocean is only its shadow.
+Nerissa, the Drowned Bloom|grove|M|Every reef grew from her seed.
+Voltaris, the Living Current|storm|M|Every spark in the sea answers to it.
+Nacre, the Pearl Throne|stone|M|Layer by layer, the sea built her for ten thousand years.
+Abyss, the Bottomless|void|M|There is no floor. There never was.`,
 ];
 const CARDS = [];
 RAW.forEach((txt, si) =>
@@ -429,7 +520,7 @@ SETS.forEach((st, si) =>
       tier: t,
       n: `${st.n} ${t === 'holo' ? 'Holo' : 'Alt Art'} Pack`,
       price: Math.round(VDEF[t].price * st.mult),
-      odds: st.id === 'zen' ? [0, 0, 0, 65, 25, 10] : [0, 0, 0, 75, 20, 5],
+      odds: st.odds ? [0, 0, 0, 65, 25, 10] : [0, 0, 0, 75, 20, 5],
       gem: 0.1,
       el: st.pel[2],
     };
@@ -477,7 +568,7 @@ const MS = [
   { n: 30, rw: { premium: 1 } },
   { n: 40, rw: { c: 400 } },
   { n: 50, rw: { elite: 1, c: 750 } },
-  // only for sets with more than 50 cards (Zenith)
+  // only for sets with more than 50 cards (Zenith and Abyss)
   { n: 60, rw: { premium: 2 } },
   { n: 75, rw: { elite: 2, c: 1000 } },
 ];
@@ -516,6 +607,46 @@ const RANKS = [
 
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
+  {
+    v: '8.0',
+    date: '2026-12-29',
+    title: 'Abyss',
+    intro: 'A new set, from the deepest water in the world.',
+    groups: [
+      [
+        'New set: Abyss',
+        [
+          'Abyss opens once you have found 15 different Zenith cards: drowned, deep-sea cards with light falling from far above, from the Shallows, Trench and Leviathan packs.',
+          'A full climb from Common to Mythic for every element, with new symbols: a smoking vent, an anchor, kelp, a jellyfish, a pearl in its shell and a tentacle with a glowing lure.',
+          'Six Mythics, one per element: Vulcara, Leviathan, Nerissa, Voltaris, Nacre and Abyss, the Bottomless. Mythics and Legendaries turn up more often in Abyss packs.',
+          'One Fusion card: Reefbound Titan, Tide and Stone at once.',
+          'Abyss cards are worth the most coins and the most collection score, with milestones up to all 75 cards.',
+        ],
+      ],
+      [
+        'Holo and Alt Art',
+        [
+          'Every Abyss Epic, Legendary and Mythic also comes as a Holo and an Alt Art. Ascension 5 unlocks them in normal packs.',
+          'Abyss Holo and Alt Art packs open once you own every normal Abyss card.',
+        ],
+      ],
+      [
+        'Ascension',
+        [
+          'The fifth Ascension, and every one after it, asks for a complete Abyss set too.',
+          'Lore: a new chapter, The Drowned Pages, opens at Ascension 5.',
+        ],
+      ],
+      [
+        'Badges and rewards',
+        [
+          'Abyss Complete, Bottomless (every Abyss card at Pristine 100), Abyss Prism and Abyss Sketchbook.',
+          'Lords of the Deep for all six Abyss Mythics.',
+          'Once Abyss is open, Delve runs, World Boss raids and the Element of the Week pay Abyss Elite packs.',
+        ],
+      ],
+    ],
+  },
   {
     v: '7.1.1',
     date: '2026-12-29',

@@ -33,6 +33,7 @@ const I18N_NAMES = [
   'Eclipse',
   'Requiem',
   'Zenith',
+  'Abyss',
   'Uncommon',
   'Common',
   'Rare',

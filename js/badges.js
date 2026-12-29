@@ -3,6 +3,8 @@
 
 const BADGE_ICONS = {
   fusion: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/><path d="M12 7.2v9.6"/>',
+  anchor:
+    '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 10h8M4 13c0 4.5 3.6 8 8 8s8-3.5 8-8M4 13l-1.5 2M4 13l2 1.5M20 13l1.5 2M20 13l-2 1.5"/>',
   sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   crown: '<path d="M4 18h16M5 17l-1-9 5 4 3-6 3 6 5-4-1 9z"/>',
   arena: '<path d="M5 5l11 11M14 18l4-4M16 20l4-4"/><path d="M19 5L8 16M10 18l-4-4M8 20l-4-4"/>',
@@ -31,7 +33,19 @@ const BADGE_ICONS = {
 // Score bonus for each perfect-set badge, times the set's weight (the server uses the same number)
 const PERF_BONUS = 5000;
 // Holographic badges: a turning ring, and a coloured tile background on the profile
-const SPECIAL = ['reis', 'tester', 'asc', 'perf0', 'perf1', 'perf2', 'perf3', 'pantheon', 'dv30'];
+const SPECIAL = [
+  'reis',
+  'tester',
+  'asc',
+  'perf0',
+  'perf1',
+  'perf2',
+  'perf3',
+  'perf4',
+  'pantheon',
+  'deep',
+  'dv30',
+];
 // [id, name, how it's earned, color, icon]
 const BADGES = [
   ['reis', 'The “Reis”', 'The boss. A title given by the creator of Collector’s Demise.', '#ff3b3b', 'reis'],
@@ -40,6 +54,7 @@ const BADGES = [
   ['set1', 'Eclipse Complete', 'Collected every Eclipse card', '#c9d2ff', 'set'],
   ['set2', 'Requiem Complete', 'Collected every Requiem card', '#ff3b5c', 'set'],
   ['set3', 'Zenith Complete', 'Collected every Zenith card', '#ffe08a', 'set'],
+  ['set4', 'Abyss Complete', 'Collected every Abyss card', '#5fb4ff', 'set'],
   ['asc', 'Ascended', 'Gave up a full collection to ascend', '#b8a4ff', 'asc'],
   [
     'perf0',
@@ -69,8 +84,10 @@ const BADGES = [
     '#ffe08a',
     'perf',
   ],
+  ['perf4', 'Bottomless', 'Every Abyss card at Pristine 100, plus its Holo and Alt Art', '#5fb4ff', 'perf'],
   ['fusion', 'Fusion Master', 'Found all three Zenith Fusion cards', '#ffb86b', 'fusion'],
   ['pantheon', 'Zenith Pantheon', 'Found all six Zenith Mythics', '#ffe08a', 'sun'],
+  ['deep', 'Lords of the Deep', 'Found all six Abyss Mythics', '#5fb4ff', 'anchor'],
   ['dv30', 'Abyss Walker', 'Reached floor 30 of the Delve', '#ff3b5c', 'skull'],
   ...SETS.map((st, si) => [
     'holo' + si,
@@ -119,8 +136,11 @@ const LOCAL_BADGES = [
   'perf2',
   'set3',
   'perf3',
+  'set4',
+  'perf4',
   'fusion',
   'pantheon',
+  'deep',
   'dv1',
   'dv10',
   'dv20',
@@ -134,7 +154,9 @@ const LOCAL_BADGES = [
   'alt0',
   'alt1',
   'alt2',
+  'holo4',
   'alt3',
+  'alt4',
 ];
 
 function badgeIcon(id, size = 'm') {
@@ -169,7 +191,9 @@ function badgesHTML() {
           ? `Ascension level ${ascLevel()}. The mark of a collector who started over.`
           : id === 'pantheon'
             ? 'All six Zenith Mythics, from the Reborn Sun to the Last Light.'
-            : perfNote();
+            : id === 'deep'
+              ? 'All six Abyss Mythics, from the Heart of the Vent to the Bottomless.'
+              : perfNote();
   // every badge uses the same tile; the special ones (owned) get a coloured background
   const item = (b, on) =>
     `<div class="bditem ${on ? '' : 'off'} ${on && SPECIAL.includes(b[0]) ? 'sp ' + b[0] : ''}" ${on && SPECIAL.includes(b[0]) ? `title="${esc(note(b[0]))}"` : ''}>${badgeIcon(b[0])}<div><b>${b[1]}</b><span class="mute">${b[2]}${on ? ` · ${when(b[0])}` : ''}</span></div></div>`;
@@ -247,8 +271,11 @@ function awardLocal() {
     earned['holo' + si] = varIn(si, 1)[0] === varIn(si, 1)[1];
     earned['alt' + si] = varIn(si, 2)[0] === varIn(si, 2)[1];
   });
-  earned.fusion = CARDS.filter(c => c.el2).every(c => copies(c.id).length);
+  earned.fusion = CARDS.filter(c => c.el2 && c.set === 3).every(c => copies(c.id).length);
   earned.pantheon = setCards(3)
+    .filter(c => c.ri === 5)
+    .every(c => copies(c.id).length);
+  earned.deep = setCards(4)
     .filter(c => c.ri === 5)
     .every(c => copies(c.id).length);
   for (const k in earned) if (earned[k] && !got[k]) got[k] = now;

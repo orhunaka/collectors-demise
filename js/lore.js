@@ -42,6 +42,15 @@ const LORE = [
       'The titans I never managed to bind still wake each night, so stand together against them. And when your binder is full, give it back to the world and begin again. That is Ascension, and it is how my work goes on. The binder is open. Collect.',
     ],
   },
+  {
+    t: 'The Drowned Pages',
+    p: [
+      'A light that bright throws a long shadow. Everything Zenith outshone sank: down past the reefs, past the wrecks, into water so deep the sun had never touched it.',
+      'Down there it all kept living. Fire burned from cracks in the sea floor, forests of kelp swayed with no wind, and things with glowing lures waited in the dark for anything that came close.',
+      'I am the binder now, so I could not dive. But a binder has a back cover, and pages no one has turned yet. One night the ink on them came up wet and salty, and the deep began to bind itself into me.',
+      'This is the Abyss, the pages beneath all the others. Something very old sleeps at the bottom of them. Read carefully, collector. There is no floor. There never was.',
+    ],
+  },
 ];
 
 function vLore() {

@@ -1472,7 +1472,7 @@ const dvOpenMsg = r =>
           ? '✨ Shrine of Might: +6 power until you leave this floor.'
           : '✨ Shrine of Focus: your skill is ready now.';
 // the Elite pack of your newest unlocked set
-const DV_PACKS = ['elite', 'ecl_elite', 'req_elite', 'zen_elite'];
+const DV_PACKS = ['elite', 'ecl_elite', 'req_elite', 'zen_elite', 'aby_elite'];
 const dvPackKey = () => {
   let s = 0;
   for (let i = 0; i < DV_PACKS.length && i < SETS.length; i++) if (unlocked(i)) s = i;
