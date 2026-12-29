@@ -1,14 +1,14 @@
-import * as Sim from './sim.js?v=20261229172801';
-import * as Loot from './loot.js?v=20261229172801';
-import { play, wake, setVolume } from './audio.js?v=20261229172801';
+import * as Sim from './sim.js?v=20261229173731';
+import * as Loot from './loot.js?v=20261229173731';
+import { play, wake, setVolume } from './audio.js?v=20261229173731';
 const $ = id => document.getElementById(id),
   PI = Math.PI;
 if (!window.BABYLON) {
   $('play').textContent = 'The 3D engine did not load. Reload the page.';
   throw new Error('Babylon.js missing');
 }
-const M = await import('./models.js?v=20261229172801'),
-  Skins = await import('./skins.js?v=20261229172801');
+const M = await import('./models.js?v=20261229173731'),
+  Skins = await import('./skins.js?v=20261229173731');
 const B = window.BABYLON,
   V = (x, y, z) => new B.Vector3(x, y, z),
   R = Sim.RELOAD;

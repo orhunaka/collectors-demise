@@ -131,7 +131,6 @@ async function ascReroll() {
 }
 
 function ascLocal(k) {
-  S.legacy = legacy() + Math.round(0.2 * (score() - legacy()));
   S.perks = S.perks || {};
   S.perks[k] = (S.perks[k] || 0) + 1;
   S.asc = ascLevel() + 1;
@@ -198,17 +197,16 @@ function vAscend() {
   const done = ASC.done && Date.now() - ASC.done.at < 60000 ? ASC.done : null;
   const prog = SETS.slice(0, ascSets(lv))
     .map((s, si) => {
-      // the sets you already ascended with count with their Holo and Alt Art too
-      const vv = lv >= varAsc(si),
-        n = uniqIn(si) + (vv ? varIn(si, 1)[0] + varIn(si, 2)[0] : 0),
-        t = setCards(si).length + (vv ? varIn(si, 1)[1] + varIn(si, 2)[1] : 0);
-      return `<div class="ascset ${n >= t ? 'ok' : ''}"><span>${s.n}${vv ? '<small class="mute">+ Holo &amp; Alt Art</small>' : ''}</span><div class="bar"><i style="width:${(n / t) * 100}%"></i></div><b>${n}/${t}</b></div>`;
+      // v8.0: only the normal cards of each set count
+      const n = uniqIn(si),
+        t = setCards(si).length;
+      return `<div class="ascset ${n >= t ? 'ok' : ''}"><span>${s.n}</span><div class="bar"><i style="width:${(n / t) * 100}%"></i></div><b>${n}/${t}</b></div>`;
     })
     .join('');
   return `<div class="vh"><h2>Ascension</h2>${lv ? `<span class="mute">Ascended ${lv} time${lv === 1 ? '' : 's'}</span>` : ''}</div>
   <div class="ascpg">
   ${done ? `<div class="panel ascdone"><div class="ascsigil">${perkIcon(done.k)}</div><div><h3>Ascension ${lv} complete</h3><p class="mute">${PERK[done.k][1]} is now level ${perkLv(done.k)}. Your binder is empty again; the hunt starts over.</p></div></div>` : ''}
-  <div class="panel aschead"><div class="ascbig">✦ ${lv}</div><div><b>Ascension level</b><p class="mute">${ready ? `Ascending now banks <b>★ ${fmt(Math.round(0.2 * (score() - legacy())))}</b>.` : ''}</p></div></div>
+  <div class="panel aschead"><div class="ascbig">✦ ${lv}</div><div><b>Ascension level</b><p class="mute">${ready ? `Ascending now raises your score bonus to <b>+${(lv + 1) * 15}%</b>.` : ''}</p></div></div>
   <div class="panel"><h3 style="margin:0 0 12px;font-size:18px">${ready ? 'Ready to ascend' : 'Condition'}</h3>${prog}</div>
   ${
     ready && offer.length

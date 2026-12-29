@@ -481,7 +481,7 @@ function vProfile() {
      return `<span>${s.n}: cards (rarity × best grade)</span><span>${fmt(p.base)}</span><span>${s.n}: pristine, element and full-set bonuses</span><span>${fmt(p.pr + p.sets + p.full)}</span>${p.perf ? `<span>${s.n}: ${BADGE['perf' + si][1]} badge</span><span>${fmt(p.perf)}</span>` : ''}`;
    }).join(
      '',
-   )}${ascLevel() ? `<span>Ascension ✦${ascLevel()}: +${ascLevel() * 10}% score</span><span>${fmt(Math.round(scoreBase() * ascMult()) - Math.round(scoreBase()))}</span>` : ''}${legacy() ? `<span>Legacy, banked when you ascended</span><span>${fmt(legacy())}</span>` : ''}<span style="font-weight:800">Total</span><span>${fmt(sc)}</span></div></div>
+   )}${ascLevel() ? `<span>Ascension ✦${ascLevel()}: +${ascLevel() * 15}% score</span><span>${fmt(Math.round(scoreBase() * ascMult()) - Math.round(scoreBase()))}</span>` : ''}${legacy() ? `<span>Legacy, banked when you ascended</span><span>${fmt(legacy())}</span>` : ''}<span style="font-weight:800">Total</span><span>${fmt(sc)}</span></div></div>
   <div class="panel">${b ? `<div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:14px"><div>${cardHTML(CARDS[b.id - 1], b.g)}</div><div><div class="mute">Most valuable pull</div><b style="font-family:Cinzel,serif;font-size:20px">${CARDS[b.id - 1].name}</b><div>${RAR[CARDS[b.id - 1].ri].n} · ${tier(b.g)}</div></div></div>` : ''}
    <div class="kv">${ascLevel() ? `<span>Ascension</span><span>✦ ${ascLevel()}</span>` : ''}<span>Cards discovered</span><span>${uniq()} / ${CARDS.length}</span><span>Packs opened</span><span>${fmt(st.packs)}</span><span>Cards pulled</span><span>${fmt(st.pulled)}</span><span>Duplicates sold</span><span>${fmt(st.sold)}</span><span>Coins from sales</span><span>${fmt(st.earned)}</span><span>Deepest Delve floor</span><span>${dvDepth(dvBestFloor())}</span><span>Delve runs</span><span>${fmt(st.dvr || 0)}</span><span>Monsters defeated</span><span>${fmt(st.dvk || 0)}</span><span>Binder value (best copies)</span><span>${fmt(cv)}</span></div></div>
   ${badgesHTML()}
@@ -539,7 +539,7 @@ function vSettings() {
 // ---- leaderboards ----
 let LB = { data: {}, loading: false, err: null };
 const LBK = [
-  ['asc', 'Ascension Legacy'],
+  ['asc', 'Ascension'],
   ['score', 'Collection score'],
   ['cards', 'Cards found'],
   ['depth', 'Delve depth'],
@@ -580,7 +580,7 @@ async function loadLb() {
 function vLb() {
   const val = (kind, r) =>
     kind === 'asc'
-      ? `★ ${fmt(r.legacy || 0)} Legacy`
+      ? `✦ ${fmt(r.asc || 0)}`
       : kind === 'cards'
         ? `${fmt(r.cards)} cards`
         : kind === 'depth'

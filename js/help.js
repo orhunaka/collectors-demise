@@ -22,7 +22,7 @@ function helpTopics() {
         'Zenith has three <b>Fusion</b> cards (marked ⟡) and Abyss has one, each with two elements. They count as both: strong against what either element beats, and weak to what beats either one.',
         `<span>Every card has a <b>rarity</b>:</span> ${RAR.map(r => `<span class="hrar" style="--rc:${r.col}">${r.n}</span>`).join(' ')}`,
         'Every copy you pull also gets a <b>grade</b> from 1 to 100: 80 and up is Near Mint, 90 Mint, 95 Gem Mint, and a perfect 100 is Pristine, the rarest thing in the game.',
-        'Your <b>collection score</b> (★ at the top) counts the best copy of every card you own by rarity and grade (your best Holo and Alt Art of a card count too), plus bonuses for finishing sets and element groups. Your score sets your rank, from Novice upward.',
+        'Your <b>collection score</b> (★ at the top) counts the best copy of every card you own by rarity and grade (your best Holo and Alt Art of a card count too), plus bonuses for finishing sets and element groups. A card at Pristine 100 adds half its points again. Your score sets your rank, from Novice upward.',
         'Coins (● at the top) buy packs and power everything else. Your binder earns coins every hour, even while you are away.',
       ],
     ],
@@ -135,11 +135,10 @@ function helpTopics() {
       'asc',
       'Start over, stronger, once you have every card.',
       [
-        'Each Ascension asks for one more complete set: your first needs only Genesis, the second Genesis and Eclipse, the third adds Requiem, the fourth Zenith and the fifth Abyss. From your second Ascension on, the Holo and Alt Art of the sets you already ascended with count too: your second Ascension needs every Genesis Holo and Alt Art as well. Your cards, packs and coins reset; your badges, friends, stats and perks stay.',
-        'It still pays to collect more before you ascend: every card adds to your score, and 20% of your score is banked forever as Legacy.',
+        'Each Ascension asks for one more complete set: your first needs only Genesis, the second Genesis and Eclipse, the third adds Requiem, the fourth Zenith and the fifth Abyss. Only the normal cards count, not Holo or Alt Art. Your cards, packs and coins reset; your badges, friends, stats and perks stay.',
         'Each time you ascend you pick one of three <b>perks</b> that last forever, like more coins an hour or better odds in packs. Not happy with the three on offer? A <b>Perk Reroll</b> shows three new ones for 50,000 coins, 15% more each time, back to 50,000 after you ascend.',
-        'Each Ascension level adds 10% to your score, and 20% of your score is banked forever as <b>Legacy</b>.',
-        "In every set, Epic and better pulls can come out as a <b>Holo</b> or a sketchbook <b>Alt Art</b>. Each set's Holo and Alt Art packs bring only them.",
+        'Each Ascension level adds 15% to your score, forever. Legacy banked before v8.0 stays on your score.',
+        "In every set, Epic and better pulls can come out as a <b>Holo</b> or a sketchbook <b>Alt Art</b>. Each set's Holo and Alt Art packs open with the set and bring only them.",
       ],
     ],
     [
@@ -148,7 +147,7 @@ function helpTopics() {
       'lb',
       'See how you rank against everyone.',
       [
-        'Four boards: Ascension Legacy, collection score, cards found and Delve depth. Each shows the top 3 and where you stand.',
+        'Four boards: Ascension, collection score, cards found and Delve depth. Each shows the top 3 and where you stand.',
         'Leaderboards need an account.',
       ],
     ],

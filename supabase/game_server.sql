@@ -220,10 +220,10 @@ create or replace function game.unlocked(u uuid, s int) returns boolean language
 
 -- v6.1 A set's Holo and Alt Art packs open once the player owns a normal copy of every one of its cards
 -- (they no longer need an Ascension level; Holo and Alt Art from normal packs still do).
+-- v8.0: a set's Holo and Alt Art packs open together with the set
 create or replace function game.var_pack_ok(u uuid, s int) returns boolean language plpgsql stable set search_path = '' as $$
 begin
-  return not exists (select 1 from game.cards c where c.set_idx = s
-                      and not exists (select 1 from game.copies x where x.user_id = u and x.card_id = c.id and x.v = 0));
+  return game.unlocked(u, s);
 end $$;
 -- the checks every way of buying or opening a pack goes through
 create or replace function game.pack_check(u uuid, pk game.packs) returns void language plpgsql stable set search_path = '' as $$
@@ -473,11 +473,8 @@ create or replace function game.asc_sets(u uuid) returns int language sql stable
 -- Every set the next Ascension asks for must be complete, and so must the Holo and Alt Art of every set whose
 -- variants are already unlocked (Ascension 1 unlocks Genesis, 2 Eclipse, and so on).
 create or replace function game.asc_ready(u uuid) returns boolean language sql stable set search_path = '' as $$
+  -- v8.0: only the normal cards of each set count, no Holo or Alt Art
   select coalesce(bool_and(game.uniq_in(u, x.s) >= x.n), false)
-     and not exists (
-       select 1 from game.cards k, generate_series(1, 2) vv
-        where k.rarity >= 3 and k.set_idx < (select asc_level from game.players where user_id = u)
-          and not exists (select 1 from game.copies c where c.user_id = u and c.card_id = k.id and c.v = vv))
     from (select set_idx s, count(*) n from game.cards where set_idx < game.asc_sets(u) group by set_idx) x $$;
 -- Pack odds with Fortune's Favor: Rare and better weigh 20% more per level
 create or replace function game.luck_odds(odds float8[], l int) returns float8[] language sql immutable set search_path = '' as $$
@@ -591,7 +588,8 @@ create or replace function game.perf_bonus(b jsonb) returns int language sql imm
 
 -- ---------- coin income ----------
 -- Collection score for one player (the same formula as the game and the leaderboards).
--- Collection score = (cards + bonuses) x (1 + 10% per Ascension level) + legacy
+-- Collection score = (cards + bonuses) x (1 + 15% per Ascension level) + legacy. A card or version at Pristine 100
+-- adds half its points again. Legacy is no longer banked (v8.0); what players already banked stays.
 create or replace function game.player_score(u uuid) returns int language sql stable set search_path = '' as $$
   with per as (
     select k.set_idx, k.element, k.rarity, max(c.grade) g
@@ -600,7 +598,7 @@ create or replace function game.player_score(u uuid) returns int language sql st
   sb as (
     select set_idx,
            round(sum((array[10,20,40,80,160,400])[rarity + 1] * game.set_pts(set_idx) * (0.4 + 0.6 * g / 100.0))) b,
-           sum(case when g = 100 then 50 * game.set_pts(set_idx) else 0 end) pr,
+           sum(case when g = 100 then 0.5 * (array[10,20,40,80,160,400])[rarity + 1] * game.set_pts(set_idx) else 0 end) pr,
            count(*) n
       from per group by set_idx),
   el as (select set_idx, element, count(*) cnt from per group by 1, 2),
@@ -611,11 +609,11 @@ create or replace function game.player_score(u uuid) returns int language sql st
      where c.user_id = u and c.v > 0 group by k.id, c.v, k.set_idx, k.rarity)
   select (round((coalesce((select sum(b + pr + case when n = game.set_size(set_idx) then 1000 * game.set_pts(set_idx) else 0 end) from sb), 0)
         + coalesce((select sum(x) from (select round(sum((array[10,20,40,80,160,400])[rarity + 1] * game.set_pts(set_idx) * (0.4 + 0.6 * g / 100.0)))
-                             + sum(case when g = 100 then 50 * game.set_pts(set_idx) else 0 end) x from vs group by set_idx) vx), 0)
+                             + sum(case when g = 100 then 0.5 * (array[10,20,40,80,160,400])[rarity + 1] * game.set_pts(set_idx) else 0 end) x from vs group by set_idx) vx), 0)
         + coalesce((select sum(150 * game.set_pts(el.set_idx)) from el
                      where el.cnt = (select count(*) from game.cards k2 where k2.set_idx = el.set_idx and k2.element = el.element)), 0)
         + game.perf_bonus((select badges from game.players where user_id = u)))
-        * (1 + 0.1 * (select asc_level from game.players where user_id = u)))
+        * (1 + 0.15 * (select asc_level from game.players where user_id = u)))
         + (select legacy from game.players where user_id = u))::int $$;
 
 -- Bindermaker level: 1 + binders made, up to 20. Levels 1-9 arrange 10 cards, 10-20 arrange 20.
@@ -1762,8 +1760,6 @@ begin
   pl := game.lock_player(u);
   if not game.asc_ready(u) then raise exception 'Collect every card of the sets this Ascension asks for first.'; end if;
   if not game.asc_offer(u) ? p_perk then raise exception 'That perk is not on offer.'; end if;
-  -- bank 20% of this run's score as legacy, before the level (and so the multiplier) goes up
-  update game.players set legacy = legacy + round(0.2 * (game.player_score(u) - legacy))::int where user_id = u;
   update game.players set perks = jsonb_set(perks, array[p_perk], to_jsonb(coalesce((perks ->> p_perk)::int, 0) + 1)),
                           asc_level = asc_level + 1, asc_rr = 0, asc_seed = 0
    where user_id = u;
@@ -1975,14 +1971,14 @@ begin
   vsum as (
     select user_id, sum(x) vp from (
       select user_id, round(sum((array[10,20,40,80,160,400])[rarity + 1] * game.set_pts(set_idx) * (0.4 + 0.6 * g / 100.0)))
-                      + sum(case when g = 100 then 50 * game.set_pts(set_idx) else 0 end) x
+                      + sum(case when g = 100 then 0.5 * (array[10,20,40,80,160,400])[rarity + 1] * game.set_pts(set_idx) else 0 end) x
         from vbest group by user_id, set_idx) vx group by user_id),
   per as (
     select b.user_id, k.set_idx, k.element, k.rarity, b.g from best b join game.cards k on k.id = b.card_id),
   set_base as (
     select user_id, set_idx,
            round(sum((array[10,20,40,80,160,400])[rarity + 1] * game.set_pts(set_idx) * (0.4 + 0.6 * g / 100.0))) b,
-           sum(case when g = 100 then 50 * game.set_pts(set_idx) else 0 end) pr,
+           sum(case when g = 100 then 0.5 * (array[10,20,40,80,160,400])[rarity + 1] * game.set_pts(set_idx) else 0 end) pr,
            count(*) n
       from per group by 1, 2),
   el as (
@@ -1994,15 +1990,16 @@ begin
            (round((coalesce((select sum(b + pr + case when n = game.set_size(set_idx) then 1000 * game.set_pts(set_idx) else 0 end) from set_base sb where sb.user_id = pl.user_id), 0)
           + coalesce((select sum(150 * game.set_pts(set_idx)) from el where el.user_id = pl.user_id and el.cnt = el.tot), 0)
           + coalesce((select vp from vsum where vsum.user_id = pl.user_id), 0)
-          + game.perf_bonus(pl.badges)) * (1 + 0.1 * pl.asc_level)) + pl.legacy)::int score,
+          + game.perf_bonus(pl.badges)) * (1 + 0.15 * pl.asc_level)) + pl.legacy)::int score,
            coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
            pl.asc_level ascn, pl.legacy lgc, pl.dv_best depth,
            pl.ar_rating rating, coalesce((pl.stats ->> 'ar')::int, 0) arp
       from game.players pl),
   ranked as (
-    select sc.*, rank() over (order by case v_kind when 'cards' then cards when 'depth' then depth when 'asc' then lgc
+    -- v8.0: the Ascension board ranks by Ascension level, then score (Legacy is no longer banked)
+    select sc.*, rank() over (order by case v_kind when 'cards' then cards when 'depth' then depth when 'asc' then ascn
                                   when 'arena' then rating else score end desc,
-                                case v_kind when 'asc' then ascn when 'depth' then score when 'arena' then arp end desc nulls last) rk
+                                case v_kind when 'asc' then score when 'depth' then score when 'arena' then arp end desc nulls last) rk
       from sc where v_kind <> 'arena' or arp > 0)
   select jsonb_build_object(
     'kind', v_kind,

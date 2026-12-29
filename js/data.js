@@ -627,7 +627,7 @@ const UPDATES = [
         'Holo and Alt Art',
         [
           'Holo and Alt Art no longer wait for an Ascension: in every set, Epic and better pulls can come out as a Holo or an Alt Art from the start.',
-          'Every Abyss Epic, Legendary and Mythic comes as a Holo and an Alt Art too. Abyss Holo and Alt Art packs open once you own every normal Abyss card.',
+          'Every Abyss Epic, Legendary and Mythic comes as a Holo and an Alt Art too.',
         ],
       ],
       [

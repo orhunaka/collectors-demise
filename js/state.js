@@ -19,7 +19,8 @@ const uniq = () => CARDS.filter(c => copies(c.id).length).length;
 const unlocked = si => si === 0 || uniqIn(si - 1) >= UNLOCK_AT;
 // v6.1 a set's Holo and Alt Art packs: open once you own a normal copy of every one of its cards (no Ascension needed)
 const normIn = si => setCards(si).filter(c => copies(c.id).some(x => !x.v)).length;
-const varPackOk = si => normIn(si) >= setCards(si).length;
+// v8.0: a set's Holo and Alt Art packs open together with the set
+const varPackOk = si => unlocked(si);
 const packOk = k => unlocked(PACKS[k].set) && (!PACKS[k].var || varPackOk(PACKS[k].set));
 const sorted = id => [...copies(id)].sort((a, b) => b.g - a.g);
 // The copy to show off: an Alt Art first, then a Holo, then the best grade
@@ -90,7 +91,8 @@ function scoreParts(si) {
     const b = best(c.id);
     if (b == null) continue;
     base += RAR[c.ri].pts * st.pts * (0.4 + (0.6 * b) / 100);
-    if (b === 100) pr += 50 * st.pts;
+    // Pristine 100 adds half the card's points again (v8.0)
+    if (b === 100) pr += 0.5 * RAR[c.ri].pts * st.pts;
   }
   // every Holo and Alt Art version is its own slot too: its best copy scores like a card (v7.0.1)
   let vr = 0,
@@ -101,7 +103,7 @@ function scoreParts(si) {
       if (!vs.length) continue;
       const g = Math.max(...vs.map(x => x.g));
       vr += RAR[c.ri].pts * st.pts * (0.4 + (0.6 * g) / 100);
-      if (g === 100) vpr += 50 * st.pts;
+      if (g === 100) vpr += 0.5 * RAR[c.ri].pts * st.pts;
     }
   base += Math.round(vr);
   pr += vpr;
@@ -114,8 +116,8 @@ function scoreParts(si) {
 }
 // Cards and bonuses, before Ascension
 const scoreBase = () => SETS.reduce((s, _, i) => s + scoreParts(i).total, 0);
-// Every Ascension level adds 10% to the score, and each Ascension banks 20% of that run as Legacy
-const ascMult = () => 1 + 0.1 * ((S && S.asc) || 0);
+// Every Ascension level adds 15% to the score (v8.0). Legacy is no longer banked; what was banked before stays.
+const ascMult = () => 1 + 0.15 * ((S && S.asc) || 0);
 const legacy = () => (S && S.legacy) || 0;
 const score = () => Math.round(scoreBase() * ascMult()) + legacy();
 function rank(sc) {
