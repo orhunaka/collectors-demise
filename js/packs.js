@@ -390,6 +390,7 @@ function bulkSummary(k, n, pulls, gain, buy = true) {
   }<button class="pri" data-a="close">Done</button></div></div>`;
   $('#mbox').scrollTop = 0;
   $('.bulkg').scrollTop = 0;
+  bulkFit();
   dealOnScroll($('.bulkg'));
   sfx.deal(Math.min(shown.length, 12));
   const top = pulls[0].c.ri;
@@ -406,6 +407,13 @@ const rollVariant = c => {
   const x = Math.random();
   return x < 0.04 ? 2 : x < 0.14 ? 1 : 0;
 };
+// The bulk results scroll only when the cards really don't fit. The deal animation's small overshoot and the
+// tags under the cards used to tip a single row over by a few pixels, which showed a scrollbar for one row.
+function bulkFit() {
+  const g = $('.bulkbox .bulkg');
+  if (g) g.classList.toggle('scrolly', g.scrollHeight > g.clientHeight + 12);
+}
+addEventListener('resize', bulkFit);
 const tagHTML = p =>
   p.v
     ? `<span class="tag ${p.v === 2 ? 'alt' : 'holo'}">${VAR[p.v]}</span>`

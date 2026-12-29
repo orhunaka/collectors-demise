@@ -480,12 +480,15 @@
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
-  overflow-y: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   margin-top: 14px;
   margin-bottom: 0;
   padding: 6px 4px 18px;
+}
+.bulkbox .bulkg.scrolly {
+  overflow-y: auto;
 }
 .bulkbox .ract {
   flex: 0 0 auto;
