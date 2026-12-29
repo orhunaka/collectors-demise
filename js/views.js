@@ -190,7 +190,8 @@ const setTabs = (cur, act, mobile) => {
     const n = act === 'pset' ? setPacksN(si) : 0;
     return n ? ` <span class="setpk" title="${tf('{#} packs to open', n)}">🎴 ${fmt(n)}</span>` : '';
   };
-  const label = si => `${unlocked(si) ? '' : '🔒 '}${SETS[si].n} · ${binderN(si).join('/')}${pkB(si)}`;
+  const label = si =>
+    `${unlocked(si) ? '' : '🔒 '}${act === 'cset' && setMastered(si) ? '✦ ' : ''}${SETS[si].n} · ${binderN(si).join('/')}${pkB(si)}`;
   // the Binder also has the Creators Binder: every creator card you own
   const cr = act === 'cset' && ONLINE(),
     crN = CR.data ? CR.data.owned.length : null,
@@ -248,9 +249,10 @@ function vCol() {
       'fset',
       FLBL[id] || id,
     );
-  return `<div class="vh"><h2>${st.n} Collection</h2></div>
+  const mast = setMastered(si);
+  return `${mast ? '<div class="setbg" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}<div class="vh"><h2>${st.n} Collection</h2>${mast ? `<span class="mastered">✦ ${t('Mastered')}</span>` : ''}</div>
   ${setTabs(si, 'cset', true)}
-  <div class="hero"><div class="panel"><div class="big"><span class="cu" data-to="${bn}">${bn}</span><small> / ${bt} ${vs ? 'collected' : 'discovered'}</small></div><div class="bar" style="margin-top:12px"><i style="width:${(bn / bt) * 100}%"></i></div>${vs ? `<small class="mute bsub">${u} / ${setCards(si).length} cards discovered for set completion. Holo and Alt Art slots are extra.</small>` : ''}
+  <div class="hero ${mast ? 'mast' : ''}"><div class="panel"><div class="big"><span class="cu" data-to="${bn}">${bn}</span><small> / ${bt} ${vs ? 'collected' : 'discovered'}</small></div><div class="bar" style="margin-top:12px"><i style="width:${(bn / bt) * 100}%"></i></div>${vs ? `<small class="mute bsub">${u} / ${setCards(si).length} cards discovered for set completion. Holo and Alt Art slots are extra.</small>` : ''}
    <div class="ms">${msFor(si)
      .map(m => {
        const k = pre(si) + 'm' + m.n,

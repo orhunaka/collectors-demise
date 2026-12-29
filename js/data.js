@@ -517,6 +517,20 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '7.1.1',
+    date: '2026-12-29',
+    title: 'Mastered sets',
+    intro: 'Finish a set completely and its binder shows it.',
+    groups: [
+      [
+        'Binder',
+        [
+          'Collect every card of a set, plus every Holo and Alt Art of it, and the set is Mastered: its Binder page gets a gold background, a Mastered tag, and a ✦ next to its name.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '7.1',
     date: '2026-12-29',
     title: 'Grave Six',

@@ -3857,3 +3857,76 @@ button.danger {
   box-shadow: 0 0 10px #ffcf4a55;
   vertical-align: middle;
 }
+
+/* v7.1.1: a mastered set (every card, plus every Holo and Alt Art) has a gold Binder page */
+.setbg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 600px at 70% 0%, #ffcf4a2e, transparent 65%),
+    radial-gradient(800px 700px at 10% 90%, #c18bff2a, transparent 65%),
+    linear-gradient(160deg, #2a1d0c 0%, #1b1328 45%, #120c1c 100%);
+}
+.setbg i {
+  position: absolute;
+  width: 140vmax;
+  height: 140vmax;
+  left: 50%;
+  top: 50%;
+  margin: -70vmax 0 0 -70vmax;
+  background: repeating-conic-gradient(from 0deg, #ffcf4a0d 0deg 6deg, transparent 6deg 18deg);
+  animation: setturn 120s linear infinite;
+}
+.setbg i:nth-child(2) {
+  background: radial-gradient(circle at 30% 30%, #fff3c40f 0 2px, transparent 3px) 0 0 / 46px 46px;
+  animation: setdrift 30s linear infinite;
+}
+.setbg i:nth-child(3) {
+  background: linear-gradient(115deg, transparent 40%, #ffe9a314 50%, transparent 60%);
+  animation: setsheen 9s ease-in-out infinite;
+}
+@keyframes setturn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes setdrift {
+  to {
+    transform: translate(46px, -92px);
+  }
+}
+@keyframes setsheen {
+  0%,
+  100% {
+    transform: translateX(-30%);
+  }
+  50% {
+    transform: translateX(30%);
+  }
+}
+.mastered {
+  padding: 4px 14px;
+  border-radius: 99px;
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: #2a1d00;
+  background: linear-gradient(135deg, #fff1b8, #ffcf4a 55%, #f0a830);
+  box-shadow: 0 0 18px #ffcf4a66;
+}
+.hero.mast > .panel {
+  border-color: #ffcf4a88;
+  background: linear-gradient(160deg, #3a2a10cc, #1d1428e6 60%);
+  box-shadow: 0 0 30px #ffcf4a22;
+}
+.hero.mast .bar i {
+  background: linear-gradient(90deg, #ffe9a3, #ffcf4a, #f0a830);
+}
+@media (prefers-reduced-motion: reduce) {
+  .setbg i {
+    animation: none;
+  }
+}
