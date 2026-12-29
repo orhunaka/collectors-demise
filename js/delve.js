@@ -21,7 +21,7 @@ const DV = {
 const DV_COST = 2000;
 const DV_W = 46,
   DV_H = 32,
-  DV_LIGHT = 6.5; // the party's torch, in tiles
+  DV_LIGHT = 8; // the party's torch, in tiles
 
 // a small seeded random generator, so a floor can be made again from its seed
 function dvRng(seed) {
@@ -246,6 +246,7 @@ const dvLeft = m => m.rooms.filter(r => (r.type === 'fight' || r.boss) && !r.don
 // light up what the party can see: everything near it, and the whole room it stands in
 function dvReveal(snap) {
   const m = DV.map;
+  m.seen.fill(1); // the whole floor is known; only the party's torch lights it up
   for (let y = m.py - 6; y <= m.py + 6; y++)
     for (let x = m.px - 6; x <= m.px + 6; x++)
       if (x >= 0 && y >= 0 && x < DV_W && y < DV_H && Math.hypot(x - m.px, y - m.py) <= DV_LIGHT)
@@ -654,7 +655,7 @@ function dvDark(g, m, W, H, t, cx, cy, PX, PY, time) {
   const k = d.getContext('2d');
   k.globalCompositeOperation = 'source-over';
   k.clearRect(0, 0, d.width, d.height);
-  k.fillStyle = 'rgba(4,3,10,.78)';
+  k.fillStyle = 'rgba(4,3,10,.88)';
   k.fillRect(0, 0, d.width, d.height);
   // never-seen tiles are fully black
   k.fillStyle = '#040309';
@@ -669,7 +670,7 @@ function dvDark(g, m, W, H, t, cx, cy, PX, PY, time) {
   const hole = (x, y, r, a) => {
     const gr = k.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, `rgba(0,0,0,${a})`);
-    gr.addColorStop(0.55, `rgba(0,0,0,${a * 0.75})`);
+    gr.addColorStop(0.6, `rgba(0,0,0,${a * 0.9})`);
     gr.addColorStop(1, 'rgba(0,0,0,0)');
     k.fillStyle = gr;
     k.beginPath();
