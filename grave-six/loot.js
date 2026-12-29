@@ -13,6 +13,7 @@ export const SKINS = [
   {
     id: 'hell',
     kind: 'gun',
+    type: 'revolver',
     name: 'Hellmouth',
     tier: 'starter',
     color: '#ff6a1f',
@@ -21,6 +22,7 @@ export const SKINS = [
   {
     id: 'spine',
     kind: 'gun',
+    type: 'revolver',
     name: 'Backbone',
     tier: 'rare',
     color: '#5fe39a',
@@ -29,6 +31,7 @@ export const SKINS = [
   {
     id: 'drowned',
     kind: 'gun',
+    type: 'revolver',
     name: 'Drowned Bell',
     tier: 'rare',
     color: '#38d6d0',
@@ -37,6 +40,7 @@ export const SKINS = [
   {
     id: 'vesper',
     kind: 'gun',
+    type: 'revolver',
     name: 'Last Vesper',
     tier: 'epic',
     color: '#ffcf5a',
@@ -45,6 +49,7 @@ export const SKINS = [
   {
     id: 'void',
     kind: 'gun',
+    type: 'revolver',
     name: 'Unmade',
     tier: 'legendary',
     color: '#c25cff',
@@ -53,6 +58,7 @@ export const SKINS = [
   {
     id: 'claw',
     kind: 'knife',
+    type: 'karambit',
     name: 'Reaper’s Claw',
     tier: 'starter',
     color: '#ff6a1f',
@@ -61,6 +67,7 @@ export const SKINS = [
   {
     id: 'rib',
     kind: 'knife',
+    type: 'karambit',
     name: 'Rib Hook',
     tier: 'rare',
     color: '#5fe39a',
@@ -69,12 +76,79 @@ export const SKINS = [
   {
     id: 'glass',
     kind: 'knife',
+    type: 'karambit',
     name: 'Nightglass',
     tier: 'epic',
     color: '#c25cff',
     about: 'Five cuts of violet glass, and it only needs one.',
   },
+  // butterfly knives: one for each element of the card game
+  {
+    id: 'moth',
+    kind: 'knife',
+    type: 'moth',
+    name: 'Grave Moth',
+    tier: 'starter',
+    color: '#ff6a1f',
+    about: 'Bone handles, plain steel. It opens before you finish the thought.',
+  },
+  {
+    id: 'moth-stone',
+    kind: 'knife',
+    type: 'moth',
+    name: 'Stone Moth',
+    tier: 'rare',
+    color: '#d9b48c',
+    about: 'A knapped slab between stacked blocks. Heavy, patient, runed.',
+  },
+  {
+    id: 'moth-grove',
+    kind: 'knife',
+    type: 'moth',
+    name: 'Grove Moth',
+    tier: 'rare',
+    color: '#7be07b',
+    about: 'A leaf with a cutting rim, on two handles of living thorn.',
+  },
+  {
+    id: 'moth-tide',
+    kind: 'knife',
+    type: 'moth',
+    name: 'Tide Moth',
+    tier: 'rare',
+    color: '#4cc3ff',
+    about: 'A breaking wave, set with pearls.',
+  },
+  {
+    id: 'moth-storm',
+    kind: 'knife',
+    type: 'moth',
+    name: 'Storm Moth',
+    tier: 'epic',
+    color: '#ffe45c',
+    about: 'One bolt, caught and folded in half.',
+  },
+  {
+    id: 'moth-ember',
+    kind: 'knife',
+    type: 'moth',
+    name: 'Ember Moth',
+    tier: 'epic',
+    color: '#ff8a4c',
+    about: 'A flame that kept its shape. The handles are still cracking.',
+  },
+  {
+    id: 'moth-void',
+    kind: 'knife',
+    type: 'moth',
+    name: 'Void Moth',
+    tier: 'legendary',
+    color: '#c18bff',
+    about: 'No blade, no handles. Only the pieces, and what holds them.',
+  },
 ];
+export const STARTERS = SKINS.filter(s => s.tier === 'starter').map(s => s.id);
+export const TYPES = { revolver: 'Revolver', karambit: 'Karambit', moth: 'Butterfly knife' };
 export const skin = id => SKINS.find(s => s.id === id);
 export const missing = owned => SKINS.filter(s => s.tier !== 'starter' && !owned.includes(s.id));
 // Skins never repeat. A tier you have finished pays out souls instead.
@@ -96,7 +170,7 @@ export function spoils({ kills, skulls, claws, won, level }) {
   const rows = [
     [`${kills} reaped`, kills * REWARD.kill],
     [`${skulls} skull shot${skulls === 1 ? '' : 's'}`, skulls * REWARD.skull],
-    [`${claws} with the claw`, claws * REWARD.claw],
+    [`${claws} with the blade`, claws * REWARD.claw],
     [won ? 'Your side won' : 'You stood to the end', won ? REWARD.win : REWARD.loss],
   ].filter(r => r[1]);
   const k = REWARD.skill[level] || 1,

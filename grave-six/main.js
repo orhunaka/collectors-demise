@@ -1,14 +1,14 @@
-import * as Sim from './sim.js?v=20261229181138';
-import * as Loot from './loot.js?v=20261229181138';
-import { play, wake, setVolume } from './audio.js?v=20261229181138';
+import * as Sim from './sim.js?v=20261229181949';
+import * as Loot from './loot.js?v=20261229181949';
+import { play, wake, setVolume } from './audio.js?v=20261229181949';
 const $ = id => document.getElementById(id),
   PI = Math.PI;
 if (!window.BABYLON) {
   $('play').textContent = 'The 3D engine did not load. Reload the page.';
   throw new Error('Babylon.js missing');
 }
-const M = await import('./models.js?v=20261229181138'),
-  Skins = await import('./skins.js?v=20261229181138');
+const M = await import('./models.js?v=20261229181949'),
+  Skins = await import('./skins.js?v=20261229181949');
 const B = window.BABYLON,
   V = (x, y, z) => new B.Vector3(x, y, z),
   R = Sim.RELOAD;
@@ -562,7 +562,8 @@ const on = {
     if (f === me) cur.show = 0;
   },
   swap({ f }) {
-    heard(f.weapon === 'knife' ? 'ring' : 'open', f, 1, 12);
+    const fly = f.weapon === 'knife' && Loot.skin(f === me ? purse.knife : f.look?.knife)?.type === 'moth';
+    heard(fly ? 'flutter' : f.weapon === 'knife' ? 'ring' : 'open', f, 1, 12);
     if (f === me) {
       cur.draw = 0;
       cur.show = 0;
@@ -720,6 +721,7 @@ function poseHands(dt, f, menu) {
   box.root.setEnabled(false);
   soulCache.setEnabled(false);
   gun.idle?.(clock);
+  knife.idle?.(clock);
   const isGun = menu || f.weapon === 'gun',
     t = menu ? (cur.fake ?? 9) : f.reloading ? f.rt : 9,
     P = t < R.end ? flipPose(t) : { y: 0, spin: 0, hand: 0, open: 0, roll: 0, lift: 0 };
@@ -788,9 +790,9 @@ function poseHands(dt, f, menu) {
     let px = 0.15 * side,
       py = -0.08,
       pz = 0.36,
-      rx = -0.55,
-      ry = -0.85,
-      rz = 0.35,
+      rx = knife.fly ? 0.34 : -0.55,
+      ry = knife.fly ? -0.5 : -0.85,
+      rz = knife.fly ? 0.3 : 0.35,
       spin = (1 - draw) * PI * 4;
     if (cur.show > 0) {
       const s = 1.8 - cur.show,
@@ -800,6 +802,11 @@ function poseHands(dt, f, menu) {
       py += a * 0.04;
       ry -= a * 0.5;
     }
+    if (knife.fly)
+      spin =
+        cur.show > 0
+          ? knife.fly('show', (1.8 - cur.show) / 1.6)
+          : knife.fly(cur.draw < 0.42 ? 'draw' : 'rest', cur.draw / 0.42);
     if (f.swing) {
       const s = f.swing.t,
         h = f.swing.heavy;
@@ -809,7 +816,7 @@ function poseHands(dt, f, menu) {
         px += w * 0.06 - hit * 0.12;
         py += w * 0.13 - hit * 0.04;
         pz += -w * 0.1 + hit * 0.2;
-        rx += -w * 0.8 + hit * 1.2;
+        rx += knife.fly ? -w * 0.45 + hit * 0.55 : -w * 0.8 + hit * 1.2;
         ry += hit * 0.5;
       } else {
         const d = f.swing.side ? 1 : -1,
@@ -844,7 +851,7 @@ function poseFighter(f, dt, a) {
     v.gun.scaling.setAll(1.3);
     v.knife = Skins.carry(f.look.knife, scene, mats, v.hand, Loot.skin(f.look.knife).color);
     v.knife.scaling.setAll(1.7);
-    v.knife.rotation.x = 0.3;
+    v.knife.rotation.x = Loot.skin(f.look.knife).type === 'moth' ? 1.0 : 0.3; // a butterfly knife points ahead
     v.kick = v.flinch = 0;
     views.set(f, v);
     for (const m of v.root.getChildMeshes()) if (m.name !== 'marker') shadow.addShadowCaster(m, false);
@@ -1056,7 +1063,7 @@ addEventListener('keydown', e => {
   if (c === 'KeyF' && !me.reloading && !me.swing && cur.show <= 0) {
     cur.show = me.weapon === 'gun' ? 1.5 : 1.8;
     play('whoosh', 0.8);
-    if (me.weapon === 'knife') play('ring', 0.7);
+    if (me.weapon === 'knife') play(knife.fly ? 'flourish' : 'ring', 0.7);
   }
   if (c === 'KeyB') addBot(1);
   if (c === 'KeyN' && match.fighters.filter(f => f.team === 0).length < Sim.MAX_PER_TEAM) addBot(0);
@@ -1229,6 +1236,7 @@ function hud() {
   chamber.forEach((c, i) => c.setAttribute('fill', i >= 6 - n ? '#ff6a2a' : '#1a0b12'));
   $('ammo').style.display = me.weapon === 'gun' ? '' : 'none';
   $('blade').hidden = me.weapon === 'gun';
+  $('blade').textContent = Loot.TYPES[Loot.skin(purse.knife).type];
   if (!me.alive) {
     $('hint').hidden = false;
     $('hint').textContent =
@@ -1241,13 +1249,13 @@ function hud() {
 }
 
 // ---- Souls, armory and loot boxes ------------------------------------------
-const purse = { souls: 0, owned: ['hell', 'claw'], gun: 'hell', knife: 'claw', gift: 1 }; // gift: one free box to start
+const purse = { souls: 0, owned: [...Loot.STARTERS], gun: 'hell', knife: 'claw', gift: 1 }; // gift: one free box to start
 try {
   const s = JSON.parse(localStorage.getItem('gravesix'));
   if (s) {
     purse.souls = Math.max(0, s.souls | 0);
     purse.gift = s.gift ? 1 : 0;
-    purse.owned = [...new Set(['hell', 'claw', ...(Array.isArray(s.owned) ? s.owned : [])])].filter(
+    purse.owned = [...new Set([...Loot.STARTERS, ...(Array.isArray(s.owned) ? s.owned : [])])].filter(
       Loot.skin,
     );
     for (const k of ['gun', 'knife'])
@@ -1297,10 +1305,11 @@ function wealth() {
       : `${Loot.PRICE - purse.souls} more souls to go. Finish a match to earn them.`;
 }
 function racks() {
-  for (const kind of ['gun', 'knife'])
-    $(kind + 'Rack').replaceChildren(
-      ...Loot.SKINS.filter(s => s.kind === kind).map(s => {
-        const b = document.createElement('button'),
+  for (const type of Object.keys(Loot.TYPES))
+    $(type + 'Rack').replaceChildren(
+      ...Loot.SKINS.filter(s => s.type === type).map(s => {
+        const kind = s.kind,
+          b = document.createElement('button'),
           n = document.createElement('b'),
           t = document.createElement('small'),
           have = purse.owned.includes(s.id);
@@ -1330,7 +1339,7 @@ function choose(id) {
   look = id;
   spun = 0;
   wake();
-  play(s.kind === 'gun' ? 'whoosh' : 'ring', 0.7);
+  play(s.kind === 'gun' ? 'whoosh' : s.type === 'moth' ? 'flourish' : 'ring', 0.7);
   if (purse.owned.includes(id) && purse[s.kind] !== id) {
     purse[s.kind] = id;
     bank();
@@ -1391,7 +1400,7 @@ function reveal() {
   prize.told = true;
   const s = prize.skin,
     [name, color] = TIER[prize.tier];
-  $('prizeTier').textContent = s ? `${name} ${s.kind === 'gun' ? 'revolver' : 'karambit'}` : 'Soul cache';
+  $('prizeTier').textContent = s ? `${name} ${Loot.TYPES[s.type].toLowerCase()}` : 'Soul cache';
   $('prizeTier').style.color = color;
   $('prizeName').textContent = s ? s.name : `${prize.souls} souls`;
   $('prizeAbout').textContent = s ? s.about : 'No skin this time. The souls are yours to spend.';
@@ -1427,6 +1436,7 @@ function stage(dt) {
   knifeHand.setEnabled(false);
   flash.setEnabled(false);
   gun.idle?.(clock);
+  knife.idle?.(clock);
   let show = !open || !!prize.skin,
     rise = 1,
     whirl = 0;
@@ -1494,8 +1504,8 @@ function stage(dt) {
     gun.drum.rotation.z = -clock * 0.5;
     gun.rounds.forEach(r => r.setEnabled(true));
   } else {
-    knife.root.position.set(0, 0.075, -0.04);
-    knife.root.rotation.x = spin;
+    knife.root.position.set(0, knife.fly ? 0 : 0.075, knife.fly ? 0 : -0.04);
+    knife.root.rotation.x = knife.fly ? knife.fly(calm || spun > 1.6 ? 'rest' : 'show', spun / 1.6) : spin;
   }
 }
 $('toArmory').onclick = () => {

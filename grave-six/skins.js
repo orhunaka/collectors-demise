@@ -1,6 +1,6 @@
 // The unlockable weapons. Every revolver keeps the same grip, cylinder pivot and muzzle line,
 // so the flip reload works on all of them, but the body around it is its own thing.
-import { Geo, revolver, karambit, oval } from './models.js?v=20261229181138';
+import { Geo, revolver, karambit, oval } from './models.js?v=20261229181949';
 const B = window.BABYLON,
   V = (x, y, z) => new B.Vector3(x, y, z),
   PI = Math.PI,
@@ -721,7 +721,492 @@ function unmade(scene, mats) {
   return c;
 }
 
+// ---- Butterfly knives ------------------------------------------------------
+// The blade turns on the first handle, and the second handle turns on the blade, like the real thing.
+// Origin at the pivots: blade up (+y), edge forward (+z), both handles down. One skin per element.
+const MOTH = {
+  moth: { glow: '#ff6a1f' },
+  'moth-ember': { glow: '#ff8a4c' },
+  'moth-tide': { glow: '#4cc3ff' },
+  'moth-grove': { glow: '#7be07b' },
+  'moth-storm': { glow: '#ffe45c' },
+  'moth-stone': { glow: '#ffc27a' },
+  'moth-void': { glow: '#c18bff' },
+};
+function moth(scene, mats, id) {
+  const G = MOTH[id].glow,
+    el = id.split('-')[1] || 'none',
+    P = 0.0085,
+    root = node('moth', scene),
+    safe = node('safe', scene, root, 0, 0, -P),
+    blade = node('bladeTurn', scene, root, 0, 0, -P),
+    bite = node('bite', scene, blade, 0, 0, P * 2),
+    bits = [];
+  const crystal = (g, w, h, d, col, y = 0, z = 0) =>
+    g.solid(
+      [
+        V(0, y + h / 2, z),
+        V(0, y - h / 2, z),
+        V(w, y, z),
+        V(-w, y, z),
+        V(0, y + h * 0.08, z + d),
+        V(0, y - h * 0.06, z - d),
+      ],
+      [
+        [0, 2, 4],
+        [0, 4, 3],
+        [0, 3, 5],
+        [0, 5, 2],
+        [1, 2, 4],
+        [1, 4, 3],
+        [1, 3, 5],
+        [1, 5, 2],
+      ],
+      col,
+      0.3,
+    );
+
+  // -- blade: stations of [height, back, edge, half thickness]
+  const m = new Geo(),
+    e = new Geo(),
+    cut = (st, back, face, rim, both) => {
+      const at = ([y, zb, ze, t]) => [
+        V(0, y, zb + P),
+        V(t, y, zb * 0.62 + ze * 0.38 + P),
+        V(0, y, ze + P),
+        V(-t, y, zb * 0.62 + ze * 0.38 + P),
+      ];
+      for (let i = 0; i + 1 < st.length; i++) {
+        const pts = [...at(st[i]), ...at(st[i + 1])];
+        m.solid(
+          pts,
+          [
+            [0, 1, 5, 4],
+            [3, 0, 4, 7],
+          ],
+          back,
+          0.1,
+        ).solid(
+          pts,
+          [
+            [1, 2, 6, 5],
+            [2, 3, 7, 6],
+            [0, 1, 2, 3],
+            [4, 5, 6, 7],
+          ],
+          face,
+          0.1,
+        );
+        for (const k of both ? [1, 2] : [2]) {
+          const a = st[i],
+            b = st[i + 1],
+            q = k === 2 ? 1 : -1;
+          e.tube(
+            [
+              [0, a[0], a[k] + P + q * 0.0004],
+              [0, b[0], b[k] + P + q * 0.0004],
+            ],
+            [0.0011, 0.0011],
+            4,
+            rim,
+          );
+        }
+      }
+    };
+  m.box(0, 0, P, 0.0085, 0.02, 0.026, '#565b6e');
+  if (el === 'none') {
+    cut(
+      [
+        [0.008, -0.011, 0.011, 0.0032],
+        [0.05, -0.0115, 0.0125, 0.0032],
+        [0.088, -0.0105, 0.0115, 0.0028],
+        [0.108, -0.004, 0.0085, 0.002],
+        [0.134, 0.0035, 0.004, 0.0004],
+      ],
+      '#3d3d4c',
+      '#9a9fb4',
+      G,
+    );
+    for (const y of [0.03, 0.046, 0.062]) e.box(0, y, P - 0.002, 0.0072, 0.008, 0.0022, G);
+  } else if (el === 'ember') {
+    // a flame, frozen mid-lick
+    const st = Array.from({ length: 14 }, (_, i) => {
+      const t = i / 13,
+        o = Math.sin(i * 1.15) * 0.0068 * (0.5 + t * 0.7),
+        w = 0.0125 * (1 - t ** 2.4) + 0.0003;
+      return [0.008 + t * 0.138, o - w, o + w, 0.0036 * (1 - t * 0.8)];
+    });
+    cut(st, '#3a0f0a', '#8c2413', '#ffb45e', true);
+    for (let i = 1; i < 11; i++) {
+      const a = st[i],
+        b = st[i + 1];
+      e.tube(
+        [
+          [0, a[0], (a[1] + a[2]) / 2 + P],
+          [0, b[0], (b[1] + b[2]) / 2 + P],
+        ],
+        [0.0044 * (1 - i / 14), 0.0044 * (1 - (i + 1) / 14)],
+        4,
+        i % 2 ? G : '#ff5a1c',
+      );
+    }
+  } else if (el === 'tide') {
+    // a breaking wave
+    const st = Array.from({ length: 12 }, (_, i) => {
+      const t = i / 11,
+        o = 0.012 * Math.sin(t * 2.6) - 0.04 * t ** 3,
+        w = 0.0135 * (1 - t ** 3) + 0.0003;
+      return [0.008 + t * 0.128, o - w, o + w, 0.0034 * (1 - t * 0.7)];
+    });
+    cut(st, '#0b3a6e', '#2f86c4', '#d9f6ff');
+    for (const i of [3, 5, 7, 9]) {
+      const [y, zb] = st[i],
+        k = 1 - i * 0.05;
+      m.tube(
+        [
+          [0, y - 0.004, zb + P + 0.003],
+          [0, y + 0.006, zb + P - 0.009 * k],
+          [0, y + 0.016, zb + P - 0.011 * k],
+          [0, y + 0.017, zb + P - 0.004 * k],
+        ],
+        [0.0036, 0.0032, 0.0022, 0.0004],
+        5,
+        '#8fdcff',
+      );
+    }
+    for (const [y, z] of [
+      [0.026, 0.002],
+      [0.044, 0.006],
+      [0.06, 0.008],
+    ])
+      e.prism(0, y, z + P, 0.0042, 0.0042, 0.0082, G, 8, 'x');
+  } else if (el === 'grove') {
+    // a leaf with a cutting rim
+    const st = Array.from({ length: 13 }, (_, i) => {
+      const t = i / 12,
+        w = 0.0205 * Math.sin(PI * (0.14 + t * 0.86)) * (i % 2 ? 1.1 : 0.94) + 0.0003;
+      return [0.008 + t * 0.128, -w, w, 0.0026 * (1 - t * 0.7)];
+    });
+    cut(st, '#2c6b34', '#43964a', '#d8ffcf', true);
+    e.tube(
+      [
+        [0, 0.012, P],
+        [0, 0.126, P],
+      ],
+      [0.0034, 0.0006],
+      4,
+      G,
+    );
+    for (let i = 1; i < 6; i++)
+      mirror(s =>
+        e.tube(
+          [
+            [0, 0.012 + i * 0.016, P],
+            [0, 0.026 + i * 0.016, P + s * (0.0135 - Math.abs(i - 2.5) * 0.0022)],
+          ],
+          [0.0028, 0.0006],
+          4,
+          G,
+        ),
+      );
+  } else if (el === 'storm') {
+    // a bolt
+    const st = [
+      [0.008, -0.01, 0.01, 0.0034],
+      [0.05, 0.002, 0.021, 0.0034],
+      [0.0505, -0.018, 0.011, 0.0034],
+      [0.092, -0.003, 0.0145, 0.003],
+      [0.0925, -0.0165, 0.005, 0.003],
+      [0.15, 0.0035, 0.004, 0.0004],
+    ];
+    cut(st, '#3a2f8c', '#6a5bd0', '#fff6c2', true);
+    e.tube(
+      [
+        [0, 0.01, P],
+        [0, 0.05, 0.011 + P],
+        [0, 0.0505, -0.004 + P],
+        [0, 0.092, 0.006 + P],
+        [0, 0.0925, -0.006 + P],
+        [0, 0.138, 0.0025 + P],
+      ],
+      [0.0046, 0.0044, 0.0044, 0.0038, 0.0038, 0.0008],
+      4,
+      G,
+    );
+  } else if (el === 'stone') {
+    // a knapped slab
+    cut(
+      [
+        [0.008, -0.014, 0.013, 0.0066],
+        [0.034, -0.0165, 0.0175, 0.0068],
+        [0.06, -0.0145, 0.0155, 0.0064],
+        [0.086, -0.0165, 0.019, 0.006],
+        [0.108, -0.0115, 0.0175, 0.0052],
+        [0.126, 0.004, 0.0135, 0.003],
+      ],
+      '#6e5642',
+      '#a98a68',
+      '#e9cfa6',
+    );
+    for (const [y, r] of [
+      [0.03, 0],
+      [0.054, 0.5],
+      [0.078, -0.4],
+    ]) {
+      e.box(0, y, P, 0.0142, 0.0115, 0.0024, G, r).box(
+        0,
+        y + 0.0035,
+        P + 0.0032,
+        0.0142,
+        0.0024,
+        0.0072,
+        G,
+        r,
+      );
+    }
+  } else {
+    // void: the blade is only its pieces
+    [
+      [0.026, 0.0085, 0.046, 0.0145, 0],
+      [0.06, 0.0075, 0.042, 0.0135, 0.004],
+      [0.092, 0.006, 0.038, 0.0115, -0.003],
+      [0.126, 0.0042, 0.046, 0.0085, 0.002],
+    ].forEach(([y, w, h, d, z], i) => {
+      const n = node('shard', scene, blade, 0, y, z + P);
+      crystal(new Geo(), w, h, d, ['#3a2460', '#4a2f78', '#2b1a49'][i % 3]).mesh(
+        'shardMesh',
+        scene,
+        mats.steel,
+        n,
+      );
+      shine(
+        new Geo()
+          .tube(
+            [
+              [0, -h * 0.42, d * 0.12],
+              [0, h * 0.02, d * 1.02],
+              [0, h * 0.45, d * 0.08],
+            ],
+            [0.0007, 0.0015, 0.0007],
+            4,
+            '#eedcff',
+          )
+          .mesh('glowEdge', scene, mats.flash, n),
+        G,
+        0.6,
+      );
+      bits.push({ n, y, z: z + P, s: i * 2.1 });
+    });
+    let p = [0, 0.004, P];
+    for (let i = 1; i <= 9; i++) {
+      const q = [Math.sin(i * 2.2) * 0.005, 0.004 + i * 0.0145, P + Math.cos(i * 1.7) * 0.006];
+      e.tube([p, q], 0.0015, 4, G);
+      p = q;
+    }
+    for (const [y, z] of [
+      [0.045, 0.026],
+      [0.082, -0.02],
+      [0.112, 0.021],
+    ]) {
+      const n = node('shard', scene, blade, 0.004, y, z + P);
+      crystal(new Geo(), 0.0025, 0.013, 0.0035, '#5a3a90').mesh('shardMesh', scene, mats.steel, n);
+      bits.push({ n, y, z: z + P, s: y * 90 });
+    }
+  }
+  m.mesh('moth', scene, mats.steel, blade);
+  shine(e.mesh('glowEdge', scene, mats.flash, blade), G, 0.55);
+
+  // -- handles: the same piece twice, mirrored, so `s` is the outer side
+  for (const [turn, s] of [
+    [safe, -1],
+    [bite, 1],
+  ]) {
+    const g = new Geo(),
+      k = new Geo(),
+      x = new Geo();
+    k.prism(0, 0, 0, 0.0052, 0.0052, 0.024, '#b9bfd2', 8, 'x');
+    if (el === 'none') {
+      g.box(0, -0.058, 0, 0.019, 0.108, 0.0125, '#ccbd9e', 0, 0, 0, 0.9, 0.9);
+      mirror(q => k.box(0, -0.058, q * 0.0066, 0.0185, 0.11, 0.0018, '#3d3d4c'));
+      for (const y of [-0.026, -0.056, -0.086]) x.prism(0, y, 0, 0.0028, 0.0028, 0.0228, G, 6, 'x');
+      g.spike([0, -0.108, s * 0.002], [0, -0.127, s * 0.009], 0.0055, '#33241f', 5);
+    } else if (el === 'ember') {
+      for (let i = 0; i < 5; i++)
+        g.box(
+          (i % 2 ? 1 : -1) * 0.0008,
+          -0.018 - i * 0.0215,
+          0,
+          0.0195 - i * 0.0006,
+          0.0185,
+          0.0138,
+          i % 2 ? '#2a1614' : '#1c0f10',
+          0,
+          0,
+          (i % 2 ? 1 : -1) * 0.07,
+        );
+      x.box(0, -0.06, 0, 0.0135, 0.104, 0.0085, '#ff5a1c');
+      g.spike([0, -0.108, 0], [0, -0.134, s * 0.01], 0.0075, '#1c0f10', 5);
+      x.spike([0, -0.108, s * 0.006], [0, -0.124, s * 0.013], 0.003, G);
+    } else if (el === 'tide') {
+      g.tube(
+        [
+          [0, -0.004, 0],
+          [0, -0.03, s * 0.0015],
+          [0, -0.07, s * 0.001],
+          [0, -0.108, s * 0.004],
+          [0, -0.122, s * 0.011],
+          [0, -0.115, s * 0.017],
+        ],
+        [0.0085, 0.0095, 0.0085, 0.0075, 0.0045, 0.0008],
+        7,
+        '#135a94',
+      );
+      for (const y of [-0.022, -0.044, -0.066, -0.088])
+        k.prism(0, y, 0.0005 * s, 0.0102, 0.0102, 0.004, '#8fdcff', 7);
+      for (const y of [-0.033, -0.055, -0.077])
+        mirror(q => x.prism(q * 0.0088, y, 0, 0.0034, 0.0026, 0.0035, '#e8fbff', 7, 'x'));
+      for (let i = 0; i < 3; i++)
+        g.spike([0, -0.028 - i * 0.026, s * 0.006], [0, -0.014 - i * 0.026, s * 0.0175], 0.0042, '#3aa0dc');
+    } else if (el === 'grove') {
+      for (const ph of [0, PI])
+        g.tube(
+          Array.from({ length: 13 }, (_, i) => [
+            Math.sin(ph + i * 0.95) * 0.0058,
+            -0.002 - i * 0.0092,
+            Math.cos(ph + i * 0.95) * 0.0042,
+          ]),
+          Array.from({ length: 13 }, (_, i) => 0.0062 - i * 0.00015),
+          5,
+          ph ? '#5c3f26' : '#745233',
+        );
+      for (let i = 0; i < 4; i++)
+        g.spike([0, -0.02 - i * 0.026, s * 0.007], [0, -0.012 - i * 0.026, s * 0.017], 0.0032, '#caa66a');
+      mirror(q =>
+        g.solid(
+          [
+            V(0, -0.106, 0),
+            V(q * 0.011, -0.122, s * 0.004),
+            V(q * 0.003, -0.14, s * 0.002),
+            V(q * 0.002, -0.12, s * 0.007),
+          ],
+          [
+            [0, 1, 3],
+            [1, 2, 3],
+            [0, 1, 2],
+            [0, 2, 3],
+          ],
+          '#43964a',
+        ),
+      );
+      x.prism(0, -0.066, s * 0.0085, 0.0034, 0.001, 0.005, G, 6, 'z');
+    } else if (el === 'storm') {
+      g.box(0, -0.057, 0, 0.0145, 0.106, 0.0105, '#241d57', 0, 0, 0, 1.15, 1.1);
+      for (let i = 0; i < 6; i++)
+        k.box(0, -0.018 - i * 0.0155, 0, 0.0195, 0.0052, 0.0142, '#8a86b8', 0, 0, 0.16);
+      for (let i = 0; i < 5; i++) x.box(0, -0.0258 - i * 0.0155, 0, 0.0168, 0.0032, 0.0122, G, 0, 0, 0.16);
+      g.spike([0, -0.106, 0.003], [0, -0.13, 0.007], 0.0042, '#8a86b8').spike(
+        [0, -0.106, -0.003],
+        [0, -0.124, -0.007],
+        0.0042,
+        '#8a86b8',
+      );
+      x.prism(0, -0.116, 0, 0.0026, 0.0026, 0.006, '#fff6c2', 6);
+    } else if (el === 'stone') {
+      [
+        [0.022, 0.0215, 0.0148],
+        [0.049, 0.0195, 0.0138],
+        [0.075, 0.0218, 0.0152],
+        [0.101, 0.0205, 0.0146],
+      ].forEach(([y, w, d], i) => {
+        g.box(
+          0,
+          -y,
+          0,
+          w,
+          0.0235,
+          d,
+          ['#8b6f55', '#725a45', '#99805f', '#6a5340'][i],
+          0,
+          (i % 2 ? 1 : -1) * 0.05,
+          (i % 2 ? 1 : -1) * 0.03,
+          0.94,
+          0.92,
+        );
+        mirror(q =>
+          x
+            .box(q * w * 0.5, -y, 0, 0.0016, 0.0105, 0.0018, G)
+            .box(q * w * 0.5, -y + (i % 2 ? 0.003 : -0.003), 0.0016, 0.0016, 0.0018, 0.005, G),
+        );
+      });
+      k.box(0, -0.06, 0, 0.011, 0.105, 0.008, '#3a2c20');
+    } else {
+      [0.02, 0.048, 0.076, 0.103].forEach((y, i) => {
+        const n = node('shard', scene, turn, 0, -y, 0);
+        crystal(new Geo(), 0.0098, 0.031, 0.0072, ['#241640', '#33205a', '#1b1030'][i % 3]).mesh(
+          'shardMesh',
+          scene,
+          mats.steel,
+          n,
+        );
+        bits.push({ n, y: -y, z: 0, s: i * 1.3 + s });
+      });
+      x.tube(
+        [
+          [0, -0.004, 0],
+          [0.002, -0.04, 0.001],
+          [-0.002, -0.08, -0.001],
+          [0, -0.118, 0],
+        ],
+        [0.0024, 0.003, 0.003, 0.0006],
+        5,
+        G,
+      );
+      mirror(q => x.prism(q * 0.0085, -0.048, 0, 0.0026, 0.0008, 0.003, '#eedcff', 6, 'x'));
+    }
+    if (s > 0 && el !== 'void') k.box(0, -0.111, -0.004, 0.0075, 0.0045, 0.016, '#b9bfd2'); // latch
+    g.mesh('mothGrip', scene, el === 'storm' ? mats.steel : mats.hand, turn);
+    k.mesh('mothMetal', scene, mats.steel, turn);
+    shine(x.mesh('glowEdge', scene, mats.flash, turn), G, 0.55);
+  }
+  const go = (t, a, b) => {
+    t = Math.max(0, Math.min(1, (t - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  return {
+    root,
+    idle: bits.length
+      ? t => {
+          for (const b of bits)
+            b.n.position.set(
+              Math.sin(t * 1.4 + b.s) * 0.0012,
+              b.y + Math.sin(t * 1.9 + b.s) * 0.0016,
+              b.z + Math.cos(t * 1.2 + b.s) * 0.0012,
+            );
+        }
+      : null,
+    // Opens on the draw, plays a full flourish on show, and rests open. Returns the turn of the whole knife.
+    fly(kind, t) {
+      let b = 0,
+        c = 0,
+        all = 0;
+      if (kind === 'draw') {
+        b = (1 - go(t, 0, 0.72)) * PI * 3;
+        c = (1 - go(t, 0.14, 1)) * PI * 3;
+      }
+      if (kind === 'show') {
+        b = PI * 2 * (go(t, 0, 0.36) - go(t, 0.5, 0.9));
+        c = PI * 2 * (go(t, 0.54, 1) - go(t, 0.06, 0.44));
+        all = PI * 2 * go(t, 0.38, 0.66);
+      }
+      blade.rotation.x = b;
+      bite.rotation.x = c;
+      return all;
+    },
+  };
+}
+
 const BUILD = {
+  ...Object.fromEntries(Object.keys(MOTH).map(id => [id, (s, m) => moth(s, m, id)])),
   hell: revolver,
   spine,
   drowned,

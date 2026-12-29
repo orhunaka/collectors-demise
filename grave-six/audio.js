@@ -95,6 +95,11 @@ function tone(v, len, type, f0, f1, pan = 0, at = 0) {
   o.start(t);
   o.stop(t + len);
 }
+// two steel handles meeting
+function clack(v, p, at, f) {
+  hiss(0.34 * v, 0.03, 'bandpass', f, f * 0.7, 4, p, at);
+  tone(0.05 * v, 0.07, 'triangle', f * 1.3, f * 1.2, p, at);
+}
 const S = {
   shot(v, p) {
     hiss(0.9 * v, 0.09, 'highpass', 900, 500, 0.5, p);
@@ -136,6 +141,19 @@ const S = {
   },
   swing(v, p) {
     hiss(0.36 * v, 0.15, 'bandpass', 900, 3400, 1.4, p);
+  },
+  flutter(v, p) {
+    for (const [t, f] of [
+      [0.02, 3100],
+      [0.13, 2500],
+      [0.24, 3500],
+      [0.36, 2100],
+    ])
+      clack(v, p, t, f);
+  },
+  flourish(v, p) {
+    for (const [i, t] of [0.05, 0.2, 0.42, 0.62, 0.84, 1.02, 1.25, 1.52].entries())
+      clack(v * (i === 7 ? 1.4 : 0.8), p, t, i === 7 ? 1900 : 2500 + (i % 3) * 500);
   },
   ring(v, p) {
     tone(0.09 * v, 0.4, 'sine', 3900, 3820, p);

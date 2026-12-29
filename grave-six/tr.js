@@ -45,7 +45,7 @@ const TR_DICT = {
   'Fan the hammer, or heavy stab': 'Horozu seri çek ya da ağır saplama',
   'Flip reload': 'Takla attırarak doldur',
   '{#}, {#}, Q, wheel': '{#}, {#}, Q, tekerlek',
-  'Revolver, karambit, swap': 'Altıpatlar, karambit, değiştir',
+  'Revolver, knife, swap': 'Altıpatlar, bıçak, değiştir',
   'Show off your weapon': 'Silahınla hava at',
   'Add enemy bot, add ally bot': 'Düşman bot ekle, dost bot ekle',
   'Tab, Esc': 'Tab, Esc',
@@ -73,7 +73,7 @@ const TR_DICT = {
   '{#} reaped': '{#} can alındı',
   '{#} skull shot': '{#} kafadan vuruş',
   '{#} skull shots': '{#} kafadan vuruş',
-  '{#} with the claw': '{#} pençeyle',
+  '{#} with the blade': '{#} bıçakla',
   'Your side won': 'Tarafın kazandı',
   'You stood to the end': 'Sonuna kadar dayandın',
   'Hard bots ×{#}': 'Zor botlar ×{#}',
@@ -107,6 +107,20 @@ const TR_DICT = {
   '{@}, not found yet': '{@}, henüz bulunmadı',
   '{@} revolver': '{@} altıpatlar',
   '{@} karambit': '{@} karambit',
+  '{@} butterfly knife': '{@} kelebek bıçak',
+  'Butterfly knife': 'Kelebek bıçak',
+  'Bone handles, plain steel. It opens before you finish the thought.':
+    'Kemik saplar, sade çelik. Sen düşünceni bitirmeden açılır.',
+  'A knapped slab between stacked blocks. Heavy, patient, runed.':
+    'Üst üste taşların arasında yontulmuş bir levha. Ağır, sabırlı, rünlü.',
+  'A leaf with a cutting rim, on two handles of living thorn.':
+    'Kenarı keskin bir yaprak, canlı dikenden iki sap üstünde.',
+  'A breaking wave, set with pearls.': 'İncilerle süslü, kırılan bir dalga.',
+  'One bolt, caught and folded in half.': 'Yakalanıp ikiye katlanmış tek bir yıldırım.',
+  'A flame that kept its shape. The handles are still cracking.':
+    'Şeklini koruyan bir alev. Sapları hâlâ çatlıyor.',
+  'No blade, no handles. Only the pieces, and what holds them.':
+    'Ne ağız var ne sap. Yalnızca parçalar ve onları tutan şey.',
   Rare: 'Nadir',
   Epic: 'Epik',
   Legendary: 'Efsanevi',

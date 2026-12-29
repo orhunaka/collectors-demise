@@ -15,8 +15,8 @@ const GAME_TABS = [
 Object.assign(TR_DICT, {
   'Grave Six': 'Grave Six',
   'Play Grave Six': 'Grave Six oyna',
-  'A first-person shooter in the yard of {@}. One revolver, one karambit, and bots on both sides.':
-    '{@} avlusunda birinci şahıs nişancı oyunu. Bir altıpatlar, bir karambit ve iki tarafta botlar.',
+  'A first-person shooter in the yard of {@}. One revolver, two kinds of knife, and bots on both sides.':
+    '{@} avlusunda birinci şahıs nişancı oyunu. Bir altıpatlar, iki tür bıçak ve iki tarafta botlar.',
   'Finished matches pay souls, which open loot boxes with new looks for your weapons. Souls and weapon skins are kept in this browser, apart from your coins and cards.':
     'Biten maçlar ruh kazandırır; ruhlar, silahların için yeni görünümler içeren ganimet kutularını açar. Ruhlar ve silah görünümleri bu tarayıcıda tutulur, altınlarından ve kartlarından ayrıdır.',
   'Grave Six needs a mouse and keyboard. Open it on a computer to play.':
@@ -30,7 +30,7 @@ Object.assign(TR_DICT, {
 const gsTouch = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
 function graveHTML() {
   return `<div class="panel gsix"><img src="grave-six/cover.jpg" width="1200" height="630" alt="">
-  <div><h3>Grave Six</h3><p>A first-person shooter in the yard of Requiem. One revolver, one karambit, and bots on both sides.</p>
+  <div><h3>Grave Six</h3><p>A first-person shooter in the yard of Requiem. One revolver, two kinds of knife, and bots on both sides.</p>
   <p class="mute">Finished matches pay souls, which open loot boxes with new looks for your weapons. Souls and weapon skins are kept in this browser, apart from your coins and cards.</p>
   ${gsTouch() ? '<p class="gsnote">Grave Six needs a mouse and keyboard. Open it on a computer to play.</p>' : '<a class="gsgo" href="grave-six/">Play Grave Six</a>'}</div></div>`;
 }

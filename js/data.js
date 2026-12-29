@@ -610,15 +610,17 @@ const UPDATES = [
   {
     v: '8.0.1',
     date: '2026-12-29',
-    title: 'Grave Six: on the move',
-    intro: 'New ways to move through the yard.',
+    title: 'Grave Six: moths and motion',
+    intro: 'A new knife, and new ways to move through the yard.',
     groups: [
       [
         'Grave Six',
         [
           'Walking is slower and quieter. Hold Shift to run.',
           'Ctrl or C crouches: a smaller target, a steadier aim, and low walls hide you. Press it while running to slide.',
-          'Bots run, crouch and slide too, and each one carries its own revolver and karambit look.',
+          'Bots run, crouch and slide too, and each one carries its own weapon looks.',
+          'New weapon: the butterfly knife, free for everyone in the Armory. Press F to show it off.',
+          'Loot boxes hold a butterfly knife look for every element: Ember, Tide, Grove, Storm, Stone and Void.',
         ],
       ],
     ],

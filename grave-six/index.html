@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Grave Six | Collector's Demise</title>
-<meta name="description" content="A low-poly first-person shooter in the world of Collector's Demise. One revolver, one karambit and a chapel yard full of the dead.">
+<meta name="description" content="A low-poly first-person shooter in the world of Collector's Demise. One revolver, two kinds of knife and a chapel yard full of the dead.">
 <link rel="canonical" href="https://collectorsdemise.com/grave-six/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Collector's Demise">
@@ -14,7 +14,7 @@
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<meta name="claude:search" content="Grave Six is a dark low-poly first-person shooter prototype set in a ruined chapel yard under a huge moon. Horned skeletal reapers fight with one revolver and a karambit, bots join either team with a button, and team deathmatch runs to 20 kills. Reloading tosses the gun into a double backflip. Finished matches pay souls that open loot boxes with weapon skins. Browser FPS, demonic arena shooter, souls-like gothic look, mouse and keyboard.">
+<meta name="claude:search" content="Grave Six is a dark low-poly first-person shooter prototype set in a ruined chapel yard under a huge moon. Horned skeletal reapers fight with one revolver and a karambit or butterfly knife, bots join either team with a button, and team deathmatch runs to 20 kills. Reloading tosses the gun into a double backflip. Finished matches pay souls that open loot boxes with weapon skins. Browser FPS, demonic arena shooter, souls-like gothic look, mouse and keyboard.">
 <style>
 :root{color-scheme:dark;--ink:#e9dcc3;--dim:#b3a090;--night:#140910;--ember:#ff6a2a;--blood:#b3201a;--soul:#9be8b6}
 *{box-sizing:border-box;min-width:0}
@@ -73,7 +73,7 @@ h2{margin:0;font-size:22px;line-height:1.1;font-weight:600}
   </section>
   <dl class="keys">
     <dt>W A S D, Space</dt><dd>Move, jump</dd><dt>Shift</dt><dd>Run</dd><dt>Ctrl or C</dt><dd>Crouch, or slide while running</dd><dt>Left click</dt><dd>Shoot or slash</dd><dt>Right click</dt><dd>Fan the hammer, or heavy stab</dd>
-    <dt>R</dt><dd>Flip reload</dd><dt>1, 2, Q, wheel</dt><dd>Revolver, karambit, swap</dd><dt>F</dt><dd>Show off your weapon</dd><dt>B, N</dt><dd>Add enemy bot, add ally bot</dd><dt>Tab, Esc</dt><dd>Scores, pause</dd>
+    <dt>R</dt><dd>Flip reload</dd><dt>1, 2, Q, wheel</dt><dd>Revolver, knife, swap</dd><dt>F</dt><dd>Show off your weapon</dd><dt>B, N</dt><dd>Add enemy bot, add ally bot</dd><dt>Tab, Esc</dt><dd>Scores, pause</dd>
   </dl>
   <button id="restart">Restart match</button>
   <a id="home" href="../">Back to Collector's Demise</a>
@@ -95,8 +95,9 @@ h2{margin:0;font-size:22px;line-height:1.1;font-weight:600}
   <h1>Armory</h1>
   <button id="openBox">Open a loot box</button><p id="short"></p>
   <p id="odds">In each box: rare skin 42%, epic 22%, legendary 8%, soul cache 28%. Skins never repeat, and a tier you have finished gives 60 to 180 souls instead. Skins only change looks.</p>
-  <div><h2>Revolver</h2><div class="rack" id="gunRack"></div></div>
-  <div><h2>Karambit</h2><div class="rack" id="knifeRack"></div></div>
+  <div><h2>Revolver</h2><div class="rack" id="revolverRack"></div></div>
+  <div><h2>Butterfly knife</h2><div class="rack" id="mothRack"></div></div>
+  <div><h2>Karambit</h2><div class="rack" id="karambitRack"></div></div>
   <p id="about" role="status"></p>
 </section>
 <section id="prize" aria-label="Loot box" hidden><div id="prizeTier" role="status"></div><h1 id="prizeName"></h1><p id="prizeAbout"></p><div class="row"><button id="use">Use it</button><button id="again">Open another</button><button id="back2">Back to the armory</button></div></section>
@@ -131,7 +132,7 @@ h2{margin:0;font-size:22px;line-height:1.1;font-weight:600}
   <div id="hint" role="status" hidden></div>
   <div id="board" hidden><table><thead><tr><th>Fighter</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="rows"></tbody></table></div>
 </div>
-<script src="tr.js?v=20261229181138"></script><script src="../js/i18n.js?v=20261229181138"></script>
+<script src="tr.js?v=20261229181949"></script><script src="../js/i18n.js?v=20261229181949"></script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs@9.29.0/babylon.js"></script>
-<script type="module" src="main.js?v=20261229181138"></script>
+<script type="module" src="main.js?v=20261229181949"></script>
 </body></html>
