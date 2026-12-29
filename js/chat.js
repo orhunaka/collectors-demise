@@ -142,16 +142,27 @@ function sysMsgHTML(m) {
   return `<div class="msg sys"><div class="mhead"><b><span class="sysic">✦</span>Collector's Demise</b><span class="mute">${chatTime(m.at)}</span>${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${txt}</div>${links}</div>`;
 }
 
+// messages slide in when they first appear: the last few when a room opens, then each new one as it arrives
+const chatSeen = {};
 function chatLogHTML() {
   const list = CHAT.msgs[chatKey()];
   if (!list) return '<div class="chatempty mute">Loading messages…</div>';
   if (!list.length)
     return `<div class="chatempty mute">${CHAT.room ? 'No messages yet. Say hello!' : 'No messages yet. Be the first to say something!'}</div>`;
+  const key = chatKey(),
+    first = !chatSeen[key],
+    seen = (chatSeen[key] = chatSeen[key] || new Set());
+  let k = 0;
+  const fresh = (m, i) => {
+    const isNew = first ? i >= list.length - 6 : !seen.has(m.id);
+    seen.add(m.id);
+    return isNew ? ` mnew" style="--k:${k++}` : '';
+  };
   return list
-    .map(m =>
+    .map((m, i) =>
       m.sys
         ? sysMsgHTML(m)
-        : `<div class="msg ${m.me ? 'mine' : ''} ${m.hidden ? 'hiddenmsg' : ''}"><div class="mhead"><b>${esc(clean(m.name))}</b>${m.gm ? ' <span class="gmtag" title="Game Master">GM</span>' : ''}${m.asc ? ` <span class="ascmk">✦${m.asc}</span>` : ''}<span class="mute">${chatTime(m.at)}${m.hidden ? ' · hidden by reports' : ''}</span>${m.me ? '' : `<button class="mdel" data-a="chatmenu" data-v="${m.id}" title="Report or block" aria-label="Report or block">⋯</button>`}${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${esc(clean(m.body))}</div></div>`,
+        : `<div class="msg ${m.me ? 'mine' : ''} ${m.hidden ? 'hiddenmsg' : ''}${fresh(m, i)}"><div class="mhead"><b>${esc(clean(m.name))}</b>${m.gm ? ' <span class="gmtag" title="Game Master">GM</span>' : ''}${m.asc ? ` <span class="ascmk">✦${m.asc}</span>` : ''}<span class="mute">${chatTime(m.at)}${m.hidden ? ' · hidden by reports' : ''}</span>${m.me ? '' : `<button class="mdel" data-a="chatmenu" data-v="${m.id}" title="Report or block" aria-label="Report or block">⋯</button>`}${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${esc(clean(m.body))}</div></div>`,
     )
     .join('');
 }

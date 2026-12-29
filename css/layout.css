@@ -997,3 +997,101 @@ input[type='range']:focus-visible {
   outline: 3px solid var(--acc);
   outline-offset: 4px;
 }
+
+/* ---------- v7: a little more life on the quieter pages ----------
+   Pieces rise in one after another when a page opens (--k is set by render), plus a few gentle loops. */
+@keyframes popin {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+}
+@keyframes slidein {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+.listin .crform > *,
+.anim .dglist > *,
+.anim .hsteps > *,
+.anim .hchips > *,
+.anim .perks > *,
+.anim .crform > * {
+  animation: popin 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(0.18s + var(--k, 0) * 35ms);
+}
+.anim .hlist > *,
+.anim .sgrid > *,
+.anim .ascpg > * {
+  animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(0.12s + var(--k, 0) * 50ms);
+}
+.listin .wbhow > *,
+.anim .wbhow > * {
+  animation: slidein 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(0.3s + var(--k, 0) * 60ms);
+}
+/* data that arrives after the page opens: the World Boss and Creator's Dashboard panels rise in */
+.listin .wbwait,
+.listin .crhow,
+.listin .crnew {
+  animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.listin .crnew {
+  animation-delay: 0.08s;
+}
+/* How to Play: a topic's text slides open */
+.hsec[open] > ul {
+  animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* Delve: the empty hero slot breathes until you pick one */
+@keyframes slotbreathe {
+  50% {
+    border-color: #c18bff88;
+    box-shadow: inset 0 0 26px #c18bff1c;
+  }
+}
+.dvhero.empty {
+  animation: slotbreathe 2.6s ease-in-out infinite;
+}
+/* World Boss: the countdown glows */
+@keyframes clockglow {
+  50% {
+    text-shadow:
+      0 0 24px #ffcf4a88,
+      0 0 2px #ffcf4a;
+  }
+}
+.wbclockbig b {
+  animation: clockglow 2.4s ease-in-out infinite;
+}
+/* Creator's Dashboard: the card preview floats */
+@keyframes cardfloat {
+  50% {
+    transform: translateY(-6px) rotate(-0.6deg);
+  }
+}
+.crprev .card {
+  animation: cardfloat 4s ease-in-out infinite;
+}
+/* Friends: the empty-state icon floats */
+.panel.lock > svg {
+  animation: cardfloat 3.6s ease-in-out infinite;
+}
+/* Chat: new messages slide in */
+.msg.mnew {
+  animation: rise 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--k, 0) * 45ms);
+}
+.chatempty {
+  animation: rise 0.5s 0.15s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dvhero.empty,
+  .wbclockbig b,
+  .crprev .card,
+  .panel.lock > svg {
+    animation: none;
+  }
+}

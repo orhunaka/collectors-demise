@@ -689,6 +689,11 @@ function render(anim) {
     clearTimeout(render.t);
     render.t = setTimeout(() => v.classList.remove('anim', 'listin'), 1600);
   }
+  // pages that open with their pieces one after another: each piece gets its place in the line (--k)
+  if (anim)
+    $$(
+      '#view .dglist > *, #view .hsteps > *, #view .hchips > *, #view .hlist > *, #view .sgrid > *, #view .wbhow > *, #view .perks > *, #view .crform > *, #view .ascpg > *',
+    ).forEach(el => el.style.setProperty('--k', Math.min([...el.parentNode.children].indexOf(el), 16)));
   if (view === 'friends') fitBadges();
   if (view === 'col' && anim === true) {
     const c = $('.cu');

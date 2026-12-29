@@ -128,7 +128,8 @@ function wbApply(v, mine) {
   if (key !== WB.key || !$('.wbwrap')) {
     WB.key = key;
     // your own killing blow: let its strike play on the stage first (wbStrike renders after the final-blow screen)
-    if (!WB.anim && !(mine && WB.final)) render();
+    // the first data after opening the page slides its pieces in
+    if (!WB.anim && !(mine && WB.final)) render(p ? false : 'data');
   } else wbPaint();
 }
 
