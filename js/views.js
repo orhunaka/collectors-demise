@@ -194,7 +194,7 @@ const setTabs = (cur, act, mobile) => {
         : '';
   };
   const label = si =>
-    `${unlocked(si) ? '' : '🔒 '}${act === 'cset' && setMastered(si) ? '✦ ' : ''}${SETS[si].n} · ${binderN(si).join('/')}${pkB(si)}`;
+    `${unlocked(si) ? '' : '🔒 '}${unlocked(si) && setMastered(si) ? '✦ ' : ''}${SETS[si].n} · ${binderN(si).join('/')}${pkB(si)}`;
   // the Binder also has the Creators Binder: every creator card you own
   const cr = act === 'cset' && ONLINE(),
     crN = CR.data ? CR.data.owned.length : null,
@@ -212,6 +212,10 @@ const setTabs = (cur, act, mobile) => {
 };
 const lockHTML = si =>
   `<div class="panel lock"><svg viewBox="0 0 24 24" fill="none" stroke="#c18bff" stroke-width="1.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><h3>${SETS[si].n} is sealed</h3><p class="mute" style="max-width:32em;margin:0 auto 14px">Discover ${UNLOCK_AT} ${SETS[si - 1].n} cards to unlock it. You have ${uniqIn(si - 1)}. Its packs cost ${SETS[si].mult}× more, and its cards sell for ${SETS[si].mult}× more and count for more score.</p><div class="bar" style="max-width:360px;margin:auto"><i style="width:${Math.min(100, (uniqIn(si - 1) / UNLOCK_AT) * 100)}%"></i></div></div>`;
+
+// A mastered set's packs are retired: nothing in them is still missing
+const masteredHTML = si =>
+  `<div class="panel lock mastp"><div class="mastic">✦</div><h3>${SETS[si].n} is mastered</h3><p class="mute" style="max-width:34em;margin:0 auto">Every card, Holo and Alt Art of ${SETS[si].n} is at Pristine 100, so its packs have nothing left to find. Free packs and rewards now come from the sets you are still collecting, and unopened ${SETS[si].n} packs become ${SETS[Math.max(...liveSets())].n} packs.</p></div>`;
 
 // The Creators Binder: creator cards you won or found in a Creator's Pack. No limit, no set to complete.
 function vCreatorsBinder() {
@@ -324,7 +328,7 @@ function vCol() {
 
 // The free packs: three timers side by side (one per pack), each holding one pack until it's claimed
 function freeHTML() {
-  const sets = SETS.filter((_, si) => unlocked(si)).map(st => st.n),
+  const sets = liveSets().map(si => SETS[si].n),
     from = sets.length > 1 ? `${sets.slice(0, -1).join(', ')} and ${sets[sets.length - 1]}` : sets[0];
   return `<div class="frhead"><h3>Free packs</h3><span class="mute">They open right away, with cards from ${sets.length > 1 ? 'all your unlocked sets' : 'your unlocked set'}: ${from}.</span></div><div class="frg">${FREE.map(
     f => {
@@ -402,7 +406,9 @@ function vPacks() {
   ${
     !unlocked(si)
       ? lockHTML(si)
-      : `<div class="packs">${TIERS.map(t => packPanel(PK(si, t))).join('')}</div>${varPacksHTML(si)}`
+      : !liveSets().includes(si)
+        ? masteredHTML(si)
+        : `<div class="packs">${TIERS.map(t => packPanel(PK(si, t))).join('')}</div>${varPacksHTML(si)}`
   }`;
 }
 

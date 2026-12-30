@@ -1471,13 +1471,9 @@ const dvOpenMsg = r =>
         : r.kind === 'might'
           ? '✨ Shrine of Might: +6 power until you leave this floor.'
           : '✨ Shrine of Focus: your skill is ready now.';
-// the Elite pack of your newest unlocked set
+// the Elite pack of your newest set that isn't mastered
 const DV_PACKS = ['elite', 'ecl_elite', 'req_elite', 'zen_elite', 'aby_elite'];
-const dvPackKey = () => {
-  let s = 0;
-  for (let i = 0; i < DV_PACKS.length && i < SETS.length; i++) if (unlocked(i)) s = i;
-  return DV_PACKS[s];
-};
+const dvPackKey = () => DV_PACKS[Math.min(DV_PACKS.length - 1, Math.max(...liveSets()))];
 // a run ends when you leave by the stairs (every pack) or fall (half of them). Coins found stay in the Delve.
 function dvEnd(left) {
   const pk = left ? DV.lpk || 0 : Math.floor((DV.lpk || 0) / 2),

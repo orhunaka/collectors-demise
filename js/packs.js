@@ -205,7 +205,7 @@ async function openCreatorPack() {
 // Offline: the same rules as the server
 function openFreeLocal(t) {
   const P = FREEP['free_' + t],
-    sets = SETS.map((_, si) => si).filter(unlocked),
+    sets = liveSets(), // mastered sets are skipped
     pulls = [];
   for (let i = 0; i < P.k; i++) {
     let r = pickR(luckOdds(P.odds));

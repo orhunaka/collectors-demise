@@ -1,6 +1,6 @@
 // The four graphics levels. Everything above Medium is made here and thrown away again when it isn't used,
 // so Low and Medium pay nothing for it. The level can change at any time, even in the middle of a match.
-import { Geo, MOON } from './models.js?v=20261230070431';
+import { Geo, MOON } from './models.js?v=20261230084706';
 const B = window.BABYLON,
   V = (x, y, z) => new B.Vector3(x, y, z);
 

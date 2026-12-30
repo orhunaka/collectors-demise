@@ -3970,3 +3970,17 @@ button.danger {
     animation: none;
   }
 }
+
+/* Pack Shop: a mastered set's packs are retired */
+.panel.mastp {
+  border-color: #ffcf4a66;
+  background: radial-gradient(500px 200px at 50% 0%, #ffcf4a22, transparent 70%), var(--pan);
+}
+.mastic {
+  font:
+    900 46px/1 Cinzel,
+    serif;
+  color: #ffcf4a;
+  text-shadow: 0 0 24px #ffcf4a88;
+  margin-bottom: 6px;
+}

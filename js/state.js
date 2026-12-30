@@ -21,7 +21,9 @@ const unlocked = si => si === 0 || uniqIn(si - 1) >= UNLOCK_AT;
 const normIn = si => setCards(si).filter(c => copies(c.id).some(x => !x.v)).length;
 // v8.0: a set's Holo and Alt Art packs open together with the set
 const varPackOk = si => unlocked(si);
-const packOk = k => unlocked(PACKS[k].set) && (!PACKS[k].var || varPackOk(PACKS[k].set));
+// a mastered set's packs are retired: only sets still being collected sell packs (the server does the same)
+const packOk = k =>
+  unlocked(PACKS[k].set) && (!PACKS[k].var || varPackOk(PACKS[k].set)) && liveSets().includes(PACKS[k].set);
 const sorted = id => [...copies(id)].sort((a, b) => b.g - a.g);
 // The copy to show off: an Alt Art first, then a Holo, then the best grade
 const showCopy = id => [...copies(id)].sort((a, b) => (b.v || 0) - (a.v || 0) || b.g - a.g)[0];
@@ -55,6 +57,28 @@ const setMastered = si => {
     p100 = (c, v) => copies(c.id).some(x => (x.v || 0) === v && x.g >= 100);
   return cs.length > 0 && cs.every(c => p100(c, 0) && (c.ri < 3 || (p100(c, 1) && p100(c, 2))));
 };
+// The sets packs and rewards still come from: unlocked and not mastered (every unlocked set once all are mastered)
+const liveSets = () => {
+  const u = SETS.map((_, si) => si).filter(unlocked),
+    l = u.filter(si => !setMastered(si));
+  return l.length ? l : u;
+};
+// Offline: unopened packs of a mastered set become the same packs of the newest set still being collected
+function retirePacks() {
+  const live = liveSets(),
+    to = Math.max(...live);
+  SETS.forEach((_, si) => {
+    if (live.includes(si) || !unlocked(si)) return;
+    TIERS.forEach(t => {
+      const a = PK(si, t),
+        b = PK(to, t);
+      if ((S.packs[a] || 0) > 0) {
+        S.packs[b] = (S.packs[b] || 0) + S.packs[a];
+        S.packs[a] = 0;
+      }
+    });
+  });
+}
 // Binder slots filled / total: regular versions, plus Holo and Alt Art when they are on
 const binderN = si => {
   const cs = setCards(si);
@@ -288,6 +312,7 @@ const key = n => 'aeth:' + n.toLowerCase();
 function save() {
   if (CLOUD.user) return;
   awardLocal();
+  retirePacks();
   try {
     localStorage.setItem(key(S.name), JSON.stringify(S));
     localStorage.setItem('aeth:last', S.name);

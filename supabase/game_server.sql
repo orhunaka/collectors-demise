@@ -218,6 +218,27 @@ create or replace function game.uniq_in(u uuid, s int) returns int language sql 
 create or replace function game.unlocked(u uuid, s int) returns boolean language sql stable set search_path = '' as $$
   select s = 0 or game.uniq_in(u, s - 1) >= 15 $$;
 
+-- A set is mastered while the player holds every card of it at Pristine 100, and every Epic, Legendary and Mythic
+-- also as a Pristine 100 Holo and Alt Art. Its packs then have nothing left to give, so they are retired for that
+-- player (selling or trading a copy away brings them back).
+create or replace function game.mastered(u uuid, s int) returns boolean language sql stable set search_path = '' as $$
+  select not exists (
+    select 1 from game.cards g cross join generate_series(0, 2) t(vn)
+     where g.set_idx = s and (t.vn = 0 or g.rarity >= 3)
+       and not exists (select 1 from game.copies c where c.user_id = u and c.card_id = g.id
+                        and coalesce(c.v, 0) = t.vn and c.grade = 100)) $$;
+
+-- the sets packs and rewards still come from: unlocked and not mastered (every unlocked set once all are mastered)
+create or replace function game.live_sets(u uuid) returns int[] language sql stable set search_path = '' as $$
+  select coalesce(
+    nullif(array(select x from generate_series(0, game.set_count() - 1) x
+                  where game.unlocked(u, x) and not game.mastered(u, x) order by x), '{}'),
+    array(select x from generate_series(0, game.set_count() - 1) x where game.unlocked(u, x) order by x)) $$;
+
+-- the Elite pack of the newest set a player still collects: what the Delve, World Boss and weekly challenge pay
+create or replace function game.reward_pack(u uuid) returns text language sql stable set search_path = '' as $$
+  select coalesce(nullif(game.set_pre((select max(x) from unnest(game.live_sets(u)) x)), '') || '_', '') || 'elite' $$;
+
 -- v6.1 A set's Holo and Alt Art packs open once the player owns a normal copy of every one of its cards
 -- (they no longer need an Ascension level; Holo and Alt Art from normal packs still do).
 -- v8.0: a set's Holo and Alt Art packs open together with the set
@@ -229,6 +250,9 @@ end $$;
 create or replace function game.pack_check(u uuid, pk game.packs) returns void language plpgsql stable set search_path = '' as $$
 begin
   if not game.unlocked(u, pk.set_idx) then raise exception 'That set is still locked.'; end if;
+  if not pk.set_idx = any(game.live_sets(u)) then
+    raise exception 'You have mastered %: its packs have nothing left to find.', game.set_name(pk.set_idx);
+  end if;
   if pk.var is not null and not game.var_pack_ok(u, pk.set_idx) then
     raise exception 'Collect every normal % card to open these packs.', game.set_name(pk.set_idx);
   end if;
@@ -484,7 +508,7 @@ create or replace function game.luck_odds(odds float8[], l int) returns float8[]
 
 create or replace function game.award_badges(u uuid) returns void language plpgsql set search_path = '' as $$
 declare pl game.players; v_new jsonb := '{}'; v_now jsonb := to_jsonb((extract(epoch from now()) * 1000)::bigint);
-        k text; s int; vv int;
+        k text; s int; vv int; v_live int[]; v_to int;
 begin
   select * into pl from game.players where user_id = u;
   if not found then return; end if;
@@ -542,6 +566,21 @@ begin
     v_new := v_new || jsonb_build_object(k, v_now);
   end loop;
   if v_new <> '{}' then update game.players set badges = badges || v_new where user_id = u; end if;
+  -- unopened packs of a mastered set become the same packs of the newest set still being collected
+  v_live := game.live_sets(u);
+  v_to := (select max(x) from unnest(v_live) x);
+  for s in 0 .. game.set_count() - 1 loop
+    continue when s = any(v_live) or not game.unlocked(u, s);
+    foreach k in array array['basic', 'premium', 'elite'] loop
+      vv := coalesce((pl.packs ->> (coalesce(nullif(game.set_pre(s), '') || '_', '') || k))::int, 0);
+      continue when vv < 1;
+      update game.players
+         set packs = packs || jsonb_build_object(coalesce(nullif(game.set_pre(s), '') || '_', '') || k, 0,
+                       coalesce(nullif(game.set_pre(v_to), '') || '_', '') || k,
+                       coalesce((packs ->> (coalesce(nullif(game.set_pre(v_to), '') || '_', '') || k))::int, 0) + vv)
+       where user_id = u;
+    end loop;
+  end loop;
 end $$;
 
 -- Badges are checked whenever stats change, cards arrive, or a friendship starts,
@@ -968,7 +1007,7 @@ begin
   v_at := case p_tier when 'basic' then pl.free_at when 'premium' then pl.free2_at else pl.free3_at end;
   if now() < v_at then raise exception 'Your free pack is not ready yet.'; end if;
   select * into pk from game.packs where key = p_tier;  -- the Genesis pack of this type: its odds, size and grades
-  v_sets := array(select x from generate_series(0, game.set_count() - 1) x where game.unlocked(u, x) order by x);
+  v_sets := game.live_sets(u);  -- mastered sets are skipped
   update game.players set
     free_at  = case when p_tier = 'basic'   then now() + interval '10 minutes' else free_at end,
     free2_at = case when p_tier = 'premium' then now() + interval '2 hours'    else free2_at end,
@@ -1593,7 +1632,7 @@ begin
   end if;
   -- the Elite pack's odds (every card Rare or better), for one card
   select * into pk from game.packs where key = 'elite';
-  v_sets := array(select x from generate_series(0, game.set_count() - 1) x where game.unlocked(u, x) order by x);
+  v_sets := game.live_sets(u);  -- mastered sets are skipped
   r := greatest(2, game.pick_rarity(game.luck_odds(pk.odds, game.perk(u, 'luck'))));
   s := v_sets[1 + floor(random() * array_length(v_sets, 1))::int];
   select c.id, c.element into v_card, v_el from game.cards c
@@ -1838,7 +1877,7 @@ begin
   insert into game.week_paid (week) values (w);
   for k in select * from game.week_kills where week = w and n > 0 order by n desc, at limit 3 loop
     i := i + 1;
-    v_key := (array['elite', 'ecl_elite', 'req_elite', 'zen_elite', 'aby_elite'])[1 + (select max(x) from generate_series(0, game.set_count() - 1) x where game.unlocked(k.user_id, x))];
+    v_key := game.reward_pack(k.user_id);
     update game.players set coins = coins + (array[5000, 3000, 1500])[i],
            packs = jsonb_set(packs, array[v_key], to_jsonb(coalesce((packs ->> v_key)::int, 0) + (array[3, 2, 1])[i]))
      where user_id = k.user_id;
@@ -2218,10 +2257,9 @@ create or replace function game.dv_save(d game.delve) returns void language sql 
     turn = d.turn, sk = d.sk, bulwark = d.bulwark, b = d.b, boons = d.boons, mk = d.mk, offer = d.offer, shop = d.shop,
     might = d.might, loot = d.loot, lpk = d.lpk, kills = d.kills, bosses = d.bosses, stood = d.stood, risen = d.risen
   where user_id = d.user_id $$;
--- the best pack a player can get: the Elite pack of their newest unlocked set
+-- the best pack a player can get: the Elite pack of their newest set that isn't mastered
 create or replace function game.dv_pack(u uuid) returns text language sql stable set search_path = '' as $$
-  select (array['elite', 'ecl_elite', 'req_elite', 'zen_elite', 'aby_elite'])[1 + (select max(x) from generate_series(0, game.set_count() - 1) x
-           where game.unlocked(u, x))] $$;
+  select game.reward_pack(u) $$;
 -- the end of a run: leaving on the stairs keeps every pack, falling keeps half. Coins found stay in the Delve.
 create or replace function game.dv_end(u uuid, d game.delve, p_left boolean) returns jsonb language plpgsql set search_path = '' as $$
 declare v_pk int := case when p_left then d.lpk else d.lpk / 2 end; v_key text := game.dv_pack(u); v_over jsonb;
@@ -3213,8 +3251,8 @@ begin
   update game.wb set rewarded = true where id = p_id;
   for p in select * from game.wb_players where wb_id = p_id and dmg > 0 loop
     r := game.wb_reward(p_id, p.user_id);
-    -- packs are Elite packs of the newest set the player has unlocked
-    v_key := (array['elite', 'ecl_elite', 'req_elite', 'zen_elite', 'aby_elite'])[1 + (select max(s) from generate_series(0, game.set_count() - 1) s where game.unlocked(p.user_id, s))];
+    -- packs are Elite packs of the newest set the player still collects
+    v_key := game.reward_pack(p.user_id);
     update game.players set coins = coins + (r ->> 'coins')::int,
            packs = jsonb_set(packs, array[v_key], to_jsonb(coalesce((packs ->> v_key)::int, 0) + (r ->> 'packs')::int)),
            badges = badges || case when b.status = 'won' and not badges ? 'wb0' then jsonb_build_object('wb0', v_now) else '{}' end

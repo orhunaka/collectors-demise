@@ -2121,4 +2121,7 @@ const TR_DICT = {"Collector's Demise":"Collector's Demise",
 "Four boards: collection score, Ascension, cards found and Delve depth. Each shows the top {#} and where you stand.":"Dört tablo: koleksiyon puanı, Yükseliş, bulunan kartlar ve Dehliz derinliği. Her biri ilk {#} kişiyi ve senin yerini gösterir.",
 "Ascending now raises your score bonus to <b>+{#}%</b>.":"Şimdi yükselirsen puan bonusun <b>+%{#}</b> olur.",
 "Festive theme":"Bayram teması",
-"Snow, lights and gift-wrapped packs until {#} January":"Kar, ışıklar ve hediye paketli kutular {#} Ocak'a kadar"};
+"Snow, lights and gift-wrapped packs until {#} January":"Kar, ışıklar ve hediye paketli kutular {#} Ocak'a kadar",
+"{@} is mastered":"{@} setinde ustalaştın",
+"Every card, Holo and Alt Art of {@} is at Pristine {#}, so its packs have nothing left to find. Free packs and rewards now come from the sets you are still collecting, and unopened {@} packs become {@} packs.":"{@} setinin her kartı, Holo ve Alt Art'ı Pristine {#}; paketlerinde bulunacak bir şey kalmadı. Ücretsiz paketler ve ödüller artık toplamaya devam ettiğin setlerden gelir, açılmamış {@} paketleri de {@} paketlerine dönüşür.",
+"You have mastered {@}: its packs have nothing left to find.":"{@} setinde ustalaştın: paketlerinde bulunacak bir şey kalmadı."};
