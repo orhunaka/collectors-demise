@@ -889,7 +889,7 @@ alter table game.players add column if not exists bio text not null default '';
 alter table game.players add column if not exists cos_own text[] not null default '{}';
 -- What the game may see of a round: the options and what the card looks like, never which one it is
 
--- How many weekly winning designs this player doesn't own yet
+-- How many winning designs this player doesn't own yet
 -- (plpgsql, so it can come before the Creator's Dashboard tables are made)
 create or replace function game.cr_left(u uuid) returns int language plpgsql stable set search_path = '' as $$
 begin
@@ -1526,9 +1526,9 @@ end $$;
 
 -- ---------- Creator's Dashboard (v3.0) ----------
 -- Players design their own card: an image (stored in the "creations" storage bucket) and a name.
--- The week runs Monday to Sunday, Turkey time. Monday to Saturday: one design per player and thumbs up
--- (one per design per player, never your own). Sunday: no submissions or voting; the design with the most
--- thumbs up wins (ties go to the earlier design), its creator gets the Weekly Creator badge. A design reported by 3 players is hidden
+-- The contest runs for a calendar month, Turkey time (it was weekly until v8.0). Until the month's last day: one
+-- design per player and thumbs up (one per design per player, never your own). The last day: no submissions or
+-- voting; the design with the most thumbs up wins (ties go to the earlier design), its creator gets the Creator badge. A design reported by 3 players is hidden
 -- until an admin restores or deletes it. Creator cards have no rarity or grade and don't count toward score.
 create table if not exists game.designs (
   id         bigint generated always as identity primary key,
@@ -1567,23 +1567,24 @@ begin
   end loop;
 end $$;
 
--- Turkey time: the week starts on Monday; Sunday is results day
+-- Turkey time. Since v8.0 the design contest runs for a month (it was a week): it starts on the 1st, and the
+-- month's last day is results day. The names (cd_week, cd_sunday, the week columns) are kept from the weekly days.
 create or replace function game.cd_local() returns timestamp language sql stable set search_path = '' as $$
   select now() at time zone 'Europe/Istanbul' $$;
 create or replace function game.cd_week() returns date language sql stable set search_path = '' as $$
-  select date_trunc('week', game.cd_local())::date $$;
+  select date_trunc('month', game.cd_local())::date $$;
 create or replace function game.cd_sunday() returns boolean language sql stable set search_path = '' as $$
-  select extract(isodow from game.cd_local()) = 7 $$;
+  select game.cd_local()::date = (date_trunc('month', game.cd_local()) + interval '1 month' - interval '1 day')::date $$;
 create or replace function game.is_admin(u uuid) returns boolean language sql stable set search_path = '' as $$
   select exists (select 1 from game.admins where user_id = u) $$;
 
--- Picks the week's winner (once, on Sunday or later) and gives its creator the Weekly Creator badge
+-- Picks the month's winner (once, on its last day or later) and gives its creator the Creator badge
 create or replace function game.cd_finalize(p_week date) returns bigint language plpgsql set search_path = '' as $$
 declare v_id bigint; v_user uuid;
 begin
   select design_id into v_id from game.design_winners where week = p_week;
   if found then return v_id; end if;
-  if game.cd_local()::date < p_week + 6 then return null; end if;
+  if game.cd_local()::date < (p_week + interval '1 month' - interval '1 day')::date then return null; end if;
   select d.id, d.user_id into v_id, v_user from game.designs d
    where d.week = p_week and not d.hidden
    order by (select count(*) from game.design_votes v where v.design_id = d.id) desc, d.created_at, d.id limit 1;
@@ -1608,7 +1609,7 @@ create or replace function game.design_json(d game.designs, u uuid) returns json
     'mine', d.user_id = u, 'hidden', d.hidden) $$;
 
 -- Creator's Pack: 25,000 coins, opened straight away, one card. A 5% chance that the card is a creator card
--- (one of the weekly winning designs you don't have yet); otherwise a Rare or better card from your unlocked sets.
+-- (one of the winning designs you don't have yet); otherwise a Rare or better card from your unlocked sets.
 create or replace function public.cd_creator_pack() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); pl game.players; pk game.packs; v_sets int[]; r int; s int; v_card int; v_el text; g int;
@@ -1669,12 +1670,12 @@ language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); v_week date := game.cd_week(); v_sun boolean := game.cd_sunday(); v_win bigint;
 begin
   if v_sun then v_win := game.cd_finalize(v_week); end if;
-  -- make sure last week's winner is settled too
-  perform game.cd_finalize(v_week - 7);
+  -- make sure last month's winner is settled too
+  perform game.cd_finalize((v_week - interval '1 month')::date);
   return jsonb_build_object(
     'week', v_week, 'sunday', v_sun, 'admin', game.is_admin(u),
-    -- when the current phase ends (ms): Sunday 00:00 during the week, Monday 00:00 on Sunday
-    'endsAt', (extract(epoch from ((v_week + case when v_sun then 7 else 6 end)::timestamp at time zone 'Europe/Istanbul')) * 1000)::bigint,
+    -- when the current phase ends (ms): results day 00:00 during the month, the 1st 00:00 on results day
+    'endsAt', (extract(epoch from ((v_week + interval '1 month' - case when v_sun then interval '0 day' else interval '1 day' end)::timestamp at time zone 'Europe/Istanbul')) * 1000)::bigint,
     'submitted', exists (select 1 from game.designs where user_id = u and week = v_week),
     'designs', coalesce((select jsonb_agg(game.design_json(d, u) order by
                    (select count(*) from game.design_votes v where v.design_id = d.id) desc, d.created_at)
@@ -1691,30 +1692,30 @@ begin
                  from game.designs d where d.hidden), '[]'::jsonb) end);
 end $$;
 
--- Submit this week's design: the image is already uploaded to the player's own folder in "creations"
+-- Submit this month's design: the image is already uploaded to the player's own folder in "creations"
 create or replace function public.cd_creator_submit(p_name text, p_path text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); v_name text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
 begin
   perform game.lock_player(u);
-  if game.cd_sunday() then raise exception 'Sunday is results day. Submissions open again on Monday.'; end if;
+  if game.cd_sunday() then raise exception 'The last day of the month is results day. Submissions open again on the 1st.'; end if;
   if length(v_name) < 1 or length(v_name) > 24 then raise exception 'Give your card a name of 1 to 24 characters.'; end if;
   if p_path is null or p_path !~ ('^' || u::text || '/[A-Za-z0-9_.-]+\.(jpg|jpeg|png|webp)$') then
     raise exception 'Upload an image first.'; end if;
   if exists (select 1 from game.designs where user_id = u and week = game.cd_week()) then
-    raise exception 'You already submitted a design this week.'; end if;
+    raise exception 'You already submitted a design this month.'; end if;
   insert into game.designs (user_id, week, name, path) values (u, game.cd_week(), v_name, p_path);
   return public.cd_creators();
 end $$;
 
--- Thumbs up (or take it back). Not on your own design, not on Sunday.
+-- Thumbs up (or take it back). Not on your own design, not on results day.
 create or replace function public.cd_creator_vote(p_id bigint) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := game.me(); d game.designs;
 begin
   select * into d from game.designs where id = p_id;
   if not found or d.hidden then raise exception 'That design is not available.'; end if;
-  if d.week <> game.cd_week() or game.cd_sunday() then raise exception 'Voting for this week is closed.'; end if;
+  if d.week <> game.cd_week() or game.cd_sunday() then raise exception 'Voting for this month is closed.'; end if;
   if d.user_id = u then raise exception 'You can''t give a thumbs up to your own design.'; end if;
   if exists (select 1 from game.design_votes where design_id = p_id and user_id = u) then
     delete from game.design_votes where design_id = p_id and user_id = u;
@@ -1748,11 +1749,11 @@ begin
   if not found then raise exception 'That design is not available.'; end if;
   -- a winning design is a real card that players own: deleting it would take it out of their binders
   if exists (select 1 from game.design_winners where design_id = p_id) then
-    raise exception 'This design won its week and is a real card now, so it can''t be deleted.';
+    raise exception 'This design won its month and is a real card now, so it can''t be deleted.';
   end if;
   if not game.is_admin(u) then
     if d.user_id <> u then raise exception 'You can only delete your own design.'; end if;
-    if d.week <> game.cd_week() or game.cd_sunday() then raise exception 'This week''s results are in. The design can''t be deleted now.'; end if;
+    if d.week <> game.cd_week() or game.cd_sunday() then raise exception 'This month''s results are in. The design can''t be deleted now.'; end if;
   end if;
   delete from game.designs where id = p_id;
   return public.cd_creators();
@@ -3711,3 +3712,83 @@ revoke all on function game.cleanup() from public;
 
 -- v8.0 Abyss: the fifth set. Players who already exist get its (empty) pack slots.
 update game.players set packs = '{"aby_basic":0,"aby_premium":0,"aby_elite":0}'::jsonb || packs where not packs ? 'aby_basic';
+
+-- v8.0: the design contest became monthly; this week's designs move into the current month's contest
+update game.designs d set week = date_trunc('month', d.week)::date
+ where d.week > date_trunc('month', d.week)::date
+   and not exists (select 1 from game.design_winners w where w.week = d.week)
+   and not exists (select 1 from game.designs x where x.user_id = d.user_id and x.week = date_trunc('month', d.week)::date);
+
+-- ---------- Daily missing-card offers (v8.0) ----------
+-- Every day (Turkey time) the Pack Shop offers 3 cards the player is missing, from the sets they still collect.
+-- Coins only, normal versions only, at a random grade like a pack pull. A card bought today stays in today's
+-- list (marked bought), so the three offers don't shift after a purchase.
+alter table game.players add column if not exists offers jsonb not null default '{}';
+
+create or replace function game.offer_price(p_card int) returns int language sql stable set search_path = '' as $$
+  select (100 * game.set_mult(c.set_idx) * (array[10, 10, 10, 25, 40, 60])[c.rarity + 1])::int
+    from game.cards c where c.id = p_card $$;
+
+create or replace function game.offer_ids(u uuid) returns int[] language sql stable set search_path = '' as $$
+  with pl as (select offers o from game.players where user_id = u),
+  bought as (
+    select (x)::int id from pl, jsonb_array_elements_text(
+      case when pl.o ->> 'day' = game.cd_local()::date::text then coalesce(pl.o -> 'bought', '[]') else '[]' end) x)
+  select coalesce(array(
+    select c.id from game.cards c
+     where c.set_idx = any(game.live_sets(u))
+       and (c.id in (select id from bought)
+            or not exists (select 1 from game.copies k where k.user_id = u and k.card_id = c.id and coalesce(k.v, 0) = 0))
+     order by md5(u::text || game.cd_local()::date::text || c.id::text)
+     limit 3), '{}') $$;
+
+create or replace function game.offers_json(u uuid) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object(
+    'day', game.cd_local()::date,
+    'endsAt', (extract(epoch from ((game.cd_local()::date + 1)::timestamp at time zone 'Europe/Istanbul')) * 1000)::bigint,
+    'cards', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'price', game.offer_price(x.id),
+               'bought', (select p.offers ->> 'day' = game.cd_local()::date::text and p.offers -> 'bought' @> to_jsonb(x.id)
+                            from game.players p where p.user_id = u)) order by x.n)
+             from unnest(game.offer_ids(u)) with ordinality x(id, n)), '[]'::jsonb)) $$;
+
+create or replace function public.cd_offers() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me();
+begin
+  return game.offers_json(u);
+end $$;
+
+create or replace function public.cd_buy_offer(p_card int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_price int; g int; v_day text := game.cd_local()::date::text; v_o jsonb;
+begin
+  pl := game.lock_player(u);
+  if not p_card = any(game.offer_ids(u)) then raise exception 'That card isn''t on today''s offers.'; end if;
+  v_o := case when pl.offers ->> 'day' = v_day then pl.offers else jsonb_build_object('day', v_day, 'bought', '[]'::jsonb) end;
+  if v_o -> 'bought' @> to_jsonb(p_card) then raise exception 'You already bought that card today.'; end if;
+  v_price := game.offer_price(p_card);
+  if pl.coins < v_price then raise exception 'Not enough coins: this card costs % coins.', v_price; end if;
+  g := game.roll_grade(0.03 * (1 + 0.25 * game.perk(u, 'gem')));
+  if g < 100 then g := least(99, g + 2 * game.perk(u, 'grain')); end if;
+  update game.players set coins = coins - v_price,
+         offers = jsonb_set(v_o, '{bought}', (v_o -> 'bought') || to_jsonb(p_card))
+   where user_id = u;
+  insert into game.copies (user_id, card_id, grade, v) values (u, p_card, g, 0);
+  perform game.stat_add(u, 'offer', 1);
+  -- game.state is STABLE: the unlock check (which changes things) runs in its own statement first
+  v_o := jsonb_build_object('unlocked', game.check_unlocks(u), 'pull', jsonb_build_object('id', p_card, 'g', g));
+  return v_o || jsonb_build_object('state', game.state(u), 'offers', game.offers_json(u));
+end $$;
+
+revoke all on function game.offer_price(int) from public;
+revoke all on function game.offer_ids(uuid) from public;
+revoke all on function game.offers_json(uuid) from public;
+revoke all on function public.cd_offers() from public;
+revoke all on function public.cd_buy_offer(int) from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on function public.cd_offers() from anon; revoke all on function public.cd_buy_offer(int) from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    grant execute on function public.cd_offers() to authenticated; grant execute on function public.cd_buy_offer(int) to authenticated; end if;
+end $$;

@@ -572,3 +572,97 @@ function skipReveal() {
   if (top >= 2) setTimeout(() => sfx.chime(top), 400);
   if (top >= 4) flash(RAR[top].col);
 }
+
+// ---------- Daily missing-card offers (v8.0) ----------
+// Every day (Turkey time) the Pack Shop offers 3 cards you're missing from the sets you still collect. Coins only,
+// normal versions only, at a random grade like a pack pull. A card bought today stays in the list, marked bought.
+const OFR = { data: null, loading: false };
+const offerPrice = c => 100 * SETS[c.set].mult * [10, 10, 10, 25, 40, 60][c.ri];
+const trDay = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+const fnv = s => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+// offline: the same rules as the server, with this browser's own daily shuffle
+function localOffers() {
+  const day = trDay();
+  if (!S.offers || S.offers.day !== day) S.offers = { day, bought: [] };
+  const live = liveSets(),
+    h = id => fnv(S.name + day + id),
+    ids = CARDS.filter(
+      c => live.includes(c.set) && (S.offers.bought.includes(c.id) || !copies(c.id).some(x => !x.v)),
+    )
+      .sort((a, b) => h(a.id) - h(b.id))
+      .slice(0, 3)
+      .map(c => c.id);
+  return {
+    day,
+    endsAt: Date.parse(day + 'T00:00:00+03:00') + 864e5,
+    cards: ids.map(id => ({ id, price: offerPrice(CARDS[id - 1]), bought: S.offers.bought.includes(id) })),
+  };
+}
+async function loadOffers() {
+  if (!ONLINE() || OFR.loading) return;
+  OFR.loading = true;
+  try {
+    const { data, error } = await CLOUD.sb.rpc('cd_offers');
+    if (error) throw error;
+    OFR.data = data;
+  } catch (_) {
+    OFR.data = OFR.data || { cards: [], err: true };
+  } finally {
+    OFR.loading = false;
+  }
+  if (view === 'packs') render('data');
+}
+function offersHTML() {
+  let d = ONLINE() ? OFR.data : localOffers();
+  if (ONLINE() && (!d || (d.endsAt && Date.now() >= d.endsAt))) {
+    loadOffers();
+    if (!d)
+      return `<h3 class="frh">Missing cards today</h3><div class="panel lock"><p class="mute">Loading today's offers…</p></div>`;
+  }
+  const head = `<div class="ofhead"><h3>Missing cards today</h3><span class="mute">${d.endsAt ? tf('New offers in {@}', tm(d.endsAt - Date.now())) : ''}</span></div>`;
+  if (!d.cards.length)
+    return `${head}<div class="panel lock"><p class="mute">You have every card of the sets you are collecting. Nothing to offer today.</p></div>`;
+  return `${head}<div class="ofgrid">${d.cards
+    .map(o => {
+      const c = CARDS[o.id - 1];
+      return `<div class="ofc ${o.bought ? 'done' : ''}">${cardHTML(c)}${
+        o.bought
+          ? `<button disabled>✓ ${t('Bought')}</button>`
+          : `<button class="pri" data-a="buyoffer" data-v="${o.id}" ${S.coins >= o.price ? '' : 'disabled'}><span class="coin"></span>${fmt(o.price)}</button>`
+      }</div>`;
+    })
+    .join(
+      '',
+    )}</div><p class="mute ofnote">Coins only. The card comes at a random grade, like a pack pull.</p>`;
+}
+async function buyOffer(id) {
+  id = +id;
+  const c = CARDS[id - 1],
+    before = score();
+  let g;
+  if (ONLINE()) {
+    const res = await act('cd_buy_offer', { p_card: id });
+    if (!res) return;
+    OFR.data = res.offers;
+    g = res.pull.g;
+  } else {
+    const d = localOffers(),
+      o = d.cards.find(x => x.id === id);
+    if (!o || o.bought || S.coins < o.price) return;
+    S.coins -= o.price;
+    g = grain(roll(0.03 * (1 + 0.25 * perkLv('gem'))));
+    (S.cards[id] = S.cards[id] || []).push({ u: ++S.uid, g, v: 0 });
+    S.offers.bought.push(id);
+    checkUnlock();
+    save();
+  }
+  sfx.flip && sfx.flip();
+  const gain = score() - before;
+  modal(
+    `<div class="ofbuy"><h2>${t('Bought!')}</h2><div class="ofbig">${cardHTML(c, g)}</div><p class="mute">${tf('Grade {#} · Score +{#}', g, fmt(gain))}</p><div class="ract"><button class="pri" data-a="close">${t('Done')}</button></div></div>`,
+  );
+}

@@ -1,6 +1,6 @@
 // Creator's Dashboard: players design their own card (an image and a name), give thumbs up to others'
-// designs Monday to Saturday, and on Sunday the most liked design wins: its creator gets the Weekly Creator
-// badge. Global, so it needs an account.
+// designs during the month, and on the month's last day the most liked design wins: its creator gets the Top
+// Creator badge (the contest was weekly until v8.0). Global, so it needs an account.
 // Creator cards have no rarity or grade ("~") and don't count toward sets or collection score.
 'use strict';
 
@@ -107,10 +107,10 @@ async function crSubmit() {
     const res = await crAct(
       'cd_creator_submit',
       { p_name: name, p_path: path },
-      () => 'Your card is in this week’s gallery!',
+      () => 'Your card is in this month’s gallery!',
     );
     if (res) ((CR.file = CR.preview = null), (CR.name = ''));
-    // the server said no (e.g. one design a week): take the uploaded image back out of storage
+    // the server said no (e.g. one design a month): take the uploaded image back out of storage
     else crRemoveImage(path);
   } catch (e) {
     toast(authErrText(e));
@@ -188,20 +188,20 @@ function vCreate() {
     if (!CR.loading && !CR.err) setTimeout(loadCreators, 0);
     return (
       head +
-      `<div class="panel lock"><p class="mute">${CR.err ? esc(CR.err) : 'Loading this week’s designs…'}</p></div>`
+      `<div class="panel lock"><p class="mute">${CR.err ? esc(CR.err) : 'Loading this month’s designs…'}</p></div>`
     );
   }
-  const how = `<div class="panel crhow"><div><b>${d.sunday ? 'Sunday: results day' : 'This week'}</b><span class="mute">${d.sunday ? `New week starts in ${crCountdown(d.endsAt)}` : `Voting closes in ${crCountdown(d.endsAt)}`}</span></div></div>`;
+  const how = `<div class="panel crhow"><div><b>${d.sunday ? 'Results day' : 'This month'}</b><span class="mute">${d.sunday ? `New month starts in ${crCountdown(d.endsAt)}` : `Voting closes in ${crCountdown(d.endsAt)}`}</span></div></div>`;
   let top = '';
   if (d.sunday) {
     const w = d.winner;
     if (!w)
-      top = `<div class="panel lock"><p class="mute">No designs were submitted this week. Submissions open again on Monday.</p></div>`;
+      top = `<div class="panel lock"><p class="mute">No designs were submitted this month. Submissions open again on the 1st.</p></div>`;
     else {
-      top = `<div class="panel crwin"><div class="crwincard">${creatorCardHTML(w)}</div><div class="crwininfo"><div class="crcrown">🏆 This week's winner</div><h3>${esc(w.name)}</h3><p class="mute" style="margin:2px 0 12px">by <b>${esc(w.by)}</b> · 👍 ${w.votes}</p>${
+      top = `<div class="panel crwin"><div class="crwincard">${creatorCardHTML(w)}</div><div class="crwininfo"><div class="crcrown">🏆 This month's winner</div><h3>${esc(w.name)}</h3><p class="mute" style="margin:2px 0 12px">by <b>${esc(w.by)}</b> · 👍 ${w.votes}</p>${
         d.won
-          ? `<div class="crwon"><b>It's yours!</b><span>You won this week's creator card.</span></div>`
-          : `<p class="mute" style="margin:0">Congratulations to this week's creator!</p>`
+          ? `<div class="crwon"><b>It's yours!</b><span>You won this month's creator card.</span></div>`
+          : `<p class="mute" style="margin:0">Congratulations to this month's creator!</p>`
       }</div></div>`;
     }
   } else if (!d.submitted) {
@@ -214,16 +214,16 @@ function vCreate() {
   }
   const mine = d.designs.find(x => x.mine);
   const gallery = d.designs.length
-    ? `<h3 class="frh">${d.sunday ? 'Final results' : 'This week’s designs'} <span class="mute" style="font:600 14px 'Nunito Sans'">${d.designs.length}</span></h3><div class="crgrid">${d.designs.map((x, i) => designHTML(x, i)).join('')}</div>`
+    ? `<h3 class="frh">${d.sunday ? 'Final results' : 'This month’s designs'} <span class="mute" style="font:600 14px 'Nunito Sans'">${d.designs.length}</span></h3><div class="crgrid">${d.designs.map((x, i) => designHTML(x, i)).join('')}</div>`
     : d.sunday
       ? ''
-      : `<div class="panel lock" style="padding:24px"><p class="mute">No designs yet this week. ${mine ? '' : 'Be the first!'}</p></div>`;
+      : `<div class="panel lock" style="padding:24px"><p class="mute">No designs yet this month. ${mine ? '' : 'Be the first!'}</p></div>`;
   // your creator cards live in the Binder now (the Creators Binder)
   const owned = d.owned.length
     ? `<p class="mute crown">${tf(d.owned.length === 1 ? 'You own {#} creator card.' : 'You own {#} creator cards.', d.owned.length)} <button class="lnk" data-a="crbinder">See them in your Binder</button></p>`
     : '';
   const hall = d.hall.length
-    ? `<h3 class="frh">Hall of fame</h3><div class="crgrid crhall">${d.hall.map((x, i) => designHTML(x, i, { static: true }).replace('<div class="crby">', `<div class="crweek">Week of ${new Date(x.week).toLocaleDateString(LOCALE())}</div><div class="crby">`)).join('')}</div>`
+    ? `<h3 class="frh">Hall of fame</h3><div class="crgrid crhall">${d.hall.map((x, i) => designHTML(x, i, { static: true }).replace('<div class="crby">', `<div class="crweek">${x.week.slice(8, 10) === '01' ? new Date(x.week).toLocaleDateString(LOCALE(), { month: 'long', year: 'numeric' }) : tf('Week of {@}', new Date(x.week).toLocaleDateString(LOCALE()))}</div><div class="crby">`)).join('')}</div>`
     : '';
   const review =
     d.admin && d.review && d.review.length

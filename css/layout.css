@@ -1095,3 +1095,44 @@ input[type='range']:focus-visible {
     animation: none;
   }
 }
+
+/* v8.0: pages that share a menu entry switch between each other with these tabs (Binder / Grade Forge,
+   Friends / Chat, How to Play / Lore) */
+.subnav {
+  display: flex;
+  gap: 6px;
+  margin: 2px 0 14px;
+  padding: 4px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 14px;
+  background: var(--pan);
+  border: 1px solid var(--line);
+}
+.subnav button {
+  min-height: 38px;
+  padding: 6px 16px;
+  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  color: var(--mute);
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.subnav button.on {
+  background: var(--ink);
+  color: var(--bg);
+}
+.subnav .bd {
+  background: var(--bad);
+  color: #fff;
+  border-radius: 99px;
+  font-size: 12px;
+  padding: 0 7px;
+  line-height: 19px;
+}
+.subnav .bd.pm {
+  background: #4f8dff;
+}

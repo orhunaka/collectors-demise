@@ -35,11 +35,6 @@ const MENU = [
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 7v10M9 9.5c0-1 1.3-1.5 3-1.5s3 .7 3 2-1.3 1.7-3 2-3 .8-3 2 1.3 2 3 2 3-.5 3-1.5"/></svg>',
   ],
   [
-    'forge',
-    'Grade Forge',
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11l5-3v4l-4 2v2H8v-2c-2 0-4-1-4-3z"/><path d="M9 15l-1 5M15 15l1 5M6 20h12"/></svg>',
-  ],
-  [
     'asc',
     'Ascension',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l3 6-3 3-3-3z"/><path d="M5 14l7 7 7-7"/><path d="M8 11l-3 3M16 11l3 3"/></svg>',
@@ -56,18 +51,8 @@ const MENU = [
   ],
   [
     'friends',
-    'Friends',
+    'Social',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/></svg>',
-  ],
-  [
-    'chat',
-    'Chat',
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>',
-  ],
-  [
-    'updates',
-    'Updates',
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/></svg>',
   ],
   [
     'profile',
@@ -77,16 +62,50 @@ const MENU = [
 ];
 const GEAR_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+// v8.0 shorter menu: some pages share one menu entry and switch between each other with tabs at the top
+const NAV_GROUPS = [
+  [
+    'col',
+    [
+      ['col', 'Collection'],
+      ['forge', 'Grade Forge'],
+    ],
+  ],
+  [
+    'friends',
+    [
+      ['friends', 'Friends'],
+      ['chat', 'Chat'],
+    ],
+  ],
+  [
+    'help',
+    [
+      ['help', 'How to Play'],
+      ['lore', 'Lore'],
+    ],
+  ],
+];
+const navOf = v => (NAV_GROUPS.find(([, t]) => t.some(([k]) => k === v)) || [v])[0];
+function subNav(v, b = {}) {
+  const g = NAV_GROUPS.find(([, t]) => t.some(([k]) => k === v));
+  if (!g) return '';
+  return `<nav class="subnav" aria-label="${g[1].map(([, l]) => l).join(' / ')}">${g[1]
+    .map(([k, l]) => {
+      const n = k === 'chat' ? b.chat : k === 'friends' ? b.fr : 0;
+      return `<button class="${k === v ? 'on' : ''}" data-a="nav" data-v="${k}" ${k === v ? 'aria-current="page"' : ''}>${t(l)}${n ? `<span class="bd">${n}</span>` : ''}${k === 'chat' && b.chatpm ? '<span class="bd pm">✉</span>' : ''}</button>`;
+    })
+    .join('')}</nav>`;
+}
 function menuHTML(b) {
   return (
     `<div class="dhead"><b>Collector's Demise</b><button class="dx" data-a="menuclose" aria-label="Close menu">✕</button></div>` +
     MENU.map(
       ([v, l, ic], i) =>
-        `<button class="mi ${v === view ? 'on' : ''}" style="--i:${i}" data-a="nav" data-v="${v}">${ic}<span>${l}</span>${b[v] ? `<span class="bd">${b[v]}</span>` : ''}${v === 'chat' && b.chatpm ? `<span class="bd pm" title="Private messages">${b.chatpm}</span>` : ''}</button>`,
+        `<button class="mi ${navOf(view) === v ? 'on' : ''}" style="--i:${i}" data-a="nav" data-v="${v}">${ic}<span>${l}</span>${b[v] ? `<span class="bd">${b[v]}</span>` : ''}${v === 'friends' && b.chatpm ? `<span class="bd pm" title="Private messages">${b.chatpm}</span>` : ''}</button>`,
     ).join('') +
-    `<div class="dsep"></div><button class="mi ${view === 'help' ? 'on' : ''}" style="--i:${MENU.length}" data-a="nav" data-v="help">${HELP_ICON}<span>How to Play</span></button>` +
-    `<button class="mi ${view === 'lore' ? 'on' : ''}" style="--i:${MENU.length + 1}" data-a="nav" data-v="lore">${LORE_ICON}<span>Lore</span></button>` +
-    `<button class="mi ${view === 'settings' ? 'on' : ''}" style="--i:${MENU.length + 2}" data-a="nav" data-v="settings">${GEAR_ICON}<span>Settings</span></button>` +
+    `<div class="dsep"></div><button class="mi ${navOf(view) === 'help' ? 'on' : ''}" style="--i:${MENU.length}" data-a="nav" data-v="help">${HELP_ICON}<span>Guide</span></button>` +
+    `<button class="mi ${view === 'settings' ? 'on' : ''}" style="--i:${MENU.length + 1}" data-a="nav" data-v="settings">${GEAR_ICON}<span>Settings</span></button>` +
     langHTML() +
     `<div class="dfoot">Collector's Demise <button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></div>`
   );
@@ -132,17 +151,18 @@ function header() {
   $('#coinp').title = `Your binder earns ${fmt(incomeInfo().rate)} coins an hour`;
   shownCoins = S.coins;
   shownScore = sc;
-  const bd = {
+  const bd = (header.bd = {
     quests: S.quests.filter(q => q.p >= q.n).length,
     market: dupes().length,
     col: SETS.reduce((s, _, si) => s + setClaimN(si), 0),
     packs: Object.values(S.packs).reduce((a, b) => a + b, 0) + freeReady(),
-    friends: ONLINE() ? (S.friendReqs || 0) + (S.tradeReqs || 0) : 0,
+    fr: ONLINE() ? (S.friendReqs || 0) + (S.tradeReqs || 0) : 0,
+    friends: ONLINE() ? (S.friendReqs || 0) + (S.tradeReqs || 0) + chatPub() : 0,
     asc: ascReady() && ascOffer().length ? '✦' : 0,
     chat: ONLINE() ? chatPub() : 0,
     chatpm: ONLINE() ? chatPriv() : 0,
     wb: ONLINE() ? wbBadge() : 0,
-  };
+  });
   // only redraw the menu when it changed, so its slide-in animation doesn't replay every minute
   const menu = menuHTML(bd);
   if (header.menu !== menu) $('#dpanel').innerHTML = header.menu = menu;
@@ -386,7 +406,7 @@ function varPacksHTML(si) {
 }
 // Creator's Pack (needs an account: creator cards live on the server)
 function crPackHTML() {
-  return `<h3 class="vph">Creator's Pack</h3><div class="panel vplock crpack"><div class="vpbox crbox">${pbox('creator')}</div><div><b>1 card · 5% chance of a creator card</b><p class="mute">A creator card is one of the weekly winning designs from the Creator's Dashboard that you don't have yet. Otherwise the card is Rare or better, from your unlocked sets.</p>${
+  return `<h3 class="vph">Creator's Pack</h3><div class="panel vplock crpack"><div class="vpbox crbox">${pbox('creator')}</div><div><b>1 card · 5% chance of a creator card</b><p class="mute">A creator card is one of the winning designs from the Creator's Dashboard that you don't have yet. Otherwise the card is Rare or better, from the sets you are still collecting.</p>${
     !ONLINE()
       ? '<p class="mute">Creator\'s Packs need an account.</p>'
       : S.crLeft === 0
@@ -402,6 +422,7 @@ function vPacks() {
   <div class="panel free" id="free">${freeHTML()}</div>
   <p class="inote"><span class="coin"></span>Your binder earns <b>${fmt(incomeInfo().rate)} coins an hour</b>. <button class="lnk" data-a="nav" data-v="profile">How it works</button></p>
   ${crPackHTML()}
+  ${offersHTML()}
   ${setTabs(si, 'pset', true)}
   ${
     !unlocked(si)
@@ -692,31 +713,34 @@ function render(anim) {
   const fe = document.activeElement,
     fid = fe && fe.id && v.contains(fe) ? fe.id : null,
     fsel = fid && fe.selectionStart != null ? [fe.selectionStart, fe.selectionEnd] : null;
-  v.innerHTML = (
-    {
-      col: vCol,
-      packs: vPacks,
-      duel: vDuel,
-      quests: vQuests,
-      market: vMarket,
-      forge: vForge,
-      asc: vAscend,
-      profile: vProfile,
-      settings: vSettings,
-      help: vHelp,
-      lore: vLore,
-      wb: vWB,
-      lb: vLb,
-      friends: vFriends,
-      chat: vChat,
-      create: vCreate,
-      updates: vUpdates,
-    }[view] || vCol
-  )();
+  v.innerHTML =
+    subNav(view, header.bd || {}) +
+    (
+      {
+        col: vCol,
+        packs: vPacks,
+        duel: vDuel,
+        quests: vQuests,
+        market: vMarket,
+        forge: vForge,
+        asc: vAscend,
+        profile: vProfile,
+        settings: vSettings,
+        help: vHelp,
+        lore: vLore,
+        wb: vWB,
+        lb: vLb,
+        friends: vFriends,
+        chat: vChat,
+        create: vCreate,
+        updates: vUpdates,
+      }[view] || vCol
+    )();
   // opening these pages refreshes them in the background ('data' redraws after a load don't)
   if (view === 'lb' && anim === true) setTimeout(() => loadLb(), 0);
   if (view === 'friends' && anim === true && FR.data) setTimeout(() => loadFriends(), 0);
   if (view === 'create' && anim === true && CR.data) setTimeout(() => loadCreators(), 0);
+  if (view === 'packs' && anim === true && OFR.data) setTimeout(() => loadOffers(), 0);
   // Opening a page slides it in ('anim'); data that arrives afterwards only slides in its rows ('listin').
   // Plain redraws (a coin tick, a refresh with no changes) don't animate at all.
   v.classList.remove('anim', 'listin');

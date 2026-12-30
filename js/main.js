@@ -310,6 +310,11 @@ const A = {
     } else toast('Still offline. Check your connection.');
   },
   haptics: (v, el) => setHaptics(el.checked),
+  buyoffer: v => buyOffer(v),
+  wnall: () => {
+    $('#modal').classList.add('hide');
+    A.nav('updates');
+  },
   xmas: (v, el) => {
     try {
       localStorage.setItem('cd_xmas', el.checked ? '1' : '0');
@@ -672,6 +677,26 @@ function enter() {
   }
   render(true);
   if (away) setTimeout(() => showIncome(away, true), 600);
+  else setTimeout(whatsNew, 900);
+}
+
+// v8.0: Updates left the menu. Instead, the first time a player opens a new version, a short "What's new" window
+// shows the newest Updates entry once (brand-new players and the first visit after v8.0 skip it). The full list stays under Settings > About.
+function whatsNew() {
+  const u = UPDATES[0];
+  let seen = null;
+  try {
+    seen = localStorage.getItem('cd_seen_ver');
+    localStorage.setItem('cd_seen_ver', CONFIG.version);
+  } catch (_) {
+    return;
+  }
+  // no version seen yet (a new player, or the first visit since this window existed): remember it, show nothing
+  if (!u || !seen || seen === CONFIG.version) return;
+  if (!$('#modal').classList.contains('hide')) return;
+  modal(`<div class="wnew" data-nt><span class="uver">v${u.v}</span><h2>What's new: ${u.title}</h2><p class="mute">${u.intro}</p>
+  <ul>${u.groups.map(([h]) => `<li>${h}</li>`).join('')}</ul>
+  <div class="ract"><button class="pri" data-a="close">Got it</button><button data-a="wnall">See all updates</button></div></div>`);
 }
 
 let wasReady = null;

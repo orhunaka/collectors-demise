@@ -45,7 +45,9 @@ function helpTopics() {
       'Open packs to find cards.',
       [
         'Each set has three packs. Pricier packs have better odds, and every pack lists its exact odds.',
-        'Each set also has a <b>Holo Pack</b> and an <b>Alt Art Pack</b>: 3 cards, all Epic or better, every one that version. They open once you own every normal card of the set, no Ascension needed.',
+        'Each set also has a <b>Holo Pack</b> and an <b>Alt Art Pack</b>: 3 cards, all Epic or better, every one that version. They open together with the set.',
+        '<b>Missing cards today</b>: every day the Pack Shop offers 3 cards you are missing, from the sets you are still collecting. They cost coins only and come at a random grade, like a pack pull. New offers arrive at midnight, Türkiye time.',
+        'Once a set is <b>mastered</b> (every card, Holo and Alt Art at Pristine 100), its packs are retired: free packs and rewards skip it, and its unopened packs become packs of your newest set.',
         'Tap <b>Open</b> to swipe through the cards one by one. Pick a number with − and + (or <b>Max</b>) to buy many packs at once, <b>Buy &amp; Open</b> them straight away, or tap <b>Open all</b> to open every pack of that kind you own.',
         'Free packs wait at the top of the page: a basic pack every 10 minutes, a Premium every 2 hours and an Elite every 8 hours. Each one waits until you open it, and its cards come from every set you have unlocked.',
         'A card marked <b>New</b> is one you did not have; <b>Upgrade</b> means it beat your best grade.',
@@ -123,6 +125,7 @@ function helpTopics() {
       'forge',
       'Raise the grade of your best copy.',
       [
+        'Open it from the Binder: <b>Grade Forge</b> is the tab next to <b>Collection</b> at the top of the page.',
         "Each try costs coins and one duplicate of the same card (your lowest-grade copy). It's chance-based: the higher the grade, the lower the odds.",
         'Switch to <b>Holo &amp; Alt Art</b> at the top to forge those versions. A Holo forges with a spare Holo of the same card, an Alt Art with a spare Alt Art; plain copies are never used for them.',
         'Below 95, a miss can sometimes lower the grade by a point or two, so decide how far to push. From 95 up, a miss never lowers the grade.',
@@ -155,10 +158,10 @@ function helpTopics() {
       'create',
       "Creator's Dashboard",
       'create',
-      'Design your own card each week.',
+      'Design your own card each month.',
       [
-        'Upload an image and give your card a name. From Monday to Saturday, everyone gives thumbs up to the designs they like.',
-        'On Sunday the most liked design wins: its creator gets it as a creator card and the Weekly Creator badge.',
+        'Upload an image and give your card a name. All month long, everyone gives thumbs up to the designs they like.',
+        'On the last day of the month the most liked design wins: its creator gets it as a creator card and the Top Creator badge.',
         "Your creator cards are kept in the <b>Creators Binder</b>, a special binder on the Binder page with no limit. They don't count toward sets or your score; they're just for show.",
         "Other players can find past winning designs in the <b>Creator's Pack</b> in the Pack Shop (25,000 coins, one card, 5% chance of a creator card).",
       ],
@@ -169,6 +172,7 @@ function helpTopics() {
       'friends',
       'Add friends to earn more and trade cards.',
       [
+        'Friends and Chat share the <b>Social</b> entry in the menu: switch between them with the tabs at the top.',
         'Share your friend code or link. Every friend adds 10% to your hourly coins, for up to 10 friends.',
         'Open a friend to see their collection and send a trade: up to 5 of your cards and some coins for up to 5 of theirs. They can accept or decline.',
       ],
@@ -203,6 +207,7 @@ function helpTopics() {
       [
         'Turn music and sound effects on or off, sign in or out, hide offensive words in chat and manage blocked players.',
         'Without an account the game saves on this device only. With one, your progress is saved online and works on every device.',
+        "The version number under <b>About</b> opens the full list of updates. After each new version, a short <b>What's new</b> window shows once.",
       ],
     ],
   ];

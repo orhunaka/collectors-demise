@@ -117,8 +117,8 @@ const BADGES = [
   ['trade', 'Trader', 'Completed a trade with a friend', '#ff5c93', 'trade'],
   [
     'wcreator',
-    'Weekly Creator',
-    "Made the most liked design of a week on the Creator's Dashboard",
+    'Top Creator',
+    "Made the winning design of a contest on the Creator's Dashboard",
     '#ffd84a',
     'wcreator',
   ],

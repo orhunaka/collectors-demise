@@ -3984,3 +3984,52 @@ button.danger {
   text-shadow: 0 0 24px #ffcf4a88;
   margin-bottom: 6px;
 }
+
+/* Pack Shop: daily missing-card offers (v8.0) */
+.ofhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 26px 0 12px;
+}
+.ofhead h3 {
+  margin: 0;
+}
+.ofgrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 170px));
+  gap: 16px;
+}
+.ofc {
+  display: grid;
+  gap: 10px;
+  container-type: inline-size;
+}
+.ofc button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.ofc.done .card {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+.ofnote {
+  font-size: 13px;
+  margin: 10px 0 0;
+}
+.ofbuy {
+  text-align: center;
+}
+.ofbig {
+  width: min(240px, 60vw);
+  margin: 14px auto;
+}
+@media (max-width: 560px) {
+  .ofgrid {
+    gap: 10px;
+  }
+}

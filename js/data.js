@@ -549,7 +549,7 @@ const FREEP = Object.fromEntries(
     },
   ]),
 );
-// Creator's Pack: one card, 5% chance of a creator card (a weekly winning design), otherwise Rare or better
+// Creator's Pack: one card, 5% chance of a creator card (a winning design), otherwise Rare or better
 const CRPACK = {
   ...TDEF.elite,
   key: 'creator',

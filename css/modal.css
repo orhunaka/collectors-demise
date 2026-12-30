@@ -496,3 +496,26 @@
   margin-top: 0;
   border-top: 1px solid var(--line);
 }
+
+/* "What's new" window, shown once per new version */
+.wnew {
+  max-width: 460px;
+  margin: auto;
+  text-align: left;
+}
+.wnew h2 {
+  margin: 10px 0 6px;
+}
+.wnew ul {
+  margin: 10px 0 18px;
+  padding-left: 20px;
+  line-height: 1.7;
+}
+.wnew .uver {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 99px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #e6f6ff, #5fb4ff 50%, #1c5fa8);
+  color: #031a30;
+}
