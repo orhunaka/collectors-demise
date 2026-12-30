@@ -219,13 +219,13 @@ function arSeatHTML(m, s, me) {
     .map((x, i) => `<i class="${x.hp <= 0 ? 'ko' : i === s.cur ? 'cur' : ''}"></i>`)
     .join('');
   const tags = `${c.burn ? '<span class="arst burn" title="Burning">🔥</span>' : ''}${c.poison ? '<span class="arst poison" title="Poisoned">☠</span>' : ''}`;
-  const inner = `<div class="arname">${avatarHTML(s.av, s.fr, 26)}<b>${esc(mine ? 'You' : s.name)}</b>${s.bot ? '<small class="arbot">BOT</small>' : s.afk ? '<small class="arbot">AFK</small>' : ''}${m.live && alive && s.ready ? '<span class="arready" title="Ready">✓</span>' : ''}</div>
+  const inner = `<div class="arname">${avatarHTML(s.av, s.fr, 26)}<b>${esc(mine ? 'You' : maskName(s.name))}</b>${s.bot ? '<small class="arbot">BOT</small>' : s.afk ? '<small class="arbot">AFK</small>' : ''}${m.live && alive && s.ready ? '<span class="arready" title="Ready">✓</span>' : ''}</div>
     <div class="arcard">${cardHTML(card, c.g)}<div class="arstat">${tags}</div></div>
     <div class="arhp ${pct <= 30 ? 'low' : ''}"><i style="width:${pct}%"></i><span>${c.hp} / ${c.mx}</span></div>
     <div class="arpips">${pips}</div>`;
   const cls = `arf ${alive ? '' : 'out'} ${mine ? 'me' : ''} ${tgt ? 'tgt' : ''} ${chosen ? 'chosen' : ''}`;
   return tgt
-    ? `<button class="${cls}" data-seat="${s.seat}" data-a="artgt" data-v="${s.seat}" aria-label="${tf('Target {@}', esc(s.name))}">${inner}</button>`
+    ? `<button class="${cls}" data-seat="${s.seat}" data-a="artgt" data-v="${s.seat}" aria-label="${tf('Target {@}', pn(s.name))}">${inner}</button>`
     : `<div class="${cls}" data-seat="${s.seat}">${inner}</div>`;
 }
 function arMatchHTML(v) {
@@ -253,7 +253,7 @@ function arMatchHTML(v) {
           ? `Tap an ally for ${sk[0]}`
           : 'Tap an enemy to strike'
       : me.act && me.act.k
-        ? `Ready: ${me.act.k === 'atk' ? 'Attack' : me.act.k === 'grd' ? 'Guard' : sk[0]} on ${me.act.t === me.seat ? 'yourself' : esc(m.seats[me.act.t].name)}. You can still change it.`
+        ? `Ready: ${me.act.k === 'atk' ? 'Attack' : me.act.k === 'grd' ? 'Guard' : sk[0]} on ${me.act.t === me.seat ? 'yourself' : pn(m.seats[me.act.t].name)}. You can still change it.`
         : 'Choose an action';
     bar = `<div class="aract"><div class="arbtns">
       <button class="${AR.sel === 'atk' ? 'on' : ''}" data-a="arsel" data-v="atk"><b>⚔ Attack</b><small>${arPow(c)} power</small></button>
@@ -716,11 +716,11 @@ class ArFx {
   // who's who, for the captions
   who(i, cap) {
     const s = this.st.seats[i];
-    return i === this.st.me ? (cap ? 'You' : 'you') : esc(s.name);
+    return i === this.st.me ? (cap ? 'You' : 'you') : pn(s.name);
   }
   whose(i, cap) {
     const n = this.st.seats[i].name;
-    return i === this.st.me ? (cap ? 'Your' : 'your') : `${esc(n)}${/s$/i.test(n) ? "'" : "'s"}`;
+    return i === this.st.me ? (cap ? 'Your' : 'your') : `${pn(n)}${/s$/i.test(n) ? "'" : "'s"}`;
   }
   cardName(i, slot) {
     const s = this.st.seats[i],
@@ -738,10 +738,10 @@ class ArFx {
       v = [...low].reverse().find(c => 'aeıioöuü'.includes(c)) || 'e',
       endV = 'aeıioöuü'.includes(low.at(-1)),
       i4 = 'aı'.includes(v) ? 'ı' : 'ou'.includes(v) ? 'u' : 'öü'.includes(v) ? 'ü' : 'i';
-    return `${esc(n)}'${endV ? 'n' : ''}${i4}n`;
+    return `${pn(n)}'${endV ? 'n' : ''}${i4}n`;
   }
   whoTR(i) {
-    return i === this.st.me ? 'Sen' : esc(this.st.seats[i].name);
+    return i === this.st.me ? 'Sen' : pn(this.st.seats[i].name);
   }
   // the same sentences in Turkish
   narrateTR(e) {

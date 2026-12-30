@@ -210,8 +210,8 @@ function setFilter(on) {
 function chatMenu(id) {
   const m = (CHAT.msgs[chatKey()] || []).find(x => x.id === +id);
   if (!m) return;
-  modal(`<div class="delacc"><h2>${esc(clean(m.name))}</h2><p class="mute" style="margin-top:0">"${esc(clean(m.body)).slice(0, 140)}"</p>
-  <div class="cmenu"><button data-a="chatreport" data-v="${m.id}">Report message</button><button class="danger" data-a="chatblock" data-v="${m.id}">${tf('Block {@}', esc(clean(m.name)))}</button><button data-a="close">Cancel</button></div>
+  modal(`<div class="delacc"><h2>${pn(clean(m.name))}</h2><p class="mute" style="margin-top:0">"${esc(clean(m.body)).slice(0, 140)}"</p>
+  <div class="cmenu"><button data-a="chatreport" data-v="${m.id}">Report message</button><button class="danger" data-a="chatblock" data-v="${m.id}">${tf('Block {@}', pn(clean(m.name)))}</button><button data-a="close">Cancel</button></div>
   <p class="mute" style="font-size:13px;margin:12px 0 0">Reported messages disappear for you right away and are reviewed. Blocking hides all of this player's messages and designs from you, and stops private messages between you.</p></div>`);
 }
 function chatReset() {
@@ -252,7 +252,7 @@ async function blockedModal() {
   modal(
     `<div class="delacc"><h2>Blocked players</h2>${
       list.length
-        ? `<div class="rows">${list.map(b => `<div class="row"><div><b>${esc(b.name)}</b></div><button data-a="unblock" data-v="${b.code}">Unblock</button></div>`).join('')}</div>`
+        ? `<div class="rows">${list.map(b => `<div class="row"><div><b>${pn(b.name)}</b></div><button data-a="unblock" data-v="${b.code}">Unblock</button></div>`).join('')}</div>`
         : '<p class="mute">You haven\'t blocked anyone.</p>'
     }<div class="prow" style="margin-top:14px"><button data-a="close">Close</button></div></div>`,
   );

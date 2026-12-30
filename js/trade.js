@@ -120,7 +120,7 @@ function offerHTML(o, i) {
   const row = (label, xs, coins) =>
     `<div class="trrow"><div class="mute">${label}</div><div class="trminis">${xs.map(x => miniCard(x, !o.mine && label.startsWith('You get') && !copies(x.id).length ? 'New' : '')).join('')}${coinChip(coins)}${!xs.length && !coins ? '<span class="mute">Nothing</span>' : ''}</div></div>`;
   return `<article class="panel troffer" style="--i:${i}">
-    <div class="trohead"><b>${o.mine ? `Offer to ${esc(o.name)}` : `${esc(o.name)} offers you a trade`}</b><span class="mute">${new Date(o.at).toLocaleDateString(LOCALE())}</span></div>
+    <div class="trohead"><b>${o.mine ? `Offer to ${pn(o.name)}` : `${pn(o.name)} offers you a trade`}</b><span class="mute">${new Date(o.at).toLocaleDateString(LOCALE())}</span></div>
     ${row('You get', theirs, theyPay)}${row('You give', mine, iPay)}
     <div class="prow">${o.mine ? `<button data-a="trno" data-v="${o.id}">Cancel offer</button>` : `<button class="pri" data-a="trok" data-v="${o.id}">Accept trade</button><button data-a="trno" data-v="${o.id}">Decline</button>`}</div>
   </article>`;
@@ -128,9 +128,9 @@ function offerHTML(o, i) {
 
 function tradeHTML() {
   const t = FR.tr;
-  const head = `<div class="vh"><h2>${tf('Trade with {@}', esc(t.name))}</h2><span class="mute"><button data-a="trback">Back to friends</button></span></div>`;
+  const head = `<div class="vh"><h2>${tf('Trade with {@}', pn(t.name))}</h2><span class="mute"><button data-a="trback">Back to friends</button></span></div>`;
   if (!t.cards)
-    return head + `<div class="panel lock"><p class="mute">Loading ${esc(t.name)}'s cards…</p></div>`;
+    return head + `<div class="panel lock"><p class="mute">Loading ${pn(t.name)}'s cards…</p></div>`;
   const mine = myCopies(),
     byU = Object.fromEntries([...mine, ...t.cards].map(x => [String(x.u), x]));
   const give = t.give.map(u => byU[u]).filter(Boolean),
@@ -142,8 +142,8 @@ function tradeHTML() {
   const summary = `<div class="panel trsum">
     ${sumSide('You give', 'give', give, 'cg', t.cg)}
     <div class="trarrow" aria-hidden="true">⇄</div>
-    ${sumSide(`${esc(t.name)} gives`, 'want', want, 'cw', t.cw)}
-    <div class="trsend"><p class="mute">${tf('{@} has to accept. Nothing moves until then, and you can cancel any time.', esc(t.name))}</p><button class="pri" data-a="trsend" ${give.length + want.length ? '' : 'disabled'}>Send offer</button></div>
+    ${sumSide(`${pn(t.name)} gives`, 'want', want, 'cw', t.cw)}
+    <div class="trsend"><p class="mute">${tf('{@} has to accept. Nothing moves until then, and you can cancel any time.', pn(t.name))}</p><button class="pri" data-a="trsend" ${give.length + want.length ? '' : 'disabled'}>Send offer</button></div>
   </div>`;
   // picker
   const isGive = t.side === 'give';
@@ -152,7 +152,7 @@ function tradeHTML() {
   const shown = t.only ? inSet.filter(x => (isGive ? !x.best : !x.have)) : inSet;
   const picked = new Set(isGive ? t.give : t.want);
   const counts = SETS.map((_, si) => pool.filter(x => tcard(x).set === si).length);
-  const tabs = `<div class="tabs trtabs"><button class="${!isGive ? 'on' : ''}" data-a="trside" data-v="want">${esc(t.name)}'s cards (${t.cards.length})</button><button class="${isGive ? 'on' : ''}" data-a="trside" data-v="give">Your cards (${mine.length})</button></div>`;
+  const tabs = `<div class="tabs trtabs"><button class="${!isGive ? 'on' : ''}" data-a="trside" data-v="want">${pn(t.name)}'s cards (${t.cards.length})</button><button class="${isGive ? 'on' : ''}" data-a="trside" data-v="give">Your cards (${mine.length})</button></div>`;
   const sets = `<div class="trbar"><div class="tabs">${SETS.map((s, si) => `<button class="${si === t.set ? 'on' : ''}" data-a="trset" data-v="${si}">${s.n} · ${counts[si]}</button>`).join('')}</div>
     <label class="trchk"><input type="checkbox" data-a="trfilter" ${t.only ? 'checked' : ''}> ${isGive ? 'Duplicates only' : "Only cards I'm missing"}</label></div>`;
   const grid = shown.length
@@ -163,6 +163,6 @@ function tradeHTML() {
           return `<button class="swc trpick ${picked.has(String(x.u)) ? 'on' : ''}" data-a="trpick" data-v="${x.u}" aria-label="${esc(c.name)}, grade ${x.g}">${cardHTML(c, x.g, x.v)}${tag ? `<span class="trtag ${tag === 'New' ? 'new' : ''}">${tag}</span>` : ''}</button>`;
         })
         .join('')}</div>`
-    : `<p class="mute" style="text-align:center;padding:20px 0">${t.only ? (isGive ? `No duplicates in ${SETS[t.set].n}. Untick "Duplicates only" to trade any card.` : tf("{@} has no {@} cards you're missing.", esc(t.name), SETS[t.set].n)) : `No ${SETS[t.set].n} cards.`}</p>`;
+    : `<p class="mute" style="text-align:center;padding:20px 0">${t.only ? (isGive ? `No duplicates in ${SETS[t.set].n}. Untick "Duplicates only" to trade any card.` : tf("{@} has no {@} cards you're missing.", pn(t.name), SETS[t.set].n)) : `No ${SETS[t.set].n} cards.`}</p>`;
   return head + summary + `<div class="panel trpicker">${tabs}${sets}${grid}</div>`;
 }

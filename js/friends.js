@@ -64,14 +64,14 @@ function addFriend() {
   friendAct('cd_friend_add', { p_code: code }, r => {
     FR.code = '';
     return r.result === 'accepted'
-      ? tf('You and {@} are now friends. +{#}% coins an hour', r.name, FRIENDS.pct)
-      : tf('Friend request sent to {@}', r.name);
+      ? tf('You and {@} are now friends. +{#}% coins an hour', maskName(r.name), FRIENDS.pct)
+      : tf('Friend request sent to {@}', maskName(r.name));
   });
 }
 function acceptFriend(id) {
   const who = FR.data && FR.data.incoming.find(x => x.id === +id);
   friendAct('cd_friend_accept', { p_id: +id }, () =>
-    who ? tf('You and {@} are now friends', who.name) : 'Friend added',
+    who ? tf('You and {@} are now friends', maskName(who.name)) : 'Friend added',
   );
 }
 function removeFriend(id, what) {
@@ -115,7 +115,7 @@ function friendCardHTML(f, i) {
       `<div class="frset"><span>${s.n}</span><div class="bar"><i style="width:${((f.sets[si] || 0) / setCards(si).length) * 100}%"></i></div><b>${f.sets[si] || 0}/${setCards(si).length}</b></div>`,
   ).join('');
   return `<article class="panel frcard" style="--i:${i}">
-    <div class="frtop">${avatarHTML(f.avatar || 0, f.frame || 0, 60, tf("{@}'s profile picture", f.name))}<div><b class="frname">${esc(f.name)}${f.asc ? ` <span class="ascmk">✦${f.asc}</span>` : ''}</b>${titleHTML(f.title)}<div class="mute">${rk.n} · <span class="frc">${f.code}</span></div>${f.bio ? `<p class="frbio">${esc(clean(f.bio))}</p>` : ''}</div><div class="frsc">★ ${fmt(f.score)}</div></div>${f.badges && Object.keys(f.badges).length ? `<div class="frbadges">${badgeRow(f.badges)}</div>` : ''}
+    <div class="frtop">${avatarHTML(f.avatar || 0, f.frame || 0, 60, tf("{@}'s profile picture", maskName(f.name)))}<div><b class="frname">${pn(f.name)}${f.asc ? ` <span class="ascmk">✦${f.asc}</span>` : ''}</b>${titleHTML(f.title)}<div class="mute">${rk.n} · <span class="frc">${f.code}</span></div>${f.bio ? `<p class="frbio">${esc(clean(f.bio))}</p>` : ''}</div><div class="frsc">★ ${fmt(f.score)}</div></div>${f.badges && Object.keys(f.badges).length ? `<div class="frbadges">${badgeRow(f.badges)}</div>` : ''}
     <div class="frbody">${best ? `<div class="frbest ${slvCls(f.sleeve)}">${cardHTML(best, f.best.g)}</div>` : ''}<div class="frinfo">
       ${best ? `<div class="mute" style="font-size:13px">Most valuable pull</div><div class="frbn">${best.name}</div>` : ''}
       <div class="kv"><span>Coins an hour</span><span>${fmt(f.rate)}</span><span>Bindermaker level</span><span>${f.bm}</span><span>Packs opened</span><span>${fmt(f.packs)}</span><span>Deepest Delve floor</span><span>${dvDepth(f.dvb)}</span><span>Monsters defeated</span><span>${fmt(f.dvk || 0)}</span></div>
@@ -155,7 +155,7 @@ function vFriends() {
     ? `<h3 class="frh">Requests for you <span class="bd">${d.incoming.length}</span></h3><div class="lrows">${d.incoming
         .map(
           (r, i) =>
-            `<div class="lrow frrow" style="--i:${i}"><span class="frav">${esc(r.name[0] || '?')}</span><div><b>${esc(r.name)}</b><div class="mute" style="font-size:13px">★ ${fmt(r.score)} · ${r.code}</div></div><div class="prow"><button class="pri" data-a="frok" data-v="${r.id}">Accept</button><button data-a="frno" data-v="${r.id}">Decline</button></div></div>`,
+            `<div class="lrow frrow" style="--i:${i}"><span class="frav">${esc(r.name[0] || '?')}</span><div><b>${pn(r.name)}</b><div class="mute" style="font-size:13px">★ ${fmt(r.score)} · ${r.code}</div></div><div class="prow"><button class="pri" data-a="frok" data-v="${r.id}">Accept</button><button data-a="frno" data-v="${r.id}">Decline</button></div></div>`,
         )
         .join('')}</div>`
     : '';
@@ -163,7 +163,7 @@ function vFriends() {
     ? `<h3 class="frh">Waiting for them</h3><div class="lrows">${d.outgoing
         .map(
           (r, i) =>
-            `<div class="lrow frrow" style="--i:${i}"><span class="frav">${esc(r.name[0] || '?')}</span><div><b>${esc(r.name)}</b><div class="mute" style="font-size:13px">${r.code} · request sent</div></div><button data-a="frcancel" data-v="${r.id}">Cancel</button></div>`,
+            `<div class="lrow frrow" style="--i:${i}"><span class="frav">${esc(r.name[0] || '?')}</span><div><b>${pn(r.name)}</b><div class="mute" style="font-size:13px">${r.code} · request sent</div></div><button data-a="frcancel" data-v="${r.id}">Cancel</button></div>`,
         )
         .join('')}</div>`
     : '';
