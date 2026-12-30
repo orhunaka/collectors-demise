@@ -85,6 +85,13 @@ const NAV_GROUPS = [
       ['lore', 'Lore'],
     ],
   ],
+  [
+    'market',
+    [
+      ['market', 'Sell'],
+      ['cosm', 'Cosmetics'],
+    ],
+  ],
 ];
 const navOf = v => (NAV_GROUPS.find(([, t]) => t.some(([k]) => k === v)) || [v])[0];
 function subNav(v, b = {}) {
@@ -277,7 +284,7 @@ function vCol() {
       FLBL[id] || id,
     );
   const mast = setMastered(si);
-  return `${mast ? '<div class="setbg" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}<div class="vh"><h2>${st.n} Collection</h2>${mast ? `<span class="mastered">✦ ${t('Mastered')}</span>` : ''}</div>
+  return `${mast ? '<div class="setbg" aria-hidden="true"><i></i><i></i><i></i></div>' : bindBgHTML()}<div class="vh"><h2>${st.n} Collection</h2>${mast ? `<span class="mastered">✦ ${t('Mastered')}</span>` : ''}</div>
   ${setTabs(si, 'cset', true)}
   <div class="hero ${mast ? 'mast' : ''}"><div class="panel"><div class="big"><span class="cu" data-to="${bn}">${bn}</span><small> / ${bt} ${vs ? 'collected' : 'discovered'}</small></div><div class="bar" style="margin-top:12px"><i style="width:${(bn / bt) * 100}%"></i></div>${vs ? `<small class="mute bsub">${u} / ${setCards(si).length} cards discovered for set completion. Holo and Alt Art slots are extra.</small>` : ''}
    <div class="ms">${msFor(si)
@@ -337,7 +344,7 @@ function vCol() {
         const n = cs.length,
           st = `style="--i:${Math.min(i, 40)}"`;
         if (n)
-          return `<button class="slot" ${st} data-a="card" data-v="${c.id}${v == null ? '' : ':' + v}" aria-label="${v ? VAR[v] + ' ' : ''}${c.name}">${n > 1 ? `<span class="cnt">×${n}</span>` : ''}${cardHTML(c, cs[0].g, v == null ? showCopy(c.id).v : v)}</button>`;
+          return `<button class="slot ${slvCls()}" ${st} data-a="card" data-v="${c.id}${v == null ? '' : ':' + v}" aria-label="${v ? VAR[v] + ' ' : ''}${c.name}">${n > 1 ? `<span class="cnt">×${n}</span>` : ''}${cardHTML(c, cs[0].g, v == null ? showCopy(c.id).v : v)}</button>`;
         return v
           ? `<button class="slot" ${st} data-a="vmiss" data-v="${c.id}:${v}" aria-label="Undiscovered ${VAR[v]} ${cnoV(c, v)}"><div class="miss r${c.r} vmiss${v}"><span>${cnoV(c, v)}</span><small>${VAR[v]}</small></div></button>`
           : `<button class="slot" ${st} data-a="miss" data-v="${c.id}" aria-label="Undiscovered card ${cno(c)}"><div class="miss r${c.r}"><span>${cno(c)}</span><small>${RAR[c.ri].n}</small></div></button>`;
@@ -667,7 +674,7 @@ function vLb() {
         if (!top[i]) return '<div></div>'; // keeps #1 in the middle
         const r = top[i],
           pl = Math.min(r.rank, 3);
-        return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b${r.name.length > 11 ? ' class="lng"' : ''}>${esc(r.name)}${r.asc ? ` <span class="ascmk">✦${r.asc}</span>` : ''}${r.me ? ' (you)' : ''}</b><span>${val(kind, r)}</span><i style="height:${Math.round(hs[pl - 1] * (kind === 'score' ? 1.4 : 1))}px"></i></div>`;
+        return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b${r.name.length > 11 ? ' class="lng"' : ''}>${esc(r.name)}${r.asc ? ` <span class="ascmk">✦${r.asc}</span>` : ''}${r.me ? ' (you)' : ''}</b>${titleHTML(r.title)}<span>${val(kind, r)}</span><i style="height:${Math.round(hs[pl - 1] * (kind === 'score' ? 1.4 : 1))}px"></i></div>`;
       })
       .join('')}</div>`;
     const mine =
@@ -733,6 +740,7 @@ function render(anim) {
         friends: vFriends,
         chat: vChat,
         create: vCreate,
+        cosm: vCosm,
         updates: vUpdates,
       }[view] || vCol
     )();

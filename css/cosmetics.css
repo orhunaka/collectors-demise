@@ -1,0 +1,242 @@
+/* Cosmetics shop (v8.0): card sleeves, Binder backgrounds, titles, and the Cosmetics tab of the Market */
+/* card sleeves: the Binder slot (or a friend's best pull) becomes a frame around the card */
+.slv {
+  position: relative;
+  padding: 6px;
+  border-radius: 16px;
+}
+.slot.slv {
+  padding: 6px;
+}
+.slv .card {
+  box-shadow: 0 6px 18px #0009;
+}
+.slv::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.slv-ember {
+  background:
+    radial-gradient(circle at 0 0, #ffb347 0 6px, transparent 7px) 0 0 / 18px 18px,
+    linear-gradient(135deg, #ff8a3d, #8a1d0e 40%, #ff6a2a 60%, #5a0f06);
+  box-shadow: 0 0 24px #ff6a2a55;
+}
+.slv-ember::after {
+  box-shadow: inset 0 0 0 2px #ffd08a88;
+}
+.slv-frost {
+  background:
+    radial-gradient(circle, #fff 0 1.4px, transparent 2px) 0 0 / 11px 11px,
+    linear-gradient(160deg, #e9fbff, #7cc8ff 45%, #2a6aa8);
+  box-shadow: 0 0 24px #8fd8ff55;
+}
+.slv-frost::after {
+  box-shadow: inset 0 0 0 2px #ffffffaa;
+}
+.slv-tide {
+  background:
+    radial-gradient(circle at 50% 100%, transparent 6px, #3fe0d0 7px, transparent 8.5px) 0 0 / 16px 9px,
+    linear-gradient(180deg, #0d4a6e, #032033);
+  box-shadow: 0 0 24px #3fe0d044;
+}
+.slv-gild {
+  background: linear-gradient(135deg, #fff3c4, #d9a520 22%, #8a5a08 45%, #ffe08a 60%, #b07a10 80%, #fff3c4);
+  box-shadow: 0 0 28px #ffcf4a66;
+}
+.slv-gild::after {
+  box-shadow:
+    inset 0 0 0 1.5px #fff8dd,
+    inset 0 0 0 4px #8a5a0866;
+}
+.slv-void {
+  background: conic-gradient(from 0deg, #2a0f4a, #c18bff, #2a0f4a, #5b2a9a, #2a0f4a);
+  box-shadow: 0 0 30px #a06bff66;
+}
+.slv-void::after {
+  background: radial-gradient(circle, #fff 0 1px, transparent 1.6px) 3px 3px / 14px 14px;
+  opacity: 0.6;
+}
+.slv-vine {
+  background:
+    radial-gradient(ellipse 5px 3px at 50% 50%, #9be07b 0 80%, transparent 100%) 0 0 / 14px 14px,
+    radial-gradient(ellipse 5px 3px at 50% 50%, #4fb34f 0 80%, transparent 100%) 7px 7px / 14px 14px,
+    linear-gradient(160deg, #1f4a22, #0c2410);
+  box-shadow: 0 0 22px #4fb34f44;
+}
+.slv-storm {
+  background:
+    repeating-linear-gradient(-55deg, transparent 0 9px, #ffe45c 9px 11px, transparent 11px 20px),
+    linear-gradient(160deg, #1d2560, #070b26);
+  box-shadow: 0 0 24px #ffe45c44;
+}
+.slv-obsidian {
+  background: linear-gradient(160deg, #1a1a22, #050507);
+  box-shadow:
+    0 0 0 1px #c9d1e055,
+    0 8px 22px #000;
+}
+.slv-obsidian::after {
+  box-shadow: inset 0 0 0 1px #c9d1e099;
+}
+
+/* Binder backgrounds: a fixed layer behind the Binder page, like a mastered set's gold one */
+.cosbg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.bg-deep {
+  background:
+    linear-gradient(170deg, #9ef3ff22, transparent 30%),
+    repeating-linear-gradient(100deg, transparent 0 70px, #bff6ff0f 70px 110px),
+    radial-gradient(ellipse at 50% 0%, #0d4a6e, #031322 60%, #01060c);
+}
+.bg-stars {
+  background:
+    radial-gradient(1.5px 1.5px at 20px 30px, #fff, transparent) 0 0 / 120px 90px,
+    radial-gradient(1px 1px at 70px 60px, #fff, transparent) 0 0 / 120px 90px,
+    radial-gradient(2px 2px at 100px 15px, #ffe8a8, transparent) 0 0 / 160px 120px,
+    radial-gradient(ellipse at 70% 20%, #3a2a6e, transparent 60%),
+    #05040e;
+}
+.bg-cathedral {
+  background:
+    radial-gradient(circle at 50% -10%, #ffcf4a55, transparent 40%),
+    conic-gradient(from 180deg at 50% -10%, #c83a5a55, #3a6ad855, #4fb34f55, #ffcf4a55, #c18bff55, #c83a5a55),
+    linear-gradient(#1a1020, #0a060e);
+}
+.bg-forest {
+  background:
+    radial-gradient(ellipse 60px 120px at 10% 110%, #0a2410, transparent 70%) 0 0 / 120px 100%,
+    radial-gradient(circle at 70% 10%, #d8ffb455, transparent 35%),
+    linear-gradient(180deg, #1f4a22, #0b1f0d 70%, #050f06);
+}
+.bg-forge {
+  background:
+    radial-gradient(circle, #ffb347 0 1.2px, transparent 2px) 0 0 / 37px 53px,
+    radial-gradient(ellipse at 50% 110%, #ff6a2a88, transparent 55%),
+    linear-gradient(180deg, #1a0806, #3a0f08 70%, #5a1a0a);
+}
+.bg-aurora {
+  background:
+    linear-gradient(
+      170deg,
+      transparent 15%,
+      #4dd08a44 25%,
+      transparent 35%,
+      #c18bff44 45%,
+      transparent 55%,
+      #4fc3ff33 62%,
+      transparent 72%
+    ),
+    linear-gradient(180deg, #061a24, #0a0a1c);
+}
+
+/* titles: a small pill under (or after) a player's name */
+.ttl {
+  display: inline-block;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 13px;
+  font-family: system-ui, sans-serif;
+  padding: 1px 9px;
+  border-radius: 99px;
+  margin-top: 3px;
+}
+.ttl.t0 {
+  color: #c9c3e0;
+  background: #ffffff10;
+}
+.ttl.t1 {
+  color: #7ff0ff;
+  background: #3fe0d01c;
+  border: 1px solid #3fe0d044;
+}
+.ttl.t2 {
+  color: #ffcf4a;
+  background: linear-gradient(90deg, #ffcf4a22, #ff8a3d22);
+  border: 1px solid #ffcf4a66;
+  text-shadow: 0 0 10px #ffcf4a88;
+}
+
+.msg .mhead .ttl,
+.pod .ttl {
+  margin: 0 6px;
+  font-size: 11px;
+}
+.pod .ttl {
+  display: block;
+  width: fit-content;
+  margin: 2px auto 4px;
+}
+.phead .ttl,
+.frtop .ttl {
+  margin: 4px 0 2px;
+}
+/* the shop */
+.costabs {
+  margin-bottom: 8px;
+}
+.cosd {
+  margin: 6px 0 16px;
+}
+.cosgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 16px;
+}
+.cositem {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 14px;
+}
+.cositem.on {
+  border-color: #3fe0d0;
+  box-shadow: 0 0 0 1px #3fe0d055;
+}
+.cositem .cosinfo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cositem button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.cosprevbg {
+  height: 150px;
+  border-radius: 12px;
+  border: 1px solid #ffffff22;
+}
+.cosprevti {
+  height: 70px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  border-radius: 12px;
+  background: #0000002e;
+}
+.cos-sl .cositem > .slv {
+  max-width: 200px;
+  justify-self: center;
+  width: 100%;
+}
+@media (max-width: 560px) {
+  .cosgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .cositem {
+    padding: 10px;
+  }
+}

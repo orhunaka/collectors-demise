@@ -115,8 +115,8 @@ function friendCardHTML(f, i) {
       `<div class="frset"><span>${s.n}</span><div class="bar"><i style="width:${((f.sets[si] || 0) / setCards(si).length) * 100}%"></i></div><b>${f.sets[si] || 0}/${setCards(si).length}</b></div>`,
   ).join('');
   return `<article class="panel frcard" style="--i:${i}">
-    <div class="frtop">${avatarHTML(f.avatar || 0, f.frame || 0, 60, tf("{@}'s profile picture", f.name))}<div><b class="frname">${esc(f.name)}${f.asc ? ` <span class="ascmk">✦${f.asc}</span>` : ''}</b><div class="mute">${rk.n} · <span class="frc">${f.code}</span></div>${f.bio ? `<p class="frbio">${esc(clean(f.bio))}</p>` : ''}</div><div class="frsc">★ ${fmt(f.score)}</div></div>${f.badges && Object.keys(f.badges).length ? `<div class="frbadges">${badgeRow(f.badges)}</div>` : ''}
-    <div class="frbody">${best ? `<div class="frbest">${cardHTML(best, f.best.g)}</div>` : ''}<div class="frinfo">
+    <div class="frtop">${avatarHTML(f.avatar || 0, f.frame || 0, 60, tf("{@}'s profile picture", f.name))}<div><b class="frname">${esc(f.name)}${f.asc ? ` <span class="ascmk">✦${f.asc}</span>` : ''}</b>${titleHTML(f.title)}<div class="mute">${rk.n} · <span class="frc">${f.code}</span></div>${f.bio ? `<p class="frbio">${esc(clean(f.bio))}</p>` : ''}</div><div class="frsc">★ ${fmt(f.score)}</div></div>${f.badges && Object.keys(f.badges).length ? `<div class="frbadges">${badgeRow(f.badges)}</div>` : ''}
+    <div class="frbody">${best ? `<div class="frbest ${slvCls(f.sleeve)}">${cardHTML(best, f.best.g)}</div>` : ''}<div class="frinfo">
       ${best ? `<div class="mute" style="font-size:13px">Most valuable pull</div><div class="frbn">${best.name}</div>` : ''}
       <div class="kv"><span>Coins an hour</span><span>${fmt(f.rate)}</span><span>Bindermaker level</span><span>${f.bm}</span><span>Packs opened</span><span>${fmt(f.packs)}</span><span>Deepest Delve floor</span><span>${dvDepth(f.dvb)}</span><span>Monsters defeated</span><span>${fmt(f.dvk || 0)}</span></div>
     </div></div>

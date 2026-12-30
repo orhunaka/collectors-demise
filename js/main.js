@@ -311,6 +311,13 @@ const A = {
   },
   haptics: (v, el) => setHaptics(el.checked),
   buyoffer: v => buyOffer(v),
+  costab: v => {
+    CSH.tab = v;
+    render(true);
+  },
+  cosbuy: v => cosBuy(v),
+  coson: v => cosEquip(v.slice(0, 2), v),
+  cosoff: v => cosEquip(v, null),
   wnall: () => {
     $('#modal').classList.add('hide');
     A.nav('updates');
@@ -434,7 +441,16 @@ const A = {
     const old = S,
       badges = Object.fromEntries(Object.entries(old.badges || {}).filter(([k]) => KEEP_BADGES.includes(k)));
     fresh(old.name);
-    Object.assign(S, { badges, avatar: old.avatar, frame: old.frame, bio: old.bio, cosOwn: old.cosOwn });
+    Object.assign(S, {
+      badges,
+      avatar: old.avatar,
+      frame: old.frame,
+      bio: old.bio,
+      cosOwn: old.cosOwn,
+      sleeve: old.sleeve,
+      bindBg: old.bindBg,
+      title: old.title,
+    });
     save();
     view = 'col';
     shownCoins = null;

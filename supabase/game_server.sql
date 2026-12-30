@@ -887,6 +887,10 @@ alter table game.players add column if not exists frame int not null default 0;
 alter table game.players add column if not exists bio text not null default '';
 -- Pictures and frames unlocked later (e.g. from a season pass), as 'av5', 'fr3'; the starter ones are always owned
 alter table game.players add column if not exists cos_own text[] not null default '{}';
+-- v8.0 cosmetics shop: the sleeve, Binder background and title a player has on (null = none)
+alter table game.players add column if not exists sleeve text;
+alter table game.players add column if not exists bind_bg text;
+alter table game.players add column if not exists title text;
 -- What the game may see of a round: the options and what the card looks like, never which one it is
 
 -- How many winning designs this player doesn't own yet
@@ -917,6 +921,7 @@ create or replace function game.state(u uuid) returns jsonb language sql stable 
     'badges', p.badges,
     'asc', p.asc_level, 'perks', p.perks, 'ascOffer', game.asc_offer(u), 'ascRr', p.asc_rr, 'legacy', p.legacy,
     'avatar', p.avatar, 'frame', p.frame, 'bio', p.bio, 'cosOwn', to_jsonb(p.cos_own),
+    'sleeve', p.sleeve, 'bindBg', p.bind_bg, 'title', p.title,
     'chatUnread', game.chat_unread(u),
     'friendReqs', (select count(*) from game.friends f where f.b = u and f.accepted_at is null),
     'tradeReqs', (select count(*) from game.trades t where t.b = u),
@@ -1332,7 +1337,7 @@ create or replace function game.friend_card(u uuid) returns jsonb language sql s
                from generate_series(0, game.set_count() - 1) s),
     'dvb', p.dv_best, 'dvk', coalesce((p.stats ->> 'dvk')::int, 0), 'packs', coalesce((p.stats ->> 'packs')::int, 0),
     'best', p.stats -> 'best', 'bm', game.bm_level(u), 'rate', (game.income(u) ->> 'rate')::int,
-    'badges', p.badges, 'avatar', p.avatar, 'frame', p.frame, 'bio', p.bio,
+    'badges', p.badges, 'avatar', p.avatar, 'frame', p.frame, 'bio', p.bio, 'title', p.title, 'sleeve', p.sleeve,
     'since', (extract(epoch from p.created_at) * 1000)::bigint)
   from game.players p where p.user_id = u $$;
 
@@ -2032,7 +2037,7 @@ begin
           + coalesce((select vp from vsum where vsum.user_id = pl.user_id), 0)
           + game.perf_bonus(pl.badges)) * (1 + 0.15 * pl.asc_level)) + pl.legacy)::int score,
            coalesce((select sum(n) from set_base sb where sb.user_id = pl.user_id), 0)::int cards,
-           pl.asc_level ascn, pl.legacy lgc, pl.dv_best depth,
+           pl.asc_level ascn, pl.legacy lgc, pl.dv_best depth, pl.title ttl,
            pl.ar_rating rating, coalesce((pl.stats ->> 'ar')::int, 0) arp
       from game.players pl),
   ranked as (
@@ -2045,9 +2050,9 @@ begin
     'kind', v_kind,
     'total', (select count(*) from ranked),
     'top', coalesce((select jsonb_agg(jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards,
-              'asc', ascn, 'legacy', lgc, 'depth', depth, 'rating', rating, 'me', user_id = u) order by rk, name)
+              'asc', ascn, 'legacy', lgc, 'depth', depth, 'rating', rating, 'title', ttl, 'me', user_id = u) order by rk, name)
             from (select * from ranked order by rk, name limit 3) t), '[]'::jsonb),
-    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'asc', ascn, 'legacy', lgc, 'depth', depth, 'rating', rating)
+    'me', (select jsonb_build_object('rank', rk, 'name', name, 'score', score, 'cards', cards, 'asc', ascn, 'legacy', lgc, 'depth', depth, 'rating', rating, 'title', ttl)
              from ranked where user_id = u))
   into v;
   return v;
@@ -2071,7 +2076,7 @@ begin
 end $$;
 
 create or replace function game.chat_json(c game.chat, u uuid) returns jsonb language sql stable set search_path = '' as $$
-  select jsonb_build_object('id', c.id, 'name', p.name, 'asc', p.asc_level, 'gm', game.is_admin(c.user_id), 'me', c.user_id = u, 'body', c.body, 'hidden', c.hidden,
+  select jsonb_build_object('id', c.id, 'name', p.name, 'asc', p.asc_level, 'title', p.title, 'gm', game.is_admin(c.user_id), 'me', c.user_id = u, 'body', c.body, 'hidden', c.hidden,
                             'at', (extract(epoch from c.created_at) * 1000)::bigint, 'sys', c.sys)
     from game.players p where p.user_id = c.user_id $$;
 
@@ -3791,4 +3796,65 @@ begin
     revoke all on function public.cd_offers() from anon; revoke all on function public.cd_buy_offer(int) from anon; end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
     grant execute on function public.cd_offers() to authenticated; grant execute on function public.cd_buy_offer(int) to authenticated; end if;
+end $$;
+
+-- ---------- Cosmetics shop (v8.0) ----------
+-- Card sleeves (sl_), Binder backgrounds (bg_) and titles (ti_), bought with coins at fixed prices: no random boxes.
+-- What's bought goes into cos_own next to the boss pictures and crests; one of each kind can be on at a time.
+create or replace function game.cos_price(p_key text) returns int language sql immutable set search_path = '' as $$
+  select case p_key
+    when 'sl_vine' then 50000 when 'sl_storm' then 50000 when 'sl_obsidian' then 50000
+    when 'sl_ember' then 250000 when 'sl_frost' then 250000 when 'sl_tide' then 250000
+    when 'sl_void' then 1000000 when 'sl_gild' then 2500000
+    when 'bg_stars' then 50000 when 'bg_forest' then 50000
+    when 'bg_deep' then 250000 when 'bg_forge' then 250000 when 'bg_aurora' then 250000
+    when 'bg_cathedral' then 1500000
+    when 'ti_collector' then 50000 when 'ti_ripper' then 50000 when 'ti_owl' then 50000 when 'ti_shark' then 50000
+    when 'ti_hunter' then 250000 when 'ti_diver' then 250000 when 'ti_forge' then 250000 when 'ti_keeper' then 250000
+    when 'ti_worlds' then 1000000 when 'ti_lastlight' then 3000000 when 'ti_pristine' then 5000000
+  end $$;
+
+create or replace function public.cd_cos_buy(p_key text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players; v_price int := game.cos_price(p_key);
+begin
+  pl := game.lock_player(u);
+  if v_price is null then raise exception 'That item is not in the shop.'; end if;
+  if p_key = any(pl.cos_own) then raise exception 'You already own that.'; end if;
+  if pl.coins < v_price then raise exception 'Not enough coins: it costs % coins.', v_price; end if;
+  update game.players set coins = coins - v_price, cos_own = array_append(cos_own, p_key),
+         sleeve = case when p_key like 'sl\_%' then p_key else sleeve end,
+         bind_bg = case when p_key like 'bg\_%' then p_key else bind_bg end,
+         title = case when p_key like 'ti\_%' then p_key else title end
+   where user_id = u;
+  perform game.stat_add(u, 'cosb', 1);
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+-- put one on (p_key null takes that kind off)
+create or replace function public.cd_cos_equip(p_kind text, p_key text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := game.me(); pl game.players;
+begin
+  pl := game.lock_player(u);
+  if p_kind not in ('sl', 'bg', 'ti') then raise exception 'That item is not in the shop.'; end if;
+  if p_key is not null and (left(p_key, 3) <> p_kind || '_' or not p_key = any(pl.cos_own)) then
+    raise exception 'You don''t own that yet.'; end if;
+  update game.players set
+    sleeve = case when p_kind = 'sl' then p_key else sleeve end,
+    bind_bg = case when p_kind = 'bg' then p_key else bind_bg end,
+    title = case when p_kind = 'ti' then p_key else title end
+   where user_id = u;
+  return jsonb_build_object('state', game.state(u));
+end $$;
+
+revoke all on function game.cos_price(text) from public;
+revoke all on function public.cd_cos_buy(text) from public;
+revoke all on function public.cd_cos_equip(text, text) from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on function public.cd_cos_buy(text) from anon; revoke all on function public.cd_cos_equip(text, text) from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    grant execute on function public.cd_cos_buy(text) to authenticated; grant execute on function public.cd_cos_equip(text, text) to authenticated; end if;
 end $$;

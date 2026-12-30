@@ -117,6 +117,7 @@ function helpTopics() {
         'Your best copy of each card is always kept (and your best Holo and Alt Art copy too), so only true duplicates are listed.',
         'Price depends on rarity, grade and set: Mint 90+ sells for 2.5×, Gem Mint 95+ for 4× and a Pristine 100 for 12×.',
         'Sell one card at a time, every Common and Uncommon at once, or all duplicates at once.',
+        'The <b>Cosmetics</b> tab sells card sleeves, Binder backgrounds and titles for coins, at fixed prices. Buy one and it goes on at once; switch between the ones you own any time. Friends see your title and sleeve.',
       ],
     ],
     [

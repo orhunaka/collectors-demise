@@ -318,5 +318,5 @@ document.addEventListener('input', e => {
 function profileHead() {
   const rk = rank(score()),
     bio = (S.bio || '').trim();
-  return `<div class="panel phead">${avatarHTML(myAv(), myFr(), 104, 'Your profile picture')}<div class="phinfo"><div class="phname">${esc(S.name)}${ascLevel() ? ` <span class="ascmk">✦${ascLevel()}</span>` : ''}</div><div class="mute">${rk.n}${S.friendCode ? ` · <span class="frc">${S.friendCode}</span>` : ''}</div><p class="phbio ${bio ? '' : 'mute'}">${bio ? esc(clean(bio)) : 'No About me yet. Tell other collectors something about yourself.'}</p></div><button data-a="pfedit">Edit profile</button></div>`;
+  return `<div class="panel phead">${avatarHTML(myAv(), myFr(), 104, 'Your profile picture')}<div class="phinfo"><div class="phname">${esc(S.name)}${ascLevel() ? ` <span class="ascmk">✦${ascLevel()}</span>` : ''}</div>${titleHTML(S.title)}<div class="mute">${rk.n}${S.friendCode ? ` · <span class="frc">${S.friendCode}</span>` : ''}</div><p class="phbio ${bio ? '' : 'mute'}">${bio ? esc(clean(bio)) : 'No About me yet. Tell other collectors something about yourself.'}</p></div><button data-a="pfedit">Edit profile</button></div>`;
 }
