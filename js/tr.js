@@ -2,7 +2,7 @@
 // Built from the translation tables; numbers are {#}, names {@}.
 'use strict';
 const TR_DICT = {"Collector's Demise":"Collector's Demise",
-"Glowing elemental cards and endless collecting. Every copy you pull has a rarity and a grade out of {#}. Find them all, chase perfect grades, and take your binder into the Dungeon, the Arena and the World Boss.":"Parlayan element kartları ve bitmeyen bir koleksiyon. Çektiğin her kopyanın bir nadirliği ve {#} üzerinden bir derecesi var. Hepsini bul, kusursuz derecelerin peşine düş ve albümünü Zindan'a, Arena'ya ve Dünya Boss'una taşı.",
+"Glowing elemental cards and endless collecting. Every copy you pull has a rarity and a grade out of {#}. Find them all, chase perfect grades, and take your binder into the Delve, the Arena and the World Boss.":"Parlayan element kartları ve bitmeyen bir koleksiyon. Çektiğin her kopyanın bir nadirliği ve {#} üzerinden bir derecesi var. Hepsini bul, kusursuz derecelerin peşine düş ve albümünü Dehliz'e, Arena'ya ve Dünya Boss'una taşı.",
 "Start":"Başla",
 "Terms of Use":"Kullanım Koşulları",
 "Privacy policy":"Gizlilik politikası",
