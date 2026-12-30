@@ -2426,21 +2426,6 @@ button.trmini::after {
     height: calc(calc(100vh / var(--z, 1)) - 250px);
     height: calc(calc(100dvh / var(--z, 1)) - 250px);
     min-height: 320px;
-    /* edge to edge on phones: cancel the page's side padding */
-    margin-left: -16px;
-    margin-right: -16px;
-    border-radius: 0;
-    border-left: 0;
-    border-right: 0;
-  }
-  .chatlog {
-    padding: 12px 10px;
-  }
-  .msg {
-    max-width: 90%;
-  }
-  .chatbar {
-    padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 }
 
