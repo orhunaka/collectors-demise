@@ -2119,4 +2119,6 @@ const TR_DICT = {"Collector's Demise":"Collector's Demise",
 "Each Ascension level adds {#}% to your score, forever. Legacy banked before v{#} stays on your score.":"Her Yükseliş seviyesi puanına kalıcı olarak %{#} ekler. v{#} öncesinde saklanan Miras puanında kalır.",
 "In every set, {@} and better pulls can come out as a <b>Holo</b> or a sketchbook <b>Alt Art</b>. Each set's Holo and Alt Art packs open with the set and bring only them.":"Her sette {@} ve daha iyi çekilişler <b>Holo</b> ya da eskiz tarzı <b>Alt Art</b> olarak çıkabilir. Her setin Holo ve Alt Art paketleri setle birlikte açılır ve yalnızca bunları getirir.",
 "Four boards: collection score, Ascension, cards found and Delve depth. Each shows the top {#} and where you stand.":"Dört tablo: koleksiyon puanı, Yükseliş, bulunan kartlar ve Dehliz derinliği. Her biri ilk {#} kişiyi ve senin yerini gösterir.",
-"Ascending now raises your score bonus to <b>+{#}%</b>.":"Şimdi yükselirsen puan bonusun <b>+%{#}</b> olur."};
+"Ascending now raises your score bonus to <b>+{#}%</b>.":"Şimdi yükselirsen puan bonusun <b>+%{#}</b> olur.",
+"Festive theme":"Bayram teması",
+"Snow, lights and gift-wrapped packs until {#} January":"Kar, ışıklar ve hediye paketli kutular {#} Ocak'a kadar"};

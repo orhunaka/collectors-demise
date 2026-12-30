@@ -515,6 +515,32 @@ function applyZoom(z) {
   r.style.zoom = z === 1 ? '' : z;
   r.style.setProperty('--z', z);
 }
+// Christmas theme: on by itself from 15 December to 6 January, unless the player switches it off (this device)
+const xmasSeason = () => {
+  const d = new Date(),
+    m = d.getMonth(),
+    day = d.getDate();
+  return (m === 11 && day >= 15) || (m === 0 && day <= 6);
+};
+const xmasOn = () => {
+  try {
+    return xmasSeason() && localStorage.getItem('cd_xmas') !== '0';
+  } catch (_) {
+    return xmasSeason();
+  }
+};
+function applyXmas() {
+  const on = xmasOn();
+  document.body.classList.toggle('xmas', on);
+  let s = document.getElementById('snow');
+  if (on && !s) {
+    s = document.createElement('div');
+    s.id = 'snow';
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<i></i><i></i><i></i>';
+    document.body.appendChild(s);
+  } else if (!on && s) s.remove();
+}
 function vSettings() {
   const vol = (id, k, label, v) =>
     `<label class="vol" for="${id}"><span>${label}</span><input type="range" id="${id}" data-vol="${k}" min="0" max="100" step="1" value="${Math.round(v * 100)}"><b id="${id}-v">${Math.round(v * 100)}%</b></label>`;
@@ -530,7 +556,7 @@ function vSettings() {
     'zoom',
     'Zoom',
     'zdd',
-  )}</label></div>
+  )}</label>${xmasSeason() ? `<label class="tgl"><span>Festive theme<small class="mute">Snow, lights and gift-wrapped packs until 6 January</small></span><input type="checkbox" data-a="xmas" ${xmasOn() ? 'checked' : ''}></label>` : ''}</div>
   <div class="panel"><h3>${CLOUD.user ? 'Account' : 'Player'}</h3>${CLOUD.user ? `<p style="margin-top:0">Signed in as <b>${esc(CLOUD.user.email || '')}</b> (${esc(S.name)})<br><span class="mute" id="sync">${CLOUD.status || 'Saved to your account'}</span></p>` : `<p class="mute" style="margin-top:0">Playing as <b>${esc(S.name)}</b>. Progress saves in this browser under your collector name.</p>`}<div class="prow">${CLOUD.user ? '<button data-a="logout">Log out</button>' : '<button data-a="switch">Switch collector</button>'}<button data-a="reset" style="${armReset ? 'background:var(--bad);color:#fff' : ''}">${armReset ? 'Tap again to wipe' : 'Reset progress'}</button></div><small class="mute rsnote">${armReset ? 'This wipes everything: cards, coins, quests, the Delve, Ascension and badges. You keep one-time badges like Gametester, your profile and your unlocked pictures and frames.' : 'Reset progress starts you over from scratch, Ascension and badges included.'}</small><label class="tgl"><span>Hide offensive words<small class="mute">In chat and on player-made cards</small></span><input type="checkbox" data-a="wfilter" ${FILTER.on ? 'checked' : ''}></label>${CLOUD.user ? '<button class="lnk dellnk" style="color:inherit" data-a="blocked">Blocked players</button><button class="lnk dellnk" data-a="delaccask">Delete my account</button>' : ''}</div>
   <div class="panel"><h3>About</h3><div class="kv"><span>Version</span><span><button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></span></div><p class="mute" style="font-size:14px;margin:12px 0 0"><a href="terms.html" style="color:inherit">Terms of Use</a> · <a href="privacy.html" style="color:inherit">Privacy policy</a> · Contact: hello@collectorsdemise.com</p></div>
   </div>`;

@@ -1,0 +1,171 @@
+/* Christmas theme (seasonal, 15 December - 6 January, can be switched off in Settings): snow, a light garland, warm red and pine glows, gift-wrapped packs, a hat on the logo.
+   Everything hangs off body.xmas, so switching it off is just removing the class. */
+body.xmas {
+  background:
+    radial-gradient(1200px 600px at 70% -10%, #5a1626 0, transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, #0f3a26 0, transparent 60%), var(--bg);
+  background-attachment: fixed;
+}
+/* falling snow: three layers of soft flakes drifting at different speeds, behind everything you can click */
+#snow {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  overflow: hidden;
+}
+#snow i {
+  position: absolute;
+  inset: -100% 0 0;
+  background-repeat: repeat;
+  animation: snowfall linear infinite;
+  opacity: 0.8;
+}
+#snow i:nth-child(1) {
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #fff, transparent),
+    radial-gradient(2px 2px at 140px 90px, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 90px 160px, #fff, transparent),
+    radial-gradient(2px 2px at 220px 200px, #fff, transparent);
+  background-size: 260px 240px;
+  animation-duration: 22s;
+  opacity: 0.55;
+}
+#snow i:nth-child(2) {
+  background-image:
+    radial-gradient(3px 3px at 60px 50px, #fff, transparent),
+    radial-gradient(2.5px 2.5px at 250px 140px, #fff, transparent),
+    radial-gradient(3px 3px at 170px 260px, #fff, transparent);
+  background-size: 340px 320px;
+  animation-duration: 16s;
+  opacity: 0.6;
+}
+#snow i:nth-child(3) {
+  background-image:
+    radial-gradient(4px 4px at 100px 80px, #ffffffdd, transparent),
+    radial-gradient(3.5px 3.5px at 330px 300px, #ffffffcc, transparent);
+  background-size: 460px 420px;
+  animation-duration: 11s;
+  filter: blur(0.6px);
+  opacity: 0.5;
+}
+@keyframes snowfall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(40px, 50%, 0);
+  }
+}
+/* a string of lights along the bottom of the header */
+body.xmas header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 14px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 12px 9px, #ff4d5e 0 3.5px, #ff4d5e55 4.5px, transparent 8px),
+    radial-gradient(circle at 36px 9px, #ffd34d 0 3.5px, #ffd34d55 4.5px, transparent 8px),
+    radial-gradient(circle at 60px 9px, #4dd08a 0 3.5px, #4dd08a55 4.5px, transparent 8px),
+    radial-gradient(circle at 84px 9px, #5fb4ff 0 3.5px, #5fb4ff55 4.5px, transparent 8px),
+    radial-gradient(ellipse 48px 6px at 48px 2px, transparent 0 4px, #2b4a32 5px, transparent 6.5px);
+  background-size: 96px 14px;
+  animation: twinkle 2.4s steps(1) infinite;
+}
+body.xmas header {
+  position: sticky;
+}
+@keyframes twinkle {
+  50% {
+    filter: hue-rotate(90deg) brightness(1.25);
+  }
+}
+/* a thin, uneven layer of snow resting on the top edge of the bigger panels */
+body.xmas .panel {
+  position: relative;
+}
+body.xmas .panel::before {
+  content: '';
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: -6px;
+  height: 11px;
+  pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 12' preserveAspectRatio='none'><path d='M0 6C6 2 14 1 22 4s14 5 22 2 18-6 28-3 12 6 22 4 14-5 24-4 12 5 20 4 14-4 22-2V12H0z' fill='%23eef4ff'/><path d='M0 9c20 1 40 0 60 1s50 0 100-1' stroke='%23c9d6ea' stroke-width='1' fill='none'/></svg>")
+    0 0 / 160px 11px repeat-x;
+  filter: drop-shadow(0 2px 2px #0005);
+  opacity: 0.85;
+}
+/* packs wrapped as gifts: a ribbon across and down, with a bow on top */
+body.xmas .pbox::before,
+body.xmas .pbox::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+body.xmas .pbox::before {
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 5px),
+      #c81f35 calc(50% - 5px),
+      #ff6474 50%,
+      #c81f35 calc(50% + 5px),
+      transparent calc(50% + 5px)
+    ),
+    linear-gradient(
+      transparent calc(62% - 5px),
+      #c81f35 calc(62% - 5px),
+      #ff6474 62%,
+      #c81f35 calc(62% + 5px),
+      transparent calc(62% + 5px)
+    );
+  opacity: 0.5;
+}
+body.xmas .pbox::after {
+  left: calc(50% - 26px);
+  top: 4px;
+  width: 52px;
+  height: 26px;
+  background:
+    radial-gradient(ellipse 13px 10px at 13px 13px, #ff5a6a 0 70%, #a5142a 72% 100%, transparent 101%),
+    radial-gradient(ellipse 13px 10px at 39px 13px, #ff5a6a 0 70%, #a5142a 72% 100%, transparent 101%),
+    radial-gradient(circle at 26px 13px, #ffd34d 0 5px, transparent 5.5px);
+  filter: drop-shadow(0 2px 3px #0008);
+}
+/* a Santa hat on the "C" of the game's name in the menu */
+body.xmas .dhead b {
+  position: relative;
+}
+body.xmas .dhead b::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: -15px;
+  width: 30px;
+  height: 26px;
+  transform: rotate(-16deg);
+  pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'><path d='M4 26C8 12 18 4 30 6c4 1 6 5 5 10-2-3-5-4-8-3 2 4 2 9 1 13z' fill='%23d8243a'/><path d='M14 8c6-3 13-3 16 0' stroke='%23ff7a86' stroke-width='2' fill='none' opacity='.6'/><rect x='1' y='23' width='31' height='8' rx='4' fill='%23f4f8ff'/><circle cx='35' cy='17' r='4.5' fill='%23f4f8ff'/></svg>")
+    center / contain no-repeat;
+  filter: drop-shadow(0 2px 2px #0007);
+}
+/* phones: the menu title sits close to the top, so leave room for the hat */
+body.xmas .dpanel .dhead {
+  padding-top: 18px;
+}
+body:not(.xmas) #snow {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #snow i,
+  body.xmas header::after {
+    animation: none;
+  }
+}

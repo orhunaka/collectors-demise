@@ -310,6 +310,12 @@ const A = {
     } else toast('Still offline. Check your connection.');
   },
   haptics: (v, el) => setHaptics(el.checked),
+  xmas: (v, el) => {
+    try {
+      localStorage.setItem('cd_xmas', el.checked ? '1' : '0');
+    } catch (_) {}
+    applyXmas();
+  },
   chatsend: () => chatSend(),
   chatdel: v => chatDelete(v),
   upsel: v => upPick(v),
@@ -682,6 +688,7 @@ setInterval(() => {
   $$('.frt').forEach(t => (t.textContent = tm((S[t.dataset.k] || 0) - Date.now())));
 }, 1000);
 
+applyXmas();
 const hot = window.claude?.hot;
 if (!CLOUD.on) hot?.snapshot?.(() => (S ? { S, view } : {}));
 const boot = d => {
