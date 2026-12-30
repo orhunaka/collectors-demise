@@ -1,4 +1,4 @@
-/* Christmas theme (seasonal, 15 December - 6 January, can be switched off in Settings): snow, a light garland, warm red and pine glows, gift-wrapped packs, a hat on the logo.
+/* Christmas theme (seasonal, 15 December - 6 January, can be switched off in Settings): snow, warm red and pine glows, gift-wrapped packs, a hat on the logo.
    Everything hangs off body.xmas, so switching it off is just removing the class. */
 body.xmas {
   background:
@@ -55,32 +55,6 @@ body.xmas {
   }
   to {
     transform: translate3d(40px, 50%, 0);
-  }
-}
-/* a string of lights along the bottom of the header */
-body.xmas header::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -6px;
-  height: 14px;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 12px 9px, #ff4d5e 0 3.5px, #ff4d5e55 4.5px, transparent 8px),
-    radial-gradient(circle at 36px 9px, #ffd34d 0 3.5px, #ffd34d55 4.5px, transparent 8px),
-    radial-gradient(circle at 60px 9px, #4dd08a 0 3.5px, #4dd08a55 4.5px, transparent 8px),
-    radial-gradient(circle at 84px 9px, #5fb4ff 0 3.5px, #5fb4ff55 4.5px, transparent 8px),
-    radial-gradient(ellipse 48px 6px at 48px 2px, transparent 0 4px, #2b4a32 5px, transparent 6.5px);
-  background-size: 96px 14px;
-  animation: twinkle 2.4s steps(1) infinite;
-}
-body.xmas header {
-  position: sticky;
-}
-@keyframes twinkle {
-  50% {
-    filter: hue-rotate(90deg) brightness(1.25);
   }
 }
 /* a thin, uneven layer of snow resting on the top edge of the bigger panels */
@@ -169,8 +143,7 @@ body:not(.xmas) #snow {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  #snow i,
-  body.xmas header::after {
+  #snow i {
     animation: none;
   }
 }
