@@ -1,9 +1,10 @@
-// Coin income: the binder earns coins every hour: 1,000, plus 50 per card found, plus 1 per collection score point,
+// Coin income: the binder earns coins every hour: 1,000, plus 50 per card found, plus 150 × the square root of the
+// collection score (v8.0.3; it was 1 per point, which let the biggest binders earn far more than anything costs),
 // then +5% per Bindermaker level above 1 and +10% per friend (up to 10, online only). While away it builds for 8 hours plus 15 minutes per level above 1.
 // When signed in, the server keeps the clock and pays out; offline play uses the same rules locally.
 'use strict';
 
-const INCOME = { base: 1000, perCard: 50, perScore: 1, capH: 8, tickMs: 60 * 1000 };
+const INCOME = { base: 1000, perCard: 50, scoreK: 150, capH: 8, tickMs: 60 * 1000 };
 const HOUR = 3600 * 1000;
 // "12.75" hours reads as "12¾"
 const hrs = h => {
@@ -18,7 +19,7 @@ function incomeInfo() {
   const cards = uniq(),
     sc = score(),
     fromCards = INCOME.perCard * cards,
-    fromScore = Math.floor(sc / INCOME.perScore),
+    fromScore = Math.floor(INCOME.scoreK * Math.sqrt(Math.max(0, sc))),
     l = bmLevel();
   return {
     base: INCOME.base,

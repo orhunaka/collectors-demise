@@ -496,7 +496,7 @@ function incomeHTML() {
   const inc = incomeInfo();
   return `<div class="panel income"><h3>Coin income</h3>
    <div class="irate"><span class="coin"></span><b>${fmt(inc.rate)}</b><span class="mute">coins an hour</span></div>
-   <div class="kv"><span>Every collector</span><span>+${fmt(inc.base)}</span><span>Cards found (${inc.cards}), ${INCOME.perCard} each</span><span>+${fmt(inc.fromCards ?? INCOME.perCard * inc.cards)}</span><span>Collection score (${fmt(inc.score)}), ${INCOME.perScore === 1 ? '1 per point' : `1 per ${INCOME.perScore}`}</span><span>+${fmt(inc.fromScore)}</span>${inc.bmPct ? `<span>Bindermaker level ${inc.bmLevel}</span><span>+${inc.bmPct}%</span>` : ''}${inc.friendPct ? `<span>Friends (${inc.friends}), ${FRIENDS.pct}% each up to ${FRIENDS.max}</span><span>+${inc.friendPct}%</span>` : ''}${inc.ascPct ? `<span>Golden Touch (Ascension perk)</span><span>+${inc.ascPct}%</span>` : ''}<span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div></div>`;
+   <div class="kv"><span>Every collector</span><span>+${fmt(inc.base)}</span><span>Cards found (${inc.cards}), ${INCOME.perCard} each</span><span>+${fmt(inc.fromCards ?? INCOME.perCard * inc.cards)}</span><span>Collection score (${fmt(inc.score)}), ${tf('{#} × its square root', INCOME.scoreK)}</span><span>+${fmt(inc.fromScore)}</span>${inc.bmPct ? `<span>Bindermaker level ${inc.bmLevel}</span><span>+${inc.bmPct}%</span>` : ''}${inc.friendPct ? `<span>Friends (${inc.friends}), ${FRIENDS.pct}% each up to ${FRIENDS.max}</span><span>+${inc.friendPct}%</span>` : ''}${inc.ascPct ? `<span>Golden Touch (Ascension perk)</span><span>+${inc.ascPct}%</span>` : ''}<span>Earned so far</span><span>${fmt(S.stats.inc || 0)}</span></div></div>`;
 }
 
 function vProfile() {

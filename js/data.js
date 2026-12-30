@@ -608,6 +608,33 @@ const RANKS = [
 // Release notes shown on the Updates page, newest first.
 const UPDATES = [
   {
+    v: '8.0.3',
+    date: '2026-12-30',
+    title: 'Coin balance',
+    intro: 'Coins mean something again, at every size of binder.',
+    groups: [
+      [
+        'Hourly income',
+        [
+          'Your binder now earns 150 × the square root of your collection score each hour, in place of 1 coin per score point. Cards found and every bonus count as before.',
+          'Small and middle binders earn about the same or a little more. The very biggest binders earn less than before, but still the most, and their income keeps growing as they collect.',
+          'Coins you already have stay yours.',
+        ],
+      ],
+      [
+        'Also new since v8.0',
+        [
+          'Cosmetics shop in the Market: card sleeves, Binder backgrounds and titles, for coins at fixed prices.',
+          'Missing cards today: 3 cards you are missing, offered every day in the Pack Shop.',
+          'Mastered sets retire their packs, and their unopened packs become packs of your newest set.',
+          'A shorter menu: Social (Friends and Chat), Guide (How to Play and Lore), and the Grade Forge as a tab of the Binder.',
+          "The Creator's Dashboard contest now runs for a month.",
+          'Festive theme until 6 January, with a switch in Settings.',
+        ],
+      ],
+    ],
+  },
+  {
     v: '8.0.2',
     date: '2026-12-29',
     title: 'Grave Six: graphics',

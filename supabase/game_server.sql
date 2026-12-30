@@ -663,14 +663,15 @@ create or replace function game.bm_size(p_level int) returns int language sql im
 create or replace function game.bm_reward(p_level int) returns int language sql immutable set search_path = '' as $$
   select 2 * game.bm_size(p_level) + 5 * p_level $$;
 
--- Hourly income x10: 1,000, plus 50 per different card found, plus 1 per collection score point,
+-- Hourly income: 1,000, plus 50 per different card found, plus 150 x the square root of the collection score (v8.0.3;
+-- it was 1 per point, which let the biggest binders earn far more than anything costs),
 -- then +5% for each Bindermaker level above 1 and +10% per friend (up to 10 friends).
 -- Income builds up while the player is away for 8 hours, plus 15 minutes per Bindermaker level above 1.
 create or replace function game.income(u uuid) returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('base', 1000, 'cards', x.cards, 'fromCards', 50 * x.cards, 'score', x.score,
-                            'fromScore', x.score, 'bmLevel', x.l, 'bmPct', 5 * (x.l - 1),
+                            'fromScore', floor(150 * sqrt(greatest(x.score, 0)))::int, 'bmLevel', x.l, 'bmPct', 5 * (x.l - 1),
                             'friends', x.f, 'friendPct', 10 * least(x.f, 10), 'ascPct', 25 * x.g,
-                            'rate', floor((1000 + 50 * x.cards + x.score)
+                            'rate', floor((1000 + 50 * x.cards + floor(150 * sqrt(greatest(x.score, 0))))
                                           * (1 + 0.05 * (x.l - 1) + 0.10 * least(x.f, 10) + 0.25 * x.g))::int,
                             'capH', 8 + 0.25 * (x.l - 1))
     from (select (select count(distinct card_id) from game.copies where user_id = u)::int cards,
