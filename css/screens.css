@@ -2341,9 +2341,10 @@ button.trmini::after {
 .chatbox {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  /* fills the window: everything above it (header, title) and the note below take about 214px */
-  height: max(420px, calc(calc(100vh / var(--z, 1)) - var(--chat-gap, 214px)));
-  height: max(420px, calc(calc(100dvh / var(--z, 1)) - var(--chat-gap, 214px)));
+  /* fills the window: everything above it (header, title) and the note below take about 214px, plus the
+     phone's status bar and home bar in the iOS app (without them the send bar slid off the bottom) */
+  height: max(420px, calc(calc(100vh / var(--z, 1)) - var(--chat-gap, 214px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  height: max(420px, calc(calc(100dvh / var(--z, 1)) - var(--chat-gap, 214px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   padding: 0;
   overflow: hidden;
 }
@@ -2423,8 +2424,8 @@ button.trmini::after {
     max-width: 180px;
   }
   .chatbox {
-    height: calc(calc(100vh / var(--z, 1)) - 250px);
-    height: calc(calc(100dvh / var(--z, 1)) - 250px);
+    height: calc(calc(100vh / var(--z, 1)) - 250px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    height: calc(calc(100dvh / var(--z, 1)) - 250px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     min-height: 320px;
   }
 }
