@@ -616,7 +616,7 @@ const UPDATES = [
       [
         'Hourly income',
         [
-          'Your binder now earns 150 × the square root of your collection score each hour, in place of 1 coin per score point. Cards found and every bonus count as before.',
+          'Your binder now earns 250 × the square root of your collection score each hour, in place of 1 coin per score point. Cards found and every bonus count as before.',
           'Small and middle binders earn about the same or a little more. The very biggest binders earn less than before, but still the most, and their income keeps growing as they collect.',
           'Coins you already have stay yours.',
         ],
