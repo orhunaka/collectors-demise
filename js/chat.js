@@ -188,9 +188,27 @@ function chatPaint() {
   log.innerHTML = chatLogHTML();
   if (rooms) rooms.innerHTML = chatRoomsHTML();
   header(); // the menu's Chat badge follows the unread counts
+  chatFit();
   if (atEnd || !chatPaint.seen || chatPaint.seen !== chatKey()) log.scrollTop = log.scrollHeight;
   chatPaint.seen = chatKey();
 }
+
+// The chat is one screen: the box takes exactly the room the window has left, so the page itself never scrolls
+// (the fixed CSS heights guessed the space above it, and the Social tabs, the iPhone bars and zoom threw them off).
+// It measures how much one pixel of box height moves the page, so it works at any zoom.
+function chatFit() {
+  const box = $('.chatbox'),
+    de = document.documentElement;
+  if (view !== 'chat' || !box) return;
+  box.style.height = '';
+  const h0 = box.offsetHeight,
+    s0 = de.scrollHeight;
+  box.style.height = h0 - 40 + 'px';
+  const k = (s0 - de.scrollHeight) / 40 || 1,
+    over = s0 - innerHeight;
+  box.style.height = Math.max(200, Math.floor(h0 - over / k) - 1) + 'px';
+}
+addEventListener('resize', () => chatFit());
 
 function vChat() {
   if (!ONLINE())
