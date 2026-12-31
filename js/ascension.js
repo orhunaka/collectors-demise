@@ -72,11 +72,9 @@ const sellValue = (c, g, v) =>
   Math.round(value(c, g) * (v === 1 ? 2 : v === 2 ? 3 : 1) * (1 + 0.2 * perkLv('sense')));
 
 const ascLevel = () => (S && S.asc) || 0;
-// The sets the next Ascension asks for must be complete, plus the Holo and Alt Art of every set already unlocked
-const varDone = si => [1, 2].every(v => varIn(si, v)[0] >= varIn(si, v)[1]);
-const ascReady = () =>
-  SETS.slice(0, ascSets(ascLevel())).every((_, si) => uniqIn(si) >= setCards(si).length) &&
-  SETS.every((_, si) => si >= ascLevel() || varDone(si));
+// The sets the next Ascension asks for must be complete (normal cards only, as on the server since v8.0). Once every
+// set is asked for, each further Ascension asks for every set again: there is no top level.
+const ascReady = () => SETS.slice(0, ascSets(ascLevel())).every((_, si) => uniqIn(si) >= setCards(si).length);
 // The three perks offered for the next Ascension: fixed for each level unless the player buys a Perk Reroll
 // (the server decides online; offline the same idea runs here)
 function ascOffer() {

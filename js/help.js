@@ -32,7 +32,7 @@ function helpTopics() {
       'col',
       'Your collection, set by set.',
       [
-        'Every card you have found is shown with the grade of your best copy. Cards you have not found yet are dark slots with their number. Once the Holo and Alt Art of a set are unlocked (see Ascension), each of its Epic, Legendary and Mythic cards also gets a Holo and an Alt Art slot. Set completion still counts only the regular cards.',
+        'Every card you have found is shown with the grade of your best copy. Cards you have not found yet are dark slots with their number. Each Epic, Legendary and Mythic card also has a Holo and an Alt Art slot. Set completion still counts only the regular cards.',
         'Tap a card to see its details: its stats, what it is strong against and every copy you own. You can sell spare copies from there.',
         'Use the filters to find cards by element or rarity, or to show only what you are missing.',
         'Reach card-count milestones and finish element sets (every card of one element) to claim coins and packs right on this page.',
@@ -139,7 +139,7 @@ function helpTopics() {
       'asc',
       'Start over, stronger, once you have every card.',
       [
-        'Each Ascension asks for one more complete set: your first needs only Genesis, the second Genesis and Eclipse, the third adds Requiem, the fourth Zenith and the fifth Abyss. Only the normal cards count, not Holo or Alt Art. Your cards, packs and coins reset; your badges, friends, stats and perks stay.',
+        'Each Ascension asks for one more complete set: your first needs only Genesis, the second Genesis and Eclipse, the third adds Requiem, the fourth Zenith and the fifth Abyss. After that, every Ascension asks for every set, and there is no top level. Only the normal cards count, not Holo or Alt Art. Your cards, packs and coins reset; your badges, friends, stats and perks stay.',
         'Each time you ascend you pick one of three <b>perks</b> that last forever, like more coins an hour or better odds in packs. Not happy with the three on offer? A <b>Perk Reroll</b> shows three new ones for 50,000 coins, 15% more each time, back to 50,000 after you ascend.',
         'Each Ascension level adds 15% to your score, forever. Legacy banked before v8.0 stays on your score.',
         "In every set, Epic and better pulls can come out as a <b>Holo</b> or a sketchbook <b>Alt Art</b>. Each set's Holo and Alt Art packs open with the set and bring only them.",
