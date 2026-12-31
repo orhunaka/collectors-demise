@@ -173,7 +173,7 @@ function designHTML(d, i, opts = {}) {
                   : `<button class="crrep ${CR.rep === d.id ? 'arm' : ''}" data-a="crrep" data-v="${d.id}">${CR.rep === d.id ? 'Report?' : '⚑'}</button>`
               }`
         }${CR.data.admin && !d.mine ? `<button class="frrm ${CR.del === d.id ? 'arm' : ''}" data-a="crdel" data-v="${d.id}" title="Admin: delete">${CR.del === d.id ? 'Tap again' : '🗑'}</button>` : ''}</div>`;
-  return `<div class="crd" style="--i:${i}">${creatorCardHTML(d)}<div class="crby"><span>by <b>${pn(d.by)}</b></span>${opts.static || d.mine ? `<span class="mute">👍 ${d.votes}</span>` : ''}</div>${tools}</div>`;
+  return `<div class="crd" style="--i:${i}">${creatorCardHTML(d)}<div class="crby"><span>by <b>${esc(d.by)}</b></span>${opts.static || d.mine ? `<span class="mute">👍 ${d.votes}</span>` : ''}</div>${tools}</div>`;
 }
 
 function vCreate() {
@@ -198,7 +198,7 @@ function vCreate() {
     if (!w)
       top = `<div class="panel lock"><p class="mute">No designs were submitted this month. Submissions open again on the 1st.</p></div>`;
     else {
-      top = `<div class="panel crwin"><div class="crwincard">${creatorCardHTML(w)}</div><div class="crwininfo"><div class="crcrown">🏆 This month's winner</div><h3>${esc(w.name)}</h3><p class="mute" style="margin:2px 0 12px">by <b>${pn(w.by)}</b> · 👍 ${w.votes}</p>${
+      top = `<div class="panel crwin"><div class="crwincard">${creatorCardHTML(w)}</div><div class="crwininfo"><div class="crcrown">🏆 This month's winner</div><h3>${esc(w.name)}</h3><p class="mute" style="margin:2px 0 12px">by <b>${esc(w.by)}</b> · 👍 ${w.votes}</p>${
         d.won
           ? `<div class="crwon"><b>It's yours!</b><span>You won this month's creator card.</span></div>`
           : `<p class="mute" style="margin:0">Congratulations to this month's creator!</p>`

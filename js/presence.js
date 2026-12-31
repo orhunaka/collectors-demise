@@ -57,7 +57,7 @@ async function onlineList() {
   el.innerHTML = `<h3>Online now <span class="mute">· ${fmt(list.length)}</span></h3><div class="onll">${list
     .map(
       (p, i) =>
-        `<div class="onlr" style="--i:${Math.min(i, 15)}">${avatarHTML(p.avatar || 0, p.frame || 0, 40)}<b>${pn(p.name)}${p.asc ? ` <span class="ascmk">✦${p.asc}</span>` : ''}</b><span class="onlt">${p.gm ? '<span class="gmtag">GM</span>' : ''}${p.me ? '<span class="chip">You</span>' : p.friend ? '<span class="chip fr">Friend</span>' : ''}</span></div>`,
+        `<div class="onlr" style="--i:${Math.min(i, 15)}">${avatarHTML(p.avatar || 0, p.frame || 0, 40)}<b>${esc(p.name)}${p.asc ? ` <span class="ascmk">✦${p.asc}</span>` : ''}</b><span class="onlt">${p.gm ? '<span class="gmtag">GM</span>' : ''}${p.me ? '<span class="chip">You</span>' : p.friend ? '<span class="chip fr">Friend</span>' : ''}</span></div>`,
     )
     .join('')}</div>`;
 }

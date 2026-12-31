@@ -76,7 +76,7 @@ function vCosm() {
       ? `<div class="${slvCls(k)}">${cardHTML(sample, 96)}</div>`
       : CSH.tab === 'bg'
         ? `<div class="cosprevbg bg-${k.slice(3)}"></div>`
-        : `<div class="cosprevti"><b>${pn(S.name)}</b>${titleHTML(k)}</div>`;
+        : `<div class="cosprevti"><b>${esc(S.name)}</b>${titleHTML(k)}</div>`;
   return `<div class="vh"><h2>Cosmetics</h2></div>
   <div class="tabs costabs" role="tablist">${Object.entries(COS)
     .map(

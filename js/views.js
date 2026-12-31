@@ -139,7 +139,7 @@ function closeMenu() {
 function header() {
   const sc = score(),
     rk = rank(sc);
-  $('#who').innerHTML = `<b>${pn(S.name)}</b>${rk.n}`;
+  $('#who').innerHTML = `<b>${esc(S.name)}</b>${rk.n}`;
   const cEl = $('#coins'),
     sEl = $('#score');
   if (shownCoins !== null && shownCoins !== S.coins) {
@@ -591,7 +591,7 @@ function vSettings() {
     'Zoom',
     'zdd',
   )}</label>${xmasSeason() ? `<label class="tgl"><span>Festive theme<small class="mute">Snow and gift-wrapped packs until 6 January</small></span><input type="checkbox" data-a="xmas" ${xmasOn() ? 'checked' : ''}></label>` : ''}</div>
-  <div class="panel"><h3>${CLOUD.user ? 'Account' : 'Player'}</h3>${CLOUD.user ? `<p style="margin-top:0">Signed in as <b>${esc(CLOUD.user.email || '')}</b> (${pn(S.name)})<br><span class="mute" id="sync">${CLOUD.status || 'Saved to your account'}</span></p>` : `<p class="mute" style="margin-top:0">Playing as <b>${pn(S.name)}</b>. Progress saves in this browser under your collector name.</p>`}<div class="prow">${CLOUD.user ? '<button data-a="logout">Log out</button>' : '<button data-a="switch">Switch collector</button>'}<button data-a="reset" style="${armReset ? 'background:var(--bad);color:#fff' : ''}">${armReset ? 'Tap again to wipe' : 'Reset progress'}</button></div><small class="mute rsnote">${armReset ? 'This wipes everything: cards, coins, quests, the Delve, Ascension and badges. You keep one-time badges like Gametester, your profile and your unlocked pictures and frames.' : 'Reset progress starts you over from scratch, Ascension and badges included.'}</small><label class="tgl"><span>Hide offensive words<small class="mute">In chat and on player-made cards</small></span><input type="checkbox" data-a="wfilter" ${FILTER.on ? 'checked' : ''}></label>${CLOUD.user ? '<button class="lnk dellnk" style="color:inherit" data-a="blocked">Blocked players</button><button class="lnk dellnk" data-a="delaccask">Delete my account</button>' : ''}</div>
+  <div class="panel"><h3>${CLOUD.user ? 'Account' : 'Player'}</h3>${CLOUD.user ? `<p style="margin-top:0">Signed in as <b>${esc(CLOUD.user.email || '')}</b> (${esc(S.name)})<br><span class="mute" id="sync">${CLOUD.status || 'Saved to your account'}</span></p>` : `<p class="mute" style="margin-top:0">Playing as <b>${esc(S.name)}</b>. Progress saves in this browser under your collector name.</p>`}<div class="prow">${CLOUD.user ? '<button data-a="logout">Log out</button>' : '<button data-a="switch">Switch collector</button>'}<button data-a="reset" style="${armReset ? 'background:var(--bad);color:#fff' : ''}">${armReset ? 'Tap again to wipe' : 'Reset progress'}</button></div><small class="mute rsnote">${armReset ? 'This wipes everything: cards, coins, quests, the Delve, Ascension and badges. You keep one-time badges like Gametester, your profile and your unlocked pictures and frames.' : 'Reset progress starts you over from scratch, Ascension and badges included.'}</small><label class="tgl"><span>Hide offensive words<small class="mute">In chat and on player-made cards</small></span><input type="checkbox" data-a="wfilter" ${FILTER.on ? 'checked' : ''}></label>${CLOUD.user ? '<button class="lnk dellnk" style="color:inherit" data-a="blocked">Blocked players</button><button class="lnk dellnk" data-a="delaccask">Delete my account</button>' : ''}</div>
   <div class="panel"><h3>About</h3><div class="kv"><span>Version</span><span><button class="lnk" data-a="nav" data-v="updates">v${CONFIG.version}</button></span></div><p class="mute" style="font-size:14px;margin:12px 0 0"><a href="terms.html" style="color:inherit">Terms of Use</a> · <a href="privacy.html" style="color:inherit">Privacy policy</a> · Contact: hello@collectorsdemise.com</p></div>
   </div>`;
 }
@@ -674,12 +674,12 @@ function vLb() {
         if (!top[i]) return '<div></div>'; // keeps #1 in the middle
         const r = top[i],
           pl = Math.min(r.rank, 3);
-        return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b${r.name.length > 11 ? ' class="lng"' : ''}>${pn(r.name)}${r.asc ? ` <span class="ascmk">✦${r.asc}</span>` : ''}${r.me ? ' (you)' : ''}</b>${titleHTML(r.title)}<span>${val(kind, r)}</span><i style="height:${Math.round(hs[pl - 1] * (kind === 'score' ? 1.4 : 1))}px"></i></div>`;
+        return `<div class="pod p${pl} ${r.me ? 'me' : ''}" style="--i:${i}"><div class="medal">${r.rank}</div><b${r.name.length > 11 ? ' class="lng"' : ''}>${esc(r.name)}${r.asc ? ` <span class="ascmk">✦${r.asc}</span>` : ''}${r.me ? ' (you)' : ''}</b>${titleHTML(r.title)}<span>${val(kind, r)}</span><i style="height:${Math.round(hs[pl - 1] * (kind === 'score' ? 1.4 : 1))}px"></i></div>`;
       })
       .join('')}</div>`;
     const mine =
       d.me && !top.some(x => x.me)
-        ? `<div class="lrow me" style="margin-top:12px"><span class="lrk">#${d.me.rank}</span><b>${pn(d.me.name)}${d.me.asc ? ` <span class="ascmk">✦${d.me.asc}</span>` : ''} (you)</b><span class="lv">${val(kind, d.me)}</span></div>`
+        ? `<div class="lrow me" style="margin-top:12px"><span class="lrk">#${d.me.rank}</span><b>${esc(d.me.name)}${d.me.asc ? ` <span class="ascmk">✦${d.me.asc}</span>` : ''} (you)</b><span class="lv">${val(kind, d.me)}</span></div>`
         : '';
     return `<div class="panel lbsec ${kind === 'score' ? 'lbbig' : ''}">${h}${podium}${mine}</div>`;
   };

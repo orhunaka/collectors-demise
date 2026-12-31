@@ -272,7 +272,7 @@ function pfHTML() {
       )
       .join('');
   return `<div class="pfed"><h2>Edit profile</h2>
-    <div class="pfprev">${avatarHTML(PF.av, PF.fr, 112)}<div><b>${pn(S.name)}</b><span class="mute">${esc(AVATARS[PF.av][0])} · ${esc(FRAMES[PF.fr][0])}</span></div></div>
+    <div class="pfprev">${avatarHTML(PF.av, PF.fr, 112)}<div><b>${esc(S.name)}</b><span class="mute">${esc(AVATARS[PF.av][0])} · ${esc(FRAMES[PF.fr][0])}</span></div></div>
     <h4>Picture</h4><div class="pfgrid">${pick(AVATARS, avOwned, PF.av, 'pfav', i => avatarHTML(i, PF.fr, 64))}</div>
     <h4>Frame</h4><div class="pfgrid">${pick(FRAMES, frOwned, PF.fr, 'pffr', i => avatarHTML(PF.av, i, 64))}</div>
     <h4><label for="pfbio">About me</label> <span class="mute" id="pfcnt">${PF.bio.length} / ${BIO_MAX}</span></h4>
@@ -318,5 +318,5 @@ document.addEventListener('input', e => {
 function profileHead() {
   const rk = rank(score()),
     bio = (S.bio || '').trim();
-  return `<div class="panel phead">${avatarHTML(myAv(), myFr(), 104, 'Your profile picture')}<div class="phinfo"><div class="phname">${pn(S.name)}${ascLevel() ? ` <span class="ascmk">✦${ascLevel()}</span>` : ''}</div>${titleHTML(S.title)}<div class="mute">${rk.n}${S.friendCode ? ` · <span class="frc">${S.friendCode}</span>` : ''}</div><p class="phbio ${bio ? '' : 'mute'}">${bio ? esc(clean(bio)) : 'No About me yet. Tell other collectors something about yourself.'}</p></div><button data-a="pfedit">Edit profile</button></div>`;
+  return `<div class="panel phead">${avatarHTML(myAv(), myFr(), 104, 'Your profile picture')}<div class="phinfo"><div class="phname">${esc(S.name)}${ascLevel() ? ` <span class="ascmk">✦${ascLevel()}</span>` : ''}</div>${titleHTML(S.title)}<div class="mute">${rk.n}${S.friendCode ? ` · <span class="frc">${S.friendCode}</span>` : ''}</div><p class="phbio ${bio ? '' : 'mute'}">${bio ? esc(clean(bio)) : 'No About me yet. Tell other collectors something about yourself.'}</p></div><button data-a="pfedit">Edit profile</button></div>`;
 }

@@ -261,11 +261,11 @@ function wbFeedHTML(v) {
     .map(f => {
       const t = new Date(f.at).toTimeString().slice(0, 5);
       if (f.kind === 'hit' && f.info === 'squad')
-        return `<li class="${f.me ? 'me' : ''}"><span class="mute">${t}</span> ${f.me ? '<b>Your</b>' : `<b>${pn(f.name)}</b>'s`} squad attacks for <b class="dm">${fmt(f.dmg)}</b></li>`;
+        return `<li class="${f.me ? 'me' : ''}"><span class="mute">${t}</span> ${f.me ? '<b>Your</b>' : `<b>${esc(f.name)}</b>'s`} squad attacks for <b class="dm">${fmt(f.dmg)}</b></li>`;
       if (f.kind === 'hit' || f.kind === 'skill')
-        return `<li class="${f.me ? 'me' : ''}"><span class="mute">${t}</span> ${f.me ? '<b>Your</b>' : `<b>${pn(f.name)}</b>'s`} <b style="color:${EL[f.el].c1}">${esc(CARDS[f.card - 1].name)}</b> ${f.kind === 'skill' ? `casts <b style="color:${EL[f.el].c1}">${esc(f.info)}</b>` : 'strikes'} for <b class="dm">${fmt(f.dmg)}</b></li>`;
+        return `<li class="${f.me ? 'me' : ''}"><span class="mute">${t}</span> ${f.me ? '<b>Your</b>' : `<b>${esc(f.name)}</b>'s`} <b style="color:${EL[f.el].c1}">${esc(CARDS[f.card - 1].name)}</b> ${f.kind === 'skill' ? `casts <b style="color:${EL[f.el].c1}">${esc(f.info)}</b>` : 'strikes'} for <b class="dm">${fmt(f.dmg)}</b></li>`;
       if (f.kind === 'won')
-        return `<li class="big"><span class="mute">${t}</span> 🏆 <b>${pn(f.name)}</b> ${esc(f.info)}</li>`;
+        return `<li class="big"><span class="mute">${t}</span> 🏆 <b>${esc(f.name)}</b> ${esc(f.info)}</li>`;
       return `<li class="ev ${f.kind}"><span class="mute">${t}</span> ${esc(f.info)}</li>`;
     })
     .join('');
@@ -309,7 +309,7 @@ function wbResultHTML(v) {
   const won = b.status === 'won',
     r = v.me && v.me.reward;
   return `<div class="arres ${won ? 'win' : 'loss'}"><div class="arrestitle">${won ? 'Boss slain' : b.status === 'lost' ? 'The boss survived' : 'Boss ended'}</div>
-    <p class="mute">${b.test ? 'Test boss · ' : ''}${esc(b.name)}${won && b.finalBy ? tf(' · final blow by <b>{@}</b>', pn(b.finalBy)) : ''} · ${tf(v.total === 1 ? '{#} raider' : '{#} raiders', v.total)}</p>
+    <p class="mute">${b.test ? 'Test boss · ' : ''}${esc(b.name)}${won && b.finalBy ? tf(' · final blow by <b>{@}</b>', esc(b.finalBy)) : ''} · ${tf(v.total === 1 ? '{#} raider' : '{#} raiders', v.total)}</p>
     ${r ? `<div class="kv" style="max-width:340px;margin:10px auto"><span>Your damage</span><span>${fmt(v.me.dmg)} (${r.share}%)</span><span>Rank</span><span>#${r.rank}</span><span>Chest</span><span>${r.tier}</span><span>${b.test ? 'Would earn' : 'You earned'}</span><span>${fmt(r.coins)} coins${r.packs ? ` · ${r.packs} Elite pack${r.packs === 1 ? '' : 's'}` : ''}${r.frame ? " · Raider's Crest frame" : ''}</span></div>${r.cos ? wbCosHTML(r) : ''}<p class="mute" style="font-size:13px">${b.test ? 'Test boss: nothing was given.' : b.paid ? 'Your rewards are in your account.' : ''}</p>` : ''}
     <ol class="wbtop" style="max-width:340px;margin:8px auto 0;text-align:left">${wbTopHTML(v)}</ol></div>`;
 }
@@ -557,5 +557,5 @@ function wbOther(f) {
   const fx = new WbFx($('.wbwrap'));
   const p = fx.at('b');
   fx.burst(p.x, p.y - p.h * 0.2, 10, { col: [EL[f.el].c1, '#fff'], min: 20, max: 60, dur: [300, 600] });
-  fx.num('b', `${pn(f.name)} −${fmt(f.dmg)}`, 'other');
+  fx.num('b', `${esc(f.name)} −${fmt(f.dmg)}`, 'other');
 }

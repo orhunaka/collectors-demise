@@ -162,7 +162,7 @@ function chatLogHTML() {
     .map((m, i) =>
       m.sys
         ? sysMsgHTML(m)
-        : `<div class="msg ${m.me ? 'mine' : ''} ${m.hidden ? 'hiddenmsg' : ''}${fresh(m, i)}"><div class="mhead"><b>${pn(clean(m.name))}</b>${m.gm ? ' <span class="gmtag" title="Game Master">GM</span>' : ''}${m.asc ? ` <span class="ascmk">✦${m.asc}</span>` : ''}${titleHTML(m.title)}<span class="mute">${chatTime(m.at)}${m.hidden ? ' · hidden by reports' : ''}</span>${m.me ? '' : `<button class="mdel" data-a="chatmenu" data-v="${m.id}" title="Report or block" aria-label="Report or block">⋯</button>`}${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${esc(clean(m.body))}</div></div>`,
+        : `<div class="msg ${m.me ? 'mine' : ''} ${m.hidden ? 'hiddenmsg' : ''}${fresh(m, i)}"><div class="mhead"><b>${esc(clean(m.name))}</b>${m.gm ? ' <span class="gmtag" title="Game Master">GM</span>' : ''}${m.asc ? ` <span class="ascmk">✦${m.asc}</span>` : ''}${titleHTML(m.title)}<span class="mute">${chatTime(m.at)}${m.hidden ? ' · hidden by reports' : ''}</span>${m.me ? '' : `<button class="mdel" data-a="chatmenu" data-v="${m.id}" title="Report or block" aria-label="Report or block">⋯</button>`}${CHAT.admin ? `<button class="mdel" data-a="chatdel" data-v="${m.id}" title="Delete message" aria-label="Delete message">×</button>` : ''}</div><div class="mbody">${esc(clean(m.body))}</div></div>`,
     )
     .join('');
 }
@@ -173,7 +173,7 @@ function chatRoomsHTML() {
   return `<button class="croom ${CHAT.room ? '' : 'on'}" data-a="chatroom" data-v=""><span class="crdot glob"></span>Everyone${un.global ? `<span class="crbd">${un.global}</span>` : ''}</button>${fr
     .map(
       f =>
-        `<button class="croom ${CHAT.room === f.code ? 'on' : ''}" data-a="chatroom" data-v="${f.code}"><span class="crdot"></span>${pn(clean(f.name))}${un[f.code] ? `<span class="crbd pm">${un[f.code]}</span>` : ''}</button>`,
+        `<button class="croom ${CHAT.room === f.code ? 'on' : ''}" data-a="chatroom" data-v="${f.code}"><span class="crdot"></span>${esc(clean(f.name))}${un[f.code] ? `<span class="crbd pm">${un[f.code]}</span>` : ''}</button>`,
     )
     .join('')}${fr.length ? '' : '<span class="mute crhint">Add friends to chat privately.</span>'}`;
 }
@@ -223,7 +223,7 @@ function vChat() {
     chatPaint.seen = chatKey();
   }, 0);
   const fr = CHAT.room && FR.data && FR.data.friends.find(f => f.code === CHAT.room);
-  return `<div class="vh"><h2>Chat</h2>${CHAT.room ? `<span class="mute">${tf('Private chat with {@}', esc(fr ? maskName(fr.name) : t('a friend')))}</span>` : ''}</div>
+  return `<div class="vh"><h2>Chat</h2>${CHAT.room ? `<span class="mute">${tf('Private chat with {@}', esc(fr ? fr.name : t('a friend')))}</span>` : ''}</div>
   <div class="chatwrap">
     <div class="chatrooms" id="chatrooms">${chatRoomsHTML()}</div>
     <div class="panel chatbox">
