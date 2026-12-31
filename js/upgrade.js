@@ -35,7 +35,8 @@ function upCards() {
     for (const v of UP.mode === 'v' ? [1, 2] : [0])
       if (fodderV(c.id, v).length && bestV(c.id, v) < 100)
         out.push({ c, v, key: upKey(c.id, v), g: bestV(c.id, v) });
-  return out.sort((a, b) => value(b.c, b.g) - value(a.c, a.g) || a.c.id - b.c.id || a.v - b.v);
+  // highest grade first; equal grades by value, then card number
+  return out.sort((a, b) => b.g - a.g || value(b.c, b.g) - value(a.c, a.g) || a.c.id - b.c.id || a.v - b.v);
 }
 const upName = (c, v) => (v ? `${c.name} (${VNAME[v]})` : c.name);
 
