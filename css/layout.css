@@ -1136,3 +1136,12 @@ input[type='range']:focus-visible {
 .subnav .bd.pm {
   background: #4f8dff;
 }
+
+/* Places the game scrolls to (Grade Forge panel after Select, page switchers) stop below the sticky header
+   instead of sliding under it */
+.forge,
+.pager,
+.uppager,
+.frpager {
+  scroll-margin-top: calc(80px + env(safe-area-inset-top, 0px));
+}
