@@ -3919,34 +3919,13 @@ button.danger {
   top: 50%;
   margin: -70vmax 0 0 -70vmax;
   background: repeating-conic-gradient(from 0deg, #ffcf4a0d 0deg 6deg, transparent 6deg 18deg);
-  animation: setturn 120s linear infinite;
 }
+/* the gold page holds still: moving these full-screen layers cost PCs up to half their frame rate */
 .setbg i:nth-child(2) {
   background: radial-gradient(circle at 30% 30%, #fff3c40f 0 2px, transparent 3px) 0 0 / 46px 46px;
-  animation: setdrift 30s linear infinite;
 }
 .setbg i:nth-child(3) {
   background: linear-gradient(115deg, transparent 40%, #ffe9a314 50%, transparent 60%);
-  animation: setsheen 9s ease-in-out infinite;
-}
-@keyframes setturn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes setdrift {
-  to {
-    transform: translate(46px, -92px);
-  }
-}
-@keyframes setsheen {
-  0%,
-  100% {
-    transform: translateX(-30%);
-  }
-  50% {
-    transform: translateX(30%);
-  }
 }
 .mastered {
   padding: 4px 14px;
@@ -3965,11 +3944,6 @@ button.danger {
 }
 .hero.mast .bar i {
   background: linear-gradient(90deg, #ffe9a3, #ffcf4a, #f0a830);
-}
-@media (prefers-reduced-motion: reduce) {
-  .setbg i {
-    animation: none;
-  }
 }
 
 /* Pack Shop: a mastered set's packs are retired */

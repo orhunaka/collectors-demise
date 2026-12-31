@@ -571,7 +571,7 @@ function applyXmas() {
     s = document.createElement('div');
     s.id = 'snow';
     s.setAttribute('aria-hidden', 'true');
-    s.innerHTML = '<i></i><i></i><i></i>';
+    s.innerHTML = '<i></i>';
     document.body.appendChild(s);
   } else if (!on && s) s.remove();
 }

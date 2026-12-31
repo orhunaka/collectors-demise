@@ -20,12 +20,21 @@
 html {
   overflow-x: clip;
 }
-body {
-  margin: 0;
+/* the page's glow sits on its own fixed layer: a fixed body background ("background-attachment: fixed") made the
+   browser repaint the whole window on every scroll step, about 25 frames a second on a PC */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
   background:
     radial-gradient(1200px 600px at 70% -10%, #3a1f55 0, transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, #0f3340 0, transparent 60%), var(--bg);
-  background-attachment: fixed;
+    radial-gradient(900px 500px at -10% 110%, #0f3340 0, transparent 60%);
+}
+body {
+  margin: 0;
+  background: var(--bg);
   color: var(--ink);
   font:
     16px/1.5 'Nunito Sans',
