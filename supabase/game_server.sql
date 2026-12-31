@@ -585,8 +585,11 @@ end $$;
 
 -- Badges are checked whenever stats change, cards arrive, or a friendship starts,
 -- so every action that can earn one does, without changing the actions themselves.
+-- Opening packs pauses these (game.bulk) and checks badges once at the end: every card and stat change used to run
+-- the full badge check, about a dozen times a pack.
 create or replace function game.badges_on_stats() returns trigger language plpgsql set search_path = '' as $$
 begin
+  if current_setting('game.bulk', true) = 'on' then return null; end if;
   perform game.award_badges(new.user_id);
   return null;
 end $$;
@@ -597,6 +600,7 @@ create trigger badges_stats after update of stats on game.players
 create or replace function game.badges_on_cards() returns trigger language plpgsql set search_path = '' as $$
 declare u uuid;
 begin
+  if current_setting('game.bulk', true) = 'on' then return null; end if;
   for u in select distinct user_id from nt loop perform game.award_badges(u); end loop;
   return null;
 end $$;
@@ -1133,7 +1137,10 @@ begin
   pl := game.lock_player(u);
   -- open first, then read the state in its own statement: game.state is stable, so within the same statement
   -- it would still see the account from before the pack was opened
+  perform set_config('game.bulk', 'on', true);
   r := game.open_one(u, p_pack);
+  perform set_config('game.bulk', 'off', true);
+  perform game.award_badges(u);
   return r || jsonb_build_object('state', game.state(u));
 end $$;
 
@@ -1148,11 +1155,14 @@ begin
   if p_n is null or p_n < 1 or p_n > 50 then raise exception 'Open between 1 and 50 packs at once.'; end if;
   v_n := least(p_n, coalesce((pl.packs ->> p_pack)::int, 0));
   if v_n < 1 then raise exception 'You don''t have that pack.'; end if;
+  perform set_config('game.bulk', 'on', true);
   for i in 1 .. v_n loop
     r := game.open_one(u, p_pack);
     v_pulls := v_pulls || (select coalesce(jsonb_agg(x || jsonb_build_object('pack', i)), '[]') from jsonb_array_elements(r -> 'pulls') x);
     v_unl := v_unl || coalesce(r -> 'unlocked', '[]');
   end loop;
+  perform set_config('game.bulk', 'off', true);
+  perform game.award_badges(u);
   return jsonb_build_object('state', game.state(u), 'pulls', v_pulls, 'opened', v_n, 'unlocked', v_unl);
 end $$;
 
@@ -1987,6 +1997,8 @@ begin
     raise exception 'Pick at least one card to forge.'; end if;
   if p_vs is not null and cardinality(p_vs) <> cardinality(p_cards) then raise exception 'Pick at least one card to forge.'; end if;
   if (select sum(greatest(n, 0)) from unnest(p_n) n) > 200 then raise exception 'At most 200 tries at once.'; end if;
+  -- badges are checked once at the end, not after every try (see game.badges_on_stats)
+  perform set_config('game.bulk', 'on', true);
   for i in 1 .. cardinality(p_cards) loop
     v_v := coalesce(p_vs[i], 0);
     if v_v not in (0, 1, 2) then raise exception 'Unknown card version.'; end if;
@@ -2007,6 +2019,8 @@ begin
       'ups', v_up, 'drops', v_drop, 'cost', v_cost, 'stop', v_stop);
     exit when v_stop = 'coins';
   end loop;
+  perform set_config('game.bulk', 'off', true);
+  perform game.award_badges(u);
   return jsonb_build_object('state', game.state(u), 'results', v_res);
 end $$;
 
@@ -3766,12 +3780,15 @@ create or replace function game.offer_price(p_card int) returns int language sql
 
 create or replace function game.offer_ids(u uuid) returns int[] language sql stable set search_path = '' as $$
   with pl as (select offers o from game.players where user_id = u),
+  -- the live sets once ("materialized": otherwise Postgres folds it back in and runs it for every card, about a
+  -- second for a big collection)
+  ls as materialized (select game.live_sets(u) a),
   bought as (
     select (x)::int id from pl, jsonb_array_elements_text(
       case when pl.o ->> 'day' = game.cd_local()::date::text then coalesce(pl.o -> 'bought', '[]') else '[]' end) x)
   select coalesce(array(
-    select c.id from game.cards c
-     where c.set_idx = any(game.live_sets(u))
+    select c.id from game.cards c, ls
+     where c.set_idx = any(ls.a)
        and (c.id in (select id from bought)
             or not exists (select 1 from game.copies k where k.user_id = u and k.card_id = c.id and coalesce(k.v, 0) = 0))
      order by md5(u::text || game.cd_local()::date::text || c.id::text)
