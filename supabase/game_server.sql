@@ -798,7 +798,7 @@ create table if not exists game.delve (
   done jsonb not null default '{}',                          -- rooms used up on this floor: f0 f1 f2 chest shrine boss
   fight jsonb,                                               -- {"room", "foes":[..], "n", "free", "turns"}
   turn int not null default 0, sk int not null default 0,    -- the skill is ready again from turn sk
-  bulwark int not null default 0,                            -- hits Bulwark (or a Ward Charm) still blocks
+  bulwark int not null default 0,                            -- damage the Bulwark shield (or a Ward Charm) still soaks up
   b jsonb not null default '{}', boons jsonb not null default '[]',   -- boons taken (id -> count), in order
   mk jsonb not null default '{}',                            -- merchant purchases (id -> count)
   offer jsonb, shop boolean not null default false,
@@ -2358,14 +2358,18 @@ begin
   return jsonb_build_object('state', game.state(u));
 end $$;
 
--- A hit on the hero: Bulwark blocks it (unless the monster is enraged); Last Stand (once a floor) and Phoenix (once a run) keep you up
+-- A hit on the hero: the Bulwark shield soaks up damage first (not against an enraged monster); Last Stand (once a
+-- floor) and Phoenix (once a run) keep you up. Until 31 Dec 2026 Bulwark blocked whole hits, however big.
 create or replace function game.dv_hurt(inout d game.delve, n int, inout c jsonb) language plpgsql set search_path = '' as $$
+declare v_abs int;
 begin
   if n <= 0 then c := c || jsonb_build_object('dc', 0); return; end if;
   if d.bulwark > 0 and not coalesce((d.fight -> 'foes' -> 0 ->> 'enraged')::boolean, false) then
-    d.bulwark := d.bulwark - 1;
-    c := c || jsonb_build_object('dc', 0, 'blk', true);
-    return;
+    v_abs := least(d.bulwark, n);
+    d.bulwark := d.bulwark - v_abs;
+    n := n - v_abs;
+    c := c || jsonb_build_object('abs', v_abs);
+    if n = 0 then c := c || jsonb_build_object('dc', 0, 'blk', true); return; end if;
   end if;
   if d.hp - n <= 0 and game.dv_has(d, 'stand') > 0 and not d.stood then
     d.stood := true; d.hp := 1; c := c || jsonb_build_object('dc', n, 'stand', 'stand');
@@ -2437,7 +2441,8 @@ begin
       end if;
     elsif v_el = 'grove' then v_df := 1; f := f || jsonb_build_object('p', greatest(1, (f ->> 'p')::int - (6 + 2 * v_lv + 3 * v_up)));
     elsif v_el = 'tide' then v_heal := 3 + v_lv + 2 * v_up; d.hp := least(d.mx, d.hp + v_heal);
-    else d.bulwark := case when game.dv_has(d, 'wall') > 0 then 3 else 2 end; v_df := 1 + v_up;
+    -- Bulwark: a shield of 2 damage, +1 per 10 floors, +1 per Empower or Skill Tome, +2 with Iron Wall; and a shield bash
+    else d.bulwark := 2 + d.floor / 10 + v_up + case when game.dv_has(d, 'wall') > 0 then 2 else 0 end; v_df := 1 + v_up;
     end if;
     f := f || jsonb_build_object('hp', greatest(0, (f ->> 'hp')::int - v_df));
     d.sk := d.turn + 1 + case when game.dv_has(d, 'quick') > 0 then 2 else 3 end;
@@ -2496,6 +2501,7 @@ begin
     d.done := d.done || jsonb_build_object(d.fight ->> 'room', true);
     if d.fight ->> 'room' = 'boss' then d.shop := true; perform game.stat_add(u, 'dvbs', 1); end if;
     d.fight := null;
+    d.bulwark := 0;   -- the shield fades when the fight ends
     c := c || jsonb_build_object('cleared', true);
   end if;
   perform game.dv_save(d);
@@ -2588,7 +2594,6 @@ begin
   if (it ->> 2)::int > 0 and game.dv_mk(d, p_item) >= (it ->> 2)::int then raise exception 'Sold out.'; end if;
   v_el := (select element from game.cards where id = d.card_id);
   if p_item = 'draught' and d.hp >= d.mx then raise exception 'You are already at full HP.'; end if;
-  if p_item = 'tome' and v_el = 'stone' then raise exception 'The Skill Tome does nothing for Bulwark.'; end if;
   v_p := game.dv_price(d, p_item, (it ->> 1)::int);
   if d.loot < v_p then raise exception 'Not enough coins from this run.'; end if;
   d.loot := d.loot - v_p;

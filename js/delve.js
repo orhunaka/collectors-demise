@@ -944,13 +944,16 @@ const dvFoeDmg = f => 1 + Math.floor(f / 10);
 const dvDepthPow = () => Math.floor(DV_FP.lv * ((DV.floor || 1) - 1));
 // the skills, tuned for one hero: they grow every 5 floors
 const dvSkHit = () => Math.floor(DV.floor / 5);
+const dvUp = () => (dvHas('empower') ? 1 : 0) + dvMk('tome');
+// Bulwark's shield: 2 damage, +1 per 10 floors, +1 per Empower or Skill Tome, +2 with Iron Wall
+const dvShield = () => 2 + Math.floor(DV.floor / 10) + dvUp() + (dvHas('wall') ? 2 : 0);
 const dvSkTxt = el =>
   ({
     ember: `Inferno: ${3 + dvSkHit()} damage, +1 if Ember beats the monster.`,
     tide: `Mending Wave: heal ${3 + dvSkHit()} HP.`,
     grove: `Thornbind: 1 damage, and the monster loses ${6 + 2 * dvSkHit()} power.`,
     storm: `Chain Lightning: ${2 + dvSkHit()} damage to the first two monsters.`,
-    stone: "Bulwark: 1 damage, and block the monster's next 2 hits.",
+    stone: `Bulwark: ${1 + dvUp()} damage, and a shield that soaks up ${dvShield()} damage this fight.`,
     void: `Rift: ${3 + dvSkHit()} damage.`,
   })[el];
 function dvFightStart(room) {
@@ -1022,15 +1025,21 @@ function dvRoll(f, s) {
   return { sg, fsg, pp, fp, d: pp - fp };
 }
 const dvCritAt = () => (dvHas('weighted') ? 19 : 20);
-// a hit on the hero: Bulwark blocks it; Last Stand (once a floor) and Phoenix (once a run) keep you standing
+// a hit on the hero: the Bulwark shield soaks up damage first; Last Stand (once a floor) and Phoenix (once a run)
+// keep you standing
 function dvHurt(n, c) {
   if (n <= 0) return 0;
   // an enraged monster smashes straight through Bulwark
   const F = DV.fight;
   if (DV.bulwark > 0 && !(F && F.foes[0] && F.foes[0].enraged)) {
-    DV.bulwark--;
-    c.blk = true;
-    return 0;
+    const a = Math.min(DV.bulwark, n);
+    DV.bulwark -= a;
+    n -= a;
+    c.abs = a;
+    if (!n) {
+      c.blk = true;
+      return 0;
+    }
   }
   const x = dvHero();
   if (x.hp - n <= 0 && dvHas('stand') && !x.stood) {
@@ -1086,7 +1095,7 @@ function dvCast(c, foe, two, next) {
             c.blk
               ? t('Bulwark blocked the hit')
               : c.dc
-                ? tf('{@} takes {#} damage', k.name, c.dc)
+                ? tf('{@} takes {#} damage', k.name, c.dc) + soakTxt(c)
                 : t('it misses')
           }</p>`
         : '';
@@ -1203,7 +1212,7 @@ async function dvAct(skill) {
       heal = 3 + dvSkHit() + 2 * up;
       x.hp = Math.min(x.mx, x.hp + heal);
     } else {
-      DV.bulwark = dvHas('wall') ? 3 : 2;
+      DV.bulwark = dvShield();
       df = 1 + up; // Bulwark: a shield bash as well
     }
     f.hp = Math.max(0, f.hp - df);
@@ -1259,6 +1268,7 @@ async function dvAct(skill) {
   } else if (!F.foes.length) {
     // Regeneration: heal after every cleared room
     if (dvHas('regen')) dvHero().hp = Math.min(dvHero().mx, dvHero().hp + 2 * dvHas('regen'));
+    DV.bulwark = 0; // the shield fades when the fight ends
     dvClear();
   }
   dvHud();
@@ -1294,7 +1304,7 @@ function dvFightHTML() {
       : ''
   }</div>`;
   const notes = [
-    DV.bulwark ? `⬡ Bulwark: the next ${DV.bulwark > 1 ? `${DV.bulwark} hits are` : 'hit is'} blocked` : '',
+    DV.bulwark ? `⬡ ${tf('Bulwark: soaks up the next {#} damage', DV.bulwark)}` : '',
     F.free ? '✦ Free Cast: your next skill gets no strike back' : '',
   ]
     .filter(Boolean)
@@ -1334,7 +1344,7 @@ const DV_BOONS = [
     'Your skill is stronger: +1 damage, +2 healing, or 3 more power taken.',
     1,
   ],
-  ['wall', 1, '⬡', 'Iron Wall', 'Bulwark blocks the next 3 hits.', 1],
+  ['wall', 1, '⬡', 'Iron Wall', 'Your Bulwark shield soaks up 2 more damage.', 1],
   ['stand', 2, '⛨', 'Last Stand', 'Once on every floor, a hit that would end you leaves you at 1 HP.', 1],
   ['phoenix', 2, '🔥', 'Phoenix', 'Once this run, rise again at full HP when you fall.', 1],
   ['weighted', 2, '🎯', 'Weighted Die', 'A natural 19 is a Critical too.', 1],
@@ -1637,7 +1647,7 @@ const DV_SHOP = [
   ['whet', '⚔', 'Whetstone', '+3 power for the rest of the run.', 120, 0],
   ['heart', '♥', 'Heart Tonic', '+4 max HP, and heal 4.', 140, 0],
   ['draught', '✚', 'Healing Draught', 'Heal to full.', 90, 0],
-  ['ward', '⬡', 'Ward Charm', 'Block the next 2 hits.', 100, 0],
+  ['ward', '⬡', 'Ward Charm', 'A shield that soaks up 2 damage in your next fight.', 100, 0],
   [
     'tome',
     '✸',
@@ -1668,7 +1678,7 @@ function dvShopHTML() {
       const [id, ic, n, t, , max] = it,
         p = dvPrice(it),
         maxed = max && dvMk(id) >= max,
-        useless = (id === 'draught' && x.hp >= x.mx) || (id === 'tome' && dgCard(x).el === 'stone'),
+        useless = id === 'draught' && x.hp >= x.mx,
         can = !maxed && !useless && loot >= p;
       return `<button class="dvit" data-a="dvbuy" data-v="${id}" ${can ? '' : 'disabled'}><span class="dvbi">${ic}</span><b>${n}</b><span>${t}</span><span class="dvpr">${maxed ? 'Sold out' : useless ? (id === 'draught' ? 'Already at full HP' : 'No effect on Bulwark') : `💰 ${fmt(p)}`}</span>${dvMk(id) ? `<small class="mute">${tf('Bought ×{#}', dvMk(id))}</small>` : ''}</button>`;
     },

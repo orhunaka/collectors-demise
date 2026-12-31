@@ -73,7 +73,7 @@ function clashHTML(r, c, small) {
             c.blk
               ? t('Bulwark blocked the hit')
               : c.dc
-                ? tf('{@} takes {#} damage', dgCard(r.party[c.hit || 0]).name, c.dc)
+                ? tf('{@} takes {#} damage', dgCard(r.party[c.hit || 0]).name, c.dc) + soakTxt(c)
                 : t('it misses')
           }</p>`
         : ''
@@ -133,7 +133,7 @@ function diceRoll(c, party, next) {
       ? c.blk
         ? 'Bulwark blocked the hit'
         : c.dc
-          ? tf('{@} takes {#} damage', name, c.dc)
+          ? tf('{@} takes {#} damage', name, c.dc) + soakTxt(c)
           : 'The monster misses'
       : clashRes(c, name);
     const good = c.counter ? !c.dc : c.df > 0 && !c.dc;
@@ -180,6 +180,8 @@ function diceRoll(c, party, next) {
     }, 1150);
   });
 }
+// part of a hit the Bulwark shield soaked up
+const soakTxt = c => (c.abs && c.dc ? ' ' + tf('(Bulwark soaked {#})', c.abs) : '');
 // what a skill did, in a few words
 function skillRes(c) {
   return (
@@ -192,7 +194,7 @@ function skillRes(c) {
           : c.el === 'grove'
             ? 'The monster loses power'
             : c.el === 'stone'
-              ? "The monster's next hit is blocked"
+              ? 'A shield goes up'
               : 'Warded: no damage') + (c.kills2 ? ' · the second monster falls' : '')
   );
 }
@@ -208,5 +210,5 @@ function clashRes(c, name) {
           ? 'Bulwark blocked the hit'
           : c.ward
             ? 'Warded: no damage'
-            : tf('{@} takes {#} damage', name, c.dc);
+            : tf('{@} takes {#} damage', name, c.dc) + soakTxt(c);
 }
