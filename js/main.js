@@ -599,6 +599,16 @@ $('#af').addEventListener('submit', async e => {
       return;
     }
     b.disabled = true;
+    // collector names are unique: check before making the account (if the check can't run, the server still
+    // adds a number to a name that is taken)
+    try {
+      const { data: free, error: ne } = await CLOUD.sb.rpc('cd_name_free', { p_name: nm });
+      if (!ne && free === false) {
+        b.disabled = false;
+        aMsg('That collector name is taken. Pick another one.');
+        return;
+      }
+    } catch (e) {}
     aMsg('', 'Creating your account…');
     const { data, error } = await CLOUD.sb.auth.signUp({
       email: em,

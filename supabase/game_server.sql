@@ -389,7 +389,7 @@ begin
 end $$;
 
 -- ---------- Friends ----------
--- Every player has a short friend code (collector names are not unique). A request becomes a friendship
+-- Every player has a short friend code (names are unique, but the code is easier to share). A request becomes a friendship
 -- once the other player accepts, and each friend adds +10% coin income, for up to 10 friends.
 -- Friends can also trade cards and coins.
 
@@ -964,17 +964,40 @@ begin
   return jsonb_build_object('state', game.state(u), 'gained', v_got);
 end $$;
 
+-- Collector names are unique (any letter case): the sign-up form asks cd_name_free first, and if two people still
+-- take the same name at the same moment, the later one gets a number on the end ("Orko" -> "Orko2").
+create or replace function game.clean_name(p_name text) returns text language plpgsql immutable set search_path = '' as $$
+declare v text;
+begin
+  v := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
+  v := regexp_replace(v, '[<>"''&]', '', 'g');
+  if char_length(v) < 2 then v := 'Collector'; end if;
+  return btrim(left(v, 16));
+end $$;
+create unique index if not exists players_name_uniq on game.players (lower(name));
+create or replace function public.cd_name_free(p_name text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select not exists (select 1 from game.players where lower(name) = lower(game.clean_name(p_name))) $$;
+revoke all on function public.cd_name_free(text) from public;
+
 create or replace function public.cd_init_player(p_name text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u uuid := game.me(); v_name text;
+declare u uuid := game.me(); v_base text; v_name text; i int := 1;
 begin
   if not exists (select 1 from game.players where user_id = u) then
-    v_name := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
-    v_name := regexp_replace(v_name, '[<>"''&]', '', 'g');
-    if char_length(v_name) < 2 then v_name := 'Collector'; end if;
-    v_name := left(v_name, 16);
-    insert into game.players (user_id, name, packs) values (u, v_name, game.fresh_packs())
-    on conflict (user_id) do nothing;
+    v_base := game.clean_name(p_name);
+    v_name := v_base;
+    loop
+      begin
+        insert into game.players (user_id, name, packs) values (u, v_name, game.fresh_packs())
+        on conflict (user_id) do nothing;
+        exit;
+      exception when unique_violation then
+        i := i + 1;
+        if i > 999 then raise exception 'Could not find a free collector name.'; end if;
+        v_name := btrim(left(v_base, 16 - char_length(i::text))) || i;
+      end;
+    end loop;
     perform game.fill_quests(u);
   end if;
   return jsonb_build_object('state', game.state(u));
@@ -3859,4 +3882,12 @@ begin
     revoke all on function public.cd_cos_buy(text) from anon; revoke all on function public.cd_cos_equip(text, text) from anon; end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
     grant execute on function public.cd_cos_buy(text) to authenticated; grant execute on function public.cd_cos_equip(text, text) to authenticated; end if;
+end $$;
+
+-- the name check on the sign-up form runs before there is an account (after the loops above that close every cd_
+-- function to signed-out visitors)
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then grant execute on function public.cd_name_free(text) to anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.cd_name_free(text) to authenticated; end if;
 end $$;
